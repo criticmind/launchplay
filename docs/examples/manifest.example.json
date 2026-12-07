@@ -1,0 +1,77 @@
+{
+  "schema": "launchplay.game/v1",
+  "id": "com.emberfall.ashen-crown",
+  "title": "Ashen Crown",
+  "tagline": "An RPG about a crown that burns its owners",
+  "description": "Open world, branching story and stamina-driven combat.",
+  "developer": "Emberfall",
+  "publisher": "Anvil Publishing",
+  "releaseDate": "2026-04-13",
+  "genres": [
+    "RPG",
+    "Action"
+  ],
+  "tags": [
+    "Open world",
+    "Hard"
+  ],
+  "ageRating": "18+",
+  "players": {
+    "min": 1,
+    "max": 1
+  },
+  "website": "https://ashen-crown.example.com",
+  "media": {
+    "poster": "https://raw.githubusercontent.com/emberfall/ashen-crown/main/media/poster.jpg",
+    "hero": "https://raw.githubusercontent.com/emberfall/ashen-crown/main/media/hero.jpg",
+    "logo": "https://raw.githubusercontent.com/emberfall/ashen-crown/main/media/logo.png",
+    "screenshots": [
+      "https://raw.githubusercontent.com/emberfall/ashen-crown/main/media/shot-01.jpg",
+      "https://raw.githubusercontent.com/emberfall/ashen-crown/main/media/shot-02.jpg"
+    ],
+    "videos": [
+      {
+        "title": "Trailer",
+        "url": "https://github.com/emberfall/ashen-crown/releases/download/media/trailer.mp4",
+        "thumbnail": "https://raw.githubusercontent.com/emberfall/ashen-crown/main/media/trailer.jpg"
+      }
+    ],
+    "accentColor": "#c2410c"
+  },
+  "builds": [
+    {
+      "platform": "macos",
+      "arch": "universal",
+      "version": "1.0.3",
+      "url": "https://github.com/emberfall/ashen-crown/releases/download/v1.0.3/ashen-crown-macos.zip",
+      "sizeBytes": 45634027520,
+      "sha256": "…",
+      "executable": "Ashen Crown.app"
+    },
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "version": "1.0.3",
+      "url": "https://github.com/emberfall/ashen-crown/releases/download/v1.0.3/ashen-crown-windows.zip",
+      "sizeBytes": 45634027520,
+      "executable": "AshenCrown.exe",
+      "args": [
+        "--launcher=launchplay"
+      ]
+    }
+  ],
+  "saves": [
+    {
+      "platform": "windows",
+      "path": "{appData}/Emberfall/Ashen Crown/Saves/*"
+    },
+    {
+      "platform": "macos",
+      "path": "{home}/Library/Application Support/Ashen Crown/saves/*"
+    },
+    {
+      "platform": "linux",
+      "path": "{home}/.local/share/ashen-crown/saves/*"
+    }
+  ]
+}

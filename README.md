@@ -1,1 +1,41 @@
-# launchplay
+# LaunchPlay
+
+A game launcher and home game library. Connect a JSON catalog by URL; each game is described by a manifest hosted on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
+
+> v0.1: UI only, on mock data. Installing, launching and disk access are simulated.
+
+![Home](docs/screenshots/home-dark.jpg)
+
+## Stack
+
+- Electron (main process: windows, IPC; later disk, downloads, processes)
+- React 19 + Vite via `electron-vite`, TypeScript
+- Theme follows the OS (`prefers-color-scheme` + `nativeTheme`); on macOS the sidebar uses vibrancy and the system accent color
+
+## Running
+
+```bash
+npm install
+npm run dev      # Electron with hot reload
+npm run web      # UI only, in a browser at http://localhost:5199 (same mock backend)
+npm run build    # build into out/
+npm run typecheck
+```
+
+## Layout
+
+```
+src/
+  main/        Electron main process: window, IPC handler for the API
+  preload/     window.launchplay bridge (contextBridge)
+  shared/
+    types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types
+    api.ts     LaunchPlayApi interface between the UI and main
+    mock/      fixtures, procedural poster art, in-memory backend
+  renderer/    React UI: home, library, game page, catalogs, friends (preview), settings
+docs/
+  storage.md   on-disk storage layout
+  examples/    sample catalog and game manifest
+```
+
+Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md).

@@ -1,0 +1,25 @@
+{
+  "schema": "launchplay.catalog/v1",
+  "id": "indie-collective",
+  "name": "Indie Collective",
+  "description": "Community-curated indie games",
+  "maintainer": "indie-collective",
+  "homepage": "https://github.com/indie-collective/catalog",
+  "updatedAt": "2026-12-07T18:00:00Z",
+  "games": [
+    {
+      "id": "com.emberfall.ashen-crown",
+      "manifest": "https://raw.githubusercontent.com/indie-collective/catalog/main/games/ashen-crown/manifest.json",
+      "title": "Ashen Crown",
+      "poster": "https://raw.githubusercontent.com/indie-collective/catalog/main/games/ashen-crown/poster.jpg",
+      "genres": [
+        "RPG",
+        "Action"
+      ]
+    },
+    {
+      "id": "dev.saltwind.tidecaller",
+      "manifest": "http://nas.local:8080/games/tidecaller/manifest.json"
+    }
+  ]
+}

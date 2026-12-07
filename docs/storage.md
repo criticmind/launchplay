@@ -1,0 +1,70 @@
+# LaunchPlay local storage
+
+Everything the launcher knows about a game lives on disk as plain files: JSON plus media. There is no database, so the folder can be backed up, synced or read by hand. Types are defined in [`src/shared/types.ts`](../src/shared/types.ts).
+
+In v1 the UI runs on mocks (`src/shared/mock`), but the data shape already matches this layout.
+
+## Data folder (`settings.dataPath`)
+
+Defaults to the app's user data folder (`app.getPath('userData')`):
+macOS `~/Library/Application Support/LaunchPlay`, Windows `%APPDATA%\LaunchPlay`, Linux `~/.config/LaunchPlay`.
+
+```
+LaunchPlay/
+├── settings.json                  # AppSettings: theme, paths, catalogs, save policy
+├── library.json                   # index: [{ id, addedAt }] for ordering and fast startup
+├── catalogs/
+│   └── <catalogId>/
+│       ├── source.json            # CatalogSource: url, name, sync status
+│       └── catalog.json           # last fetched copy of the Catalog (works offline)
+├── games/
+│   └── <gameId>/                  # gameId is the stable id from the manifest, e.g. com.emberfall.ashen-crown
+│       ├── manifest.json          # GameManifest copy; media links rewritten to local files
+│       ├── manifest.source.json   # original manifest as fetched (for diffing on update)
+│       ├── state.json             # GameState: favorite, lastPlayedAt, playtime, install, hidden
+│       └── media/
+│           ├── poster.jpg         # 2:3
+│           ├── hero.jpg           # 16:9, backdrop for the game page and home
+│           ├── logo.png           # optional
+│           ├── screenshots/01.jpg …
+│           └── videos/            # trailers are cached on demand, not up front
+├── saves/
+│   └── <gameId>/
+│       └── <backupId>/            # backupId = ISO time, e.g. 2026-12-06T20-49-00Z
+│           ├── backup.json        # SaveBackup: reason, game version, size, note
+│           └── files/             # copy of the files matched by manifest.saves
+├── downloads/                     # temporary archives, removed after extraction
+└── peers/                         # reserved for P2P (keys, friends), empty for now
+```
+
+## Library folder (`settings.libraryPath`)
+
+Games themselves are installed separately, so they can live on another drive:
+
+```
+~/Games/LaunchPlay/
+└── <gameId>/                      # extracted build archive; build.executable is launched
+```
+
+## Rules
+
+- **Media is always local.** When a game is added, its poster, hero and screenshots are downloaded into `games/<id>/media/`. The UI reads them through its own protocol (`lp-media://<gameId>/poster.jpg`), so the library looks complete offline.
+- **Uninstalling keeps metadata.** `uninstall` removes only the folder in the library and sets `install.kind = 'not-installed'`. The game stays on the shelf with its poster and stats.
+- **Saves live apart from the game.** Paths come from `manifest.saves`, with `{home}`, `{appData}`, `{documents}` and `{installDir}` substituted.
+  - before uninstalling, a backup is made (`reason: 'before-uninstall'`) when `saves.backupBeforeUninstall` is on;
+  - after a play session, `reason: 'auto'`, when `saves.autoBackupAfterSession` is on;
+  - before a restore, the current files are backed up too (`reason: 'before-restore'`), so a restore can be undone;
+  - on install, if backups exist, the launcher asks whether to restore them (`saves.restoreOnInstall`: `ask | always | never`);
+  - at most `saves.keepBackups` backups are kept per game; manual backups are never pruned automatically.
+- **Remove from library** deletes `games/<id>/`. `saves/<id>/` stays until the user deletes it explicitly.
+
+## Catalog and manifest
+
+- Catalog: [`examples/catalog.example.json`](examples/catalog.example.json), a list of games with links to their manifests. `title`, `poster` and `genres` on an entry are optional and let the catalog be shown before manifests are fetched.
+- Game manifest: [`examples/manifest.example.json`](examples/manifest.example.json): description, genres, developer, media, per-platform builds and save paths.
+
+A manifest can live in a GitHub repository (`raw.githubusercontent.com/...`), in a release, or on any HTTP server, including a NAS on the local network.
+
+## Later: P2P between friends
+
+The `PeerIdentity`, `Friend` and `LibraryShare` types already exist. The idea: friends connect directly (no server of ours) and exchange only **links**: catalogs and `CatalogEntry` records. The receiver handles a `LibraryShare` the same way as a catalog. Games and saves are never sent over this channel. Keys and the friend list will live in `peers/`.

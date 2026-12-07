@@ -1,0 +1,219 @@
+/**
+ * LaunchPlay data model.
+ *
+ * Three layers:
+ *  1. Remote: a Catalog (JSON by URL) lists games; each entry points to a GameManifest
+ *     hosted on GitHub or any file server.
+ *  2. Local storage: everything we know about a game (manifest copy, media, user state,
+ *     save backups) lives on disk under the app data folder — see docs/storage.md.
+ *  3. Future P2P: friends exchange LibraryShare documents (lists of catalog/manifest links),
+ *     never game binaries through a server.
+ */
+
+export type ISODate = string
+export type Url = string
+/** Stable id, reverse-DNS style is recommended: "dev.studio.game-name". */
+export type GameId = string
+
+/* ───────────────────────── Remote: catalog ───────────────────────── */
+
+/** JSON file a user connects by URL. Schema: docs/examples/catalog.example.json */
+export interface Catalog {
+  schema: 'launchplay.catalog/v1'
+  id: string
+  name: string
+  description?: string
+  maintainer?: string
+  homepage?: Url
+  updatedAt: ISODate
+  games: CatalogEntry[]
+}
+
+export interface CatalogEntry {
+  id: GameId
+  /** Where to fetch the full manifest. GitHub raw URL, release asset or any HTTP file server. */
+  manifest: Url
+  /** Optional denormalized fields, so the catalog can be browsed before manifests are fetched. */
+  title?: string
+  poster?: Url
+  genres?: string[]
+}
+
+/** A catalog the user has connected (stored in settings.json). */
+export interface CatalogSource {
+  id: string
+  url: Url
+  name: string
+  enabled: boolean
+  lastSyncedAt?: ISODate
+  gameCount: number
+  status: 'ok' | 'syncing' | 'error'
+  error?: string
+}
+
+/* ───────────────────────── Remote: game manifest ───────────────────────── */
+
+/** Per-game manifest. Schema: docs/examples/manifest.example.json */
+export interface GameManifest {
+  schema: 'launchplay.game/v1'
+  id: GameId
+  title: string
+  tagline?: string
+  description: string
+  developer: string
+  publisher?: string
+  releaseDate?: ISODate
+  genres: string[]
+  tags?: string[]
+  ageRating?: string
+  players?: { min: number; max: number; online?: boolean }
+  website?: Url
+  media: GameMedia
+  /** Builds per platform. The launcher picks the one for the current OS. */
+  builds: GameBuild[]
+  /** Where the game keeps its save files, so we can back them up and restore them. */
+  saves?: SaveLocation[]
+}
+
+export interface GameMedia {
+  /** 2:3 portrait cover. */
+  poster: Url
+  /** 16:9 wide art for hero banners and detail page backdrop. */
+  hero: Url
+  /** Transparent title logo drawn over the hero. */
+  logo?: Url
+  screenshots: Url[]
+  videos?: { title: string; url: Url; thumbnail?: Url }[]
+  /** Dominant color used for UI tinting while art loads. */
+  accentColor?: string
+}
+
+export type Platform = 'macos' | 'windows' | 'linux'
+
+export interface GameBuild {
+  platform: Platform
+  arch?: 'x64' | 'arm64' | 'universal'
+  version: string
+  /** Archive or installer. Can be a GitHub release asset, HTTP URL, or later a magnet/P2P link. */
+  url: Url
+  sizeBytes: number
+  sha256?: string
+  /** Executable path relative to the install folder. */
+  executable: string
+  args?: string[]
+}
+
+export interface SaveLocation {
+  platform: Platform | 'all'
+  /** Path with variables: {home}, {appData}, {documents}, {installDir}. Globs allowed. */
+  path: string
+}
+
+/* ───────────────────────── Local: library state ───────────────────────── */
+
+export type InstallState =
+  | { kind: 'not-installed' }
+  | { kind: 'installing'; progress: number; bytesPerSec?: number }
+  | { kind: 'installed'; version: string; path: string; sizeBytes: number; installedAt: ISODate }
+  | { kind: 'update-available'; version: string; latest: string; path: string; sizeBytes: number; installedAt: ISODate }
+
+/** games/<id>/state.json — user-specific state for one game. */
+export interface GameState {
+  id: GameId
+  /** Catalog this game came from; null when added manually or from a friend link. */
+  catalogId: string | null
+  manifestUrl: Url
+  addedAt: ISODate
+  favorite: boolean
+  lastPlayedAt?: ISODate
+  playtimeMinutes: number
+  install: InstallState
+  /** Hidden from Home and Library, but kept on disk. */
+  hidden?: boolean
+}
+
+/** What the UI works with: manifest + local state + resolved local media paths. */
+export interface LibraryGame {
+  manifest: GameManifest
+  state: GameState
+}
+
+/* ───────────────────────── Local: save backups ───────────────────────── */
+
+/** saves/<gameId>/<backupId>/backup.json */
+export interface SaveBackup {
+  id: string
+  gameId: GameId
+  createdAt: ISODate
+  reason: 'manual' | 'before-uninstall' | 'auto' | 'before-restore'
+  gameVersion?: string
+  sizeBytes: number
+  fileCount: number
+  note?: string
+}
+
+/* ───────────────────────── Settings ───────────────────────── */
+
+export type ThemePreference = 'system' | 'light' | 'dark'
+
+/** settings.json */
+export interface AppSettings {
+  theme: ThemePreference
+  language: 'ru' | 'en'
+  /** Where game files are installed. */
+  libraryPath: string
+  /** Where metadata, media cache and save backups live (app data). */
+  dataPath: string
+  catalogs: CatalogSource[]
+  saves: {
+    backupBeforeUninstall: boolean
+    autoBackupAfterSession: boolean
+    restoreOnInstall: 'ask' | 'always' | 'never'
+    keepBackups: number
+  }
+  launch: {
+    minimizeOnLaunch: boolean
+    closeToTray: boolean
+    startAtLogin: boolean
+  }
+  downloads: {
+    maxConcurrent: number
+    limitKbps: number | null
+  }
+  /** Reserved for the P2P feature. */
+  social: {
+    displayName: string
+    shareLibraryWithFriends: boolean
+  }
+}
+
+/* ───────────────────────── Future: P2P sharing (types only) ───────────────────────── */
+
+/** Public identity of a launcher instance. Keys are generated locally; no account server. */
+export interface PeerIdentity {
+  /** Public key fingerprint, e.g. base32 ed25519. */
+  peerId: string
+  displayName: string
+  avatarColor?: string
+}
+
+export interface Friend extends PeerIdentity {
+  addedAt: ISODate
+  online: boolean
+  lastSeenAt?: ISODate
+  nowPlaying?: GameId
+}
+
+/**
+ * What a friend sends over a direct connection: only links, never game files or saves.
+ * The receiver resolves them exactly like a catalog.
+ */
+export interface LibraryShare {
+  schema: 'launchplay.share/v1'
+  from: PeerIdentity
+  createdAt: ISODate
+  catalogs?: { url: Url; name: string }[]
+  games?: CatalogEntry[]
+  /** Signature of the payload by the sender's key. */
+  signature?: string
+}
