@@ -1,0 +1,26 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { API_CHANNEL, API_EVENT_CHANNEL, type ApiEvent, type LaunchPlayApi } from '../shared/api'
+
+const methods = [
+  'listGames', 'getGame', 'setFavorite', 'setHidden', 'removeFromLibrary',
+  'install', 'uninstall', 'launch', 'revealInFolder',
+  'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
+  'listCatalogs', 'addCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
+  'getSettings', 'updateSettings', 'setTheme',
+  'listFriends', 'platform'
+] as const satisfies readonly Exclude<keyof LaunchPlayApi, 'onEvent'>[]
+
+const api = Object.fromEntries(
+  methods.map((m) => [m, (...args: unknown[]) => ipcRenderer.invoke(API_CHANNEL, m, args)])
+) as unknown as LaunchPlayApi
+
+api.onEvent = (listener) => {
+  const handler = (_: unknown, e: ApiEvent) => listener(e)
+  ipcRenderer.on(API_EVENT_CHANNEL, handler)
+  return () => ipcRenderer.removeListener(API_EVENT_CHANNEL, handler)
+}
+
+contextBridge.exposeInMainWorld('launchplay', api)
+contextBridge.exposeInMainWorld('launchplayHost', {
+  accentColor: () => ipcRenderer.invoke('launchplay:accent-color') as Promise<string | null>
+})

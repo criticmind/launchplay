@@ -1,0 +1,66 @@
+import type {
+  AppSettings,
+  Catalog,
+  CatalogSource,
+  Friend,
+  GameId,
+  LibraryGame,
+  SaveBackup,
+  ThemePreference
+} from './types'
+
+/**
+ * Bridge between the renderer (UI) and the main process (disk, downloads, processes).
+ * In Electron the preload exposes it as `window.launchplay`.
+ * In a plain browser (UI dev / screenshots) the renderer falls back to the same mock backend.
+ */
+export interface LaunchPlayApi {
+  // Library
+  listGames(): Promise<LibraryGame[]>
+  getGame(id: GameId): Promise<LibraryGame | null>
+  setFavorite(id: GameId, favorite: boolean): Promise<LibraryGame>
+  setHidden(id: GameId, hidden: boolean): Promise<LibraryGame>
+  removeFromLibrary(id: GameId): Promise<void>
+
+  // Install / run
+  install(id: GameId): Promise<LibraryGame>
+  uninstall(id: GameId, opts: { backupSaves: boolean }): Promise<LibraryGame>
+  launch(id: GameId): Promise<LibraryGame>
+  revealInFolder(id: GameId): Promise<void>
+
+  // Saves
+  listSaveBackups(id: GameId): Promise<SaveBackup[]>
+  backupSaves(id: GameId, note?: string): Promise<SaveBackup>
+  restoreSaves(id: GameId, backupId: string): Promise<void>
+  deleteSaveBackup(id: GameId, backupId: string): Promise<void>
+
+  // Catalogs
+  listCatalogs(): Promise<CatalogSource[]>
+  addCatalog(url: string): Promise<CatalogSource>
+  removeCatalog(id: string): Promise<void>
+  getCatalog(id: string): Promise<Catalog | null>
+  addFromCatalog(catalogId: string, gameId: GameId): Promise<LibraryGame>
+
+  // Settings
+  getSettings(): Promise<AppSettings>
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  setTheme(theme: ThemePreference): Promise<void>
+
+  // Friends (future P2P; mock only)
+  listFriends(): Promise<Friend[]>
+
+  // Environment
+  platform(): Promise<NodeJS.Platform | 'web'>
+
+  /** Push events from the backend (install progress, library changes). Returns unsubscribe. */
+  onEvent(listener: (event: ApiEvent) => void): () => void
+}
+
+export type ApiEvent =
+  | { type: 'game-updated'; game: LibraryGame }
+  | { type: 'library-changed' }
+  | { type: 'settings-changed'; settings: AppSettings }
+
+export const API_CHANNEL = 'launchplay:api'
+export const API_EVENT_CHANNEL = 'launchplay:event'
+export type ApiMethod = Exclude<keyof LaunchPlayApi, 'onEvent'>
