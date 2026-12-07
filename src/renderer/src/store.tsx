@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AppSettings, LibraryGame, ThemePreference } from '../../shared/types'
+import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
 import { api } from './api'
 
 /* ───────────── Navigation ───────────── */
@@ -41,6 +41,12 @@ interface Store {
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   setTheme(t: ThemePreference): Promise<void>
 
+  /** Import flow: a dropped/picked path being inspected or awaiting confirmation. */
+  importState: { loading: true; name: string } | { loading: false; candidate: ImportCandidate } | null
+  startImport(path: string, hint?: { name: string; sizeBytes?: number; isDirectory?: boolean }): Promise<void>
+  pickAndImport(kind: 'file' | 'folder'): Promise<void>
+  closeImport(): void
+
   toasts: Toast[]
   toast(text: string, action?: Toast['action']): void
   running: string | null
@@ -63,6 +69,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [running, setRunning] = useState<string | null>(null)
+  const [importState, setImportState] = useState<Store['importState']>(null)
 
   const refresh = useCallback(async () => {
     setGames(await api.listGames())
@@ -84,6 +91,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setToasts((t) => [...t, { id, text, action }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200)
   }, [])
+
+  const startImport = useCallback(
+    async (path: string, hint?: { name: string; sizeBytes?: number; isDirectory?: boolean }) => {
+      setImportState({ loading: true, name: hint?.name ?? path })
+      try {
+        setImportState({ loading: false, candidate: await api.inspectImport(path, hint) })
+      } catch {
+        setImportState(null)
+        toast(`Не удалось прочитать «${hint?.name ?? path}»`)
+      }
+    },
+    [toast]
+  )
 
   const store = useMemo<Store>(() => {
     const game = (id: string) => games.find((g) => g.manifest.id === id)
@@ -129,11 +149,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSettings((s) => (s ? { ...s, theme } : s))
       },
 
+      importState,
+      startImport,
+      async pickAndImport(kind) {
+        const path = await api.pickImportPath(kind)
+        if (path) await startImport(path, { name: path.split(/[\\/]/).pop()!, isDirectory: kind === 'folder' })
+      },
+      closeImport: () => setImportState(null),
+
       toasts,
       toast,
       running
     }
-  }, [history, games, loading, refresh, settings, toasts, toast, running])
+  }, [history, games, loading, refresh, settings, toasts, toast, running, importState, startImport])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

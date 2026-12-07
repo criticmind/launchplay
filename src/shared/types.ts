@@ -120,9 +120,12 @@ export type InstallState =
 /** games/<id>/state.json — user-specific state for one game. */
 export interface GameState {
   id: GameId
-  /** Catalog this game came from; null when added manually or from a friend link. */
+  /** Catalog this game came from; null when imported from a local file or a friend link. */
   catalogId: string | null
+  /** Remote manifest URL, or `local:` for games imported from disk (manifest lives in games/<id>/). */
   manifestUrl: Url
+  /** Set for games imported from a local file or folder. */
+  importedFrom?: { path: string; kind: ImportKind; importedAt: ISODate }
   addedAt: ISODate
   favorite: boolean
   lastPlayedAt?: ISODate
@@ -136,6 +139,49 @@ export interface GameState {
 export interface LibraryGame {
   manifest: GameManifest
   state: GameState
+}
+
+/* ───────────────────────── Local: import from disk ───────────────────────── */
+
+/**
+ * What the user dropped or picked: an archive, an installer, a single executable,
+ * a macOS .app bundle, or a folder with an already unpacked game.
+ */
+export type ImportKind = 'archive' | 'installer' | 'executable' | 'app-bundle' | 'folder'
+
+/** Result of inspecting a dropped path, before anything is copied. */
+export interface ImportCandidate {
+  path: string
+  name: string
+  kind: ImportKind
+  sizeBytes: number
+  /** Executables found inside (folder/archive), relative paths. First is the best guess. */
+  executables: string[]
+  /** Suggested metadata, guessed from the file name and embedded info. */
+  suggested: { id: GameId; title: string; developer?: string; version?: string }
+  /** A catalog game that looks like the same game: its manifest can be used instead of a hand-made one. */
+  catalogMatch?: { catalogId: string; entry: CatalogEntry }
+  /** Save backups that already exist for the suggested id (e.g. the game was installed before). */
+  existingBackups: number
+}
+
+/** What the user confirmed in the import dialog. */
+export interface ImportRequest {
+  path: string
+  kind: ImportKind
+  /** Use the matched catalog manifest instead of building a local one. */
+  useCatalog?: { catalogId: string; gameId: GameId }
+  title: string
+  developer: string
+  genres: string[]
+  version: string
+  executable: string
+  /** Data URL or file path of a chosen poster; generated when omitted. */
+  poster?: string
+  /** Copy/extract into the library folder (default), or register the folder where it is. */
+  mode: 'copy' | 'in-place'
+  restoreSaves: boolean
+  favorite: boolean
 }
 
 /* ───────────────────────── Local: save backups ───────────────────────── */

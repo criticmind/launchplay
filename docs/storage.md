@@ -58,6 +58,22 @@ Games themselves are installed separately, so they can live on another drive:
   - at most `saves.keepBackups` backups are kept per game; manual backups are never pruned automatically.
 - **Remove from library** deletes `games/<id>/`. `saves/<id>/` stays until the user deletes it explicitly.
 
+## Games imported from disk
+
+A game can also be added by dropping a file or folder onto the window, or with **Add game** in the sidebar. Supported inputs (`ImportKind`): an archive (`.zip`, `.7z`, `.tar.gz`, …), an installer (`.msi`, `.dmg`, `.pkg`, …), a single executable (`.exe`, `.AppImage`, …), a macOS `.app` bundle, or a folder with an unpacked game.
+
+The result is stored exactly like a catalog game:
+
+1. `inspectImport(path)` reads the input without copying anything and returns an `ImportCandidate`: kind, size, executables found, a title and version guessed from the name (`rune-miners-v0.4.1-win64.zip` → "Rune Miners", 0.4.1), a matching catalog entry if there is one, and the number of existing save backups for that id.
+2. The user confirms or edits the metadata in the import dialog (`ImportRequest`).
+3. `importGame(request)`:
+   - **Catalog match accepted:** the catalog manifest is used (description, poster, screenshots), only the game files come from disk. The game keeps its catalog id, so existing `saves/<id>/` backups apply.
+   - **No match:** a manifest is built locally and written to `games/<id>/manifest.json` with `id = local.<slug>`. The chosen poster (or a generated one) goes to `games/<id>/media/`. `state.json` gets `catalogId: null`, `manifestUrl: "local:"` and `importedFrom: { path, kind, importedAt }`.
+   - Files are copied or extracted into `<libraryPath>/<id>/` with the same install progress as a download. A folder or `.app` can instead be registered **in place**; then `install.path` points to the original location and nothing is copied.
+   - If save backups exist and the user agreed, they are restored after install.
+
+Uninstall, save backups, favorites and playtime then work the same as for any other game. A local manifest can later be linked to a catalog entry if one appears.
+
 ## Catalog and manifest
 
 - Catalog: [`examples/catalog.example.json`](examples/catalog.example.json), a list of games with links to their manifests. `title`, `poster` and `genres` on an entry are optional and let the catalog be shown before manifests are fetched.

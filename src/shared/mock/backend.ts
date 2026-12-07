@@ -1,5 +1,6 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
-import type { AppSettings, CatalogSource, GameState, LibraryGame, SaveBackup } from '../types'
+import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, ImportKind, LibraryGame, SaveBackup } from '../types'
+import { makeArt, styleForTitle } from './art'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor } from './fixtures'
 
 /**
@@ -9,6 +10,8 @@ import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, ST
  */
 export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlayApi {
   const states = new Map<string, GameState>(STATES.map((s) => [s.id, structuredClone(s)]))
+  // Manifests known locally: catalog ones plus manifests built for imported games.
+  const manifests = new Map<string, GameManifest>(MANIFESTS.map((m) => [m.id, m]))
   let backups: SaveBackup[] = structuredClone(SAVE_BACKUPS)
   let settings: AppSettings = structuredClone(DEFAULT_SETTINGS)
   let catalogs: CatalogSource[] = structuredClone(CATALOG_SOURCES)
@@ -16,7 +19,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const emit = (e: ApiEvent) => listeners.forEach((l) => l(e))
-  const toGame = (s: GameState): LibraryGame => ({ manifest: MANIFESTS.find((m) => m.id === s.id)!, state: structuredClone(s) })
+  const toGame = (s: GameState): LibraryGame => ({ manifest: manifests.get(s.id)!, state: structuredClone(s) })
   const must = (id: string) => {
     const s = states.get(id)
     if (!s) throw new Error(`Game ${id} is not in the library`)
@@ -56,6 +59,54 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       changed(s)
     }, 400)
     timers.set(id, t)
+  }
+
+  function uniqueId(base: string) {
+    let id = base
+    for (let i = 2; manifests.has(id); i++) id = `${base}-${i}`
+    return id
+  }
+
+  function inspect(path: string, hint?: { name: string; sizeBytes?: number; isDirectory?: boolean }): ImportCandidate {
+    const name = hint?.name ?? path.split(/[\\/]/).filter(Boolean).pop() ?? path
+    const kind = detectKind(name, hint?.isDirectory)
+    const { title, version } = parseName(name)
+    const slug = slugify(title)
+    // Look for the same game in connected catalogs (mock: match by title).
+    let catalogMatch: ImportCandidate['catalogMatch']
+    for (const c of catalogs) {
+      const entry = catalogFor(c).games.find((g) => g.title && slugify(g.title) === slug)
+      if (entry) {
+        catalogMatch = { catalogId: c.id, entry }
+        break
+      }
+    }
+    const id = catalogMatch?.entry.id ?? `local.${slug}`
+    const exeBase = title.replace(/\s+/g, '')
+    const executables =
+      kind === 'executable' || kind === 'installer' || kind === 'app-bundle'
+        ? [name]
+        : currentPlatform() === 'macos'
+          ? [`${title}.app`, `bin/${exeBase}`]
+          : currentPlatform() === 'windows'
+            ? [`${exeBase}.exe`, `${exeBase}-Launcher.exe`, 'tools/CrashReporter.exe']
+            : [slug, `${slug}.sh`, `${slug}.x86_64`]
+    return {
+      path,
+      name,
+      kind,
+      // The browser mock only sees tiny test files; fake a realistic size there.
+      sizeBytes: (platform !== 'web' && hint?.sizeBytes) || Math.round((0.5 + (hashStr(name) % 120) / 10) * 1024 ** 3),
+      executables,
+      suggested: { id, title: catalogMatch?.entry.title ?? title, version, developer: catalogMatch ? manifests.get(catalogMatch.entry.id)?.developer : undefined },
+      catalogMatch,
+      existingBackups: backups.filter((b) => b.gameId === id).length
+    }
+  }
+
+  function currentPlatform(): 'macos' | 'windows' | 'linux' {
+    const p = platform === 'web' ? (typeof navigator !== 'undefined' ? navigator.platform.toLowerCase() : '') : platform
+    return p.startsWith('win') ? 'windows' : p.startsWith('darwin') || p.startsWith('mac') ? 'macos' : 'linux'
   }
 
   // Resume installs that are "in progress" in the fixtures.
@@ -110,6 +161,72 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       return changed(s)
     },
     async revealInFolder() {},
+
+    async inspectImport(path, hint) {
+      await delay(500)
+      return inspect(path, hint)
+    },
+    async importGame(req) {
+      await delay(300)
+      if (req.useCatalog) {
+        await api.addFromCatalog(req.useCatalog.catalogId, req.useCatalog.gameId)
+        const s = must(req.useCatalog.gameId)
+        s.favorite = req.favorite
+        const now = new Date().toISOString()
+        s.importedFrom = { path: req.path, kind: req.kind, importedAt: now }
+        if (req.mode === 'in-place') {
+          const b = manifests.get(s.id)!.builds[0]
+          s.install = { kind: 'installed', version: req.version || b.version, path: req.path, sizeBytes: (await inspect(req.path)).sizeBytes, installedAt: now }
+        } else {
+          s.install = { kind: 'installing', progress: 0 }
+          runInstall(s.id)
+        }
+        return changed(s)
+      }
+      const id = uniqueId(`local.${slugify(req.title)}`)
+      const { style, seed: h } = styleForTitle(req.title)
+      const platform = currentPlatform()
+      const size = (await inspect(req.path)).sizeBytes
+      const manifest: GameManifest = {
+        schema: 'launchplay.game/v1',
+        id,
+        title: req.title,
+        description: 'Игра добавлена с диска. Описание можно дополнить позже.',
+        developer: req.developer || 'Неизвестный разработчик',
+        genres: req.genres,
+        media: {
+          poster: req.poster ?? makeArt(style, 'poster', h, req.title),
+          hero: makeArt(style, 'hero', h),
+          screenshots: [],
+          accentColor: `hsl(${style.hue}, 70%, 50%)`
+        },
+        builds: [{ platform, version: req.version || '1.0', url: `file://${req.path}`, sizeBytes: size, executable: req.executable }]
+      }
+      manifests.set(id, manifest)
+      const now = new Date().toISOString()
+      const s: GameState = {
+        id,
+        catalogId: null,
+        manifestUrl: 'local:',
+        importedFrom: { path: req.path, kind: req.kind, importedAt: now },
+        addedAt: now,
+        favorite: req.favorite,
+        playtimeMinutes: 0,
+        install:
+          req.mode === 'in-place'
+            ? { kind: 'installed', version: manifest.builds[0].version, path: req.path, sizeBytes: size, installedAt: now }
+            : { kind: 'installing', progress: 0 }
+      }
+      states.set(id, s)
+      if (s.install.kind === 'installing') runInstall(id)
+      emit({ type: 'library-changed' })
+      return toGame(s)
+    },
+    async pickImportPath(kind) {
+      // No native dialog in the browser mock: pretend the user picked a sample.
+      await delay(200)
+      return kind === 'folder' ? '~/Games/Portable/Moonlit Harbor' : '~/Downloads/rune-miners-v0.4.1-win64.zip'
+    },
 
     async listSaveBackups(id) {
       return backups.filter((b) => b.gameId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -207,4 +324,40 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     }
   }
   return api
+}
+
+const ARCHIVE = /\.(zip|7z|rar|tar|tgz|tar\.gz|tar\.xz)$/i
+const INSTALLER = /\.(msi|dmg|pkg|deb|rpm)$/i
+const EXECUTABLE = /\.(exe|appimage|sh|x86_64|bat)$/i
+
+export function detectKind(name: string, isDirectory?: boolean): ImportKind {
+  if (/\.app$/i.test(name)) return 'app-bundle'
+  if (ARCHIVE.test(name)) return 'archive'
+  if (INSTALLER.test(name)) return 'installer'
+  if (EXECUTABLE.test(name)) return 'executable'
+  if (isDirectory || !/\.[a-z0-9]{1,5}$/i.test(name)) return 'folder'
+  return 'executable'
+}
+
+/** "rune-miners-v0.4.1-win64.zip" -> { title: "Rune Miners", version: "0.4.1" } */
+export function parseName(name: string): { title: string; version?: string } {
+  let base = name.replace(/\.(tar\.gz|tar\.xz|[a-z0-9]{1,8})$/i, '')
+  const version = base.match(/v?(\d+(?:\.\d+){1,3})/i)?.[1]
+  base = base
+    .replace(/[-_ ]?v?\d+(\.\d+){1,3}.*/i, '')
+    .replace(/[-_ ](win(32|64)?|windows|mac(os)?|osx|linux|x64|x86|arm64|setup|installer|portable)\b.*/i, '')
+    .replace(/[-_.]+/g, ' ')
+    .trim()
+  const title = base.replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/([a-z])([A-Z])/g, '$1 $2') || name
+  return { title, version }
+}
+
+export function slugify(s: string) {
+  return s.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-').replace(/^-|-$/g, '') || 'game'
+}
+
+function hashStr(s: string) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
 }

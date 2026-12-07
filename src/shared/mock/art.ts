@@ -162,3 +162,11 @@ ${titleSvg}
 </svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
+
+/** Deterministic style for a game that has no art of its own (e.g. imported from disk). */
+export function styleForTitle(title: string): { style: ArtStyle; seed: number } {
+  let h = 0
+  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  const motifs: Motif[] = ['mountains', 'sun', 'grid', 'waves', 'orbs', 'forest', 'city', 'rings']
+  return { style: { hue: h % 360, hue2: (h >> 8) % 360, motif: motifs[h % motifs.length] }, seed: h }
+}

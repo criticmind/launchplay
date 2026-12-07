@@ -1,6 +1,7 @@
-import { Compass, Download, Heart, House, LibraryBig, Settings, Users } from 'lucide-react'
+import { Compass, Download, File, Folder, Heart, House, LibraryBig, Plus, Settings, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { byLastPlayed, useStore, visible, type Route } from '../store'
+import { Menu } from './ui'
 
 function Item({ icon, label, active, onClick, badge }: { icon: ReactNode; label: string; active: boolean; onClick(): void; badge?: ReactNode }) {
   return (
@@ -13,7 +14,7 @@ function Item({ icon, label, active, onClick, badge }: { icon: ReactNode; label:
 }
 
 export function Sidebar() {
-  const { route, navigate, games } = useStore()
+  const { route, navigate, games, pickAndImport } = useStore()
   const is = (p: Route['page']) => route.page === p
   const favorites = visible(games).filter((g) => g.state.favorite).sort(byLastPlayed)
   const downloading = games.filter((g) => g.state.install.kind === 'installing')
@@ -79,6 +80,15 @@ export function Sidebar() {
             </button>
           )
         })}
+        <Menu
+          up
+          align="left"
+          items={[
+            { label: 'Файл или архив…', icon: <File size={16} />, onSelect: () => pickAndImport('file') },
+            { label: 'Папка с игрой…', icon: <Folder size={16} />, onSelect: () => pickAndImport('folder') }
+          ]}
+          trigger={(open) => <Item icon={<Plus size={18} />} label="Добавить игру" active={false} onClick={open} />}
+        />
         <Item icon={<Settings size={18} />} label="Настройки" active={is('settings')} onClick={() => navigate({ page: 'settings' })} />
       </div>
     </aside>

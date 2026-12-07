@@ -4,7 +4,7 @@ import { createMockBackend } from '../../shared/mock/backend'
 declare global {
   interface Window {
     launchplay?: LaunchPlayApi
-    launchplayHost?: { accentColor(): Promise<string | null> }
+    launchplayHost?: { accentColor(): Promise<string | null>; pathForFile(file: File): string }
   }
 }
 

@@ -215,7 +215,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Info label="Жанры" value={m.genres.join(', ')} />
               <Info label="Версия" value={installed ? (st.install as { version: string }).version : m.builds[0].version} />
               <Info label="Размер" value={bytes(m.builds[0].sizeBytes)} />
-              <Info label="Источник" value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? 'Вручную'} />
+              <Info label="Источник" value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? 'С диска' : 'Вручную')} />
               {m.website && (
                 <a className="link-row" href={m.website} target="_blank" rel="noreferrer">
                   <Globe size={14} /> Сайт игры
@@ -253,7 +253,11 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               {installed && <Row label="Папка" value={<code>{(st.install as { path: string }).path}</code>} />}
               {installed && <Row label="Установлена" value={date((st.install as { installedAt: string }).installedAt)} />}
               <Row label="Исполняемый файл" value={<code>{m.builds[0].executable}</code>} />
-              <Row label="Манифест" value={<code className="wrap">{st.manifestUrl}</code>} />
+              <Row
+                label="Манифест"
+                value={<code className="wrap">{st.manifestUrl === 'local:' ? `games/${m.id}/manifest.json (создан при импорте)` : st.manifestUrl}</code>}
+              />
+              {st.importedFrom && <Row label="Добавлена с диска" value={<code className="wrap">{st.importedFrom.path}</code>} />}
               <Row label="Сборки" value={m.builds.map((b) => `${b.platform} ${b.version}`).join(' · ')} />
               <Row label="Добавлена в библиотеку" value={date(st.addedAt)} />
             </div>

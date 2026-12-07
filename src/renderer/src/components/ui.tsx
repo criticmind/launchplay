@@ -68,7 +68,17 @@ export interface MenuItem {
   onSelect(): void
 }
 
-export function Menu({ trigger, items, align = 'right' }: { trigger: (open: () => void) => ReactNode; items: (MenuItem | 'sep')[]; align?: 'left' | 'right' }) {
+export function Menu({
+  trigger,
+  items,
+  align = 'right',
+  up
+}: {
+  trigger: (open: () => void) => ReactNode
+  items: (MenuItem | 'sep')[]
+  align?: 'left' | 'right'
+  up?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -81,7 +91,7 @@ export function Menu({ trigger, items, align = 'right' }: { trigger: (open: () =
     <div className="menu-wrap" ref={ref}>
       {trigger(() => setOpen((o) => !o))}
       {open && (
-        <div className={`menu ${align}`} role="menu">
+        <div className={`menu ${align} ${up ? 'up' : ''}`} role="menu">
           {items.map((it, i) =>
             it === 'sep' ? (
               <div key={i} className="menu-sep" />
