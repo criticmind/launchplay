@@ -1,41 +1,41 @@
 # LaunchPlay
 
-Лаунчер и домашняя библиотека игр. Подключаете JSON-каталог по ссылке, игры описаны манифестами на GitHub или своём файловом сервере, а лаунчер хранит постеры, метаданные и резервные копии сохранений у вас на диске.
+A game launcher and home game library. Connect a JSON catalog by URL; each game is described by a manifest hosted on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
-> v0.1: только интерфейс на тестовых данных. Установка, запуск и работа с диском — моки.
+> v0.1: UI only, on mock data. Installing, launching and disk access are simulated.
 
-![Главная](docs/screenshots/home-dark.jpg)
+![Home](docs/screenshots/home-dark.jpg)
 
-## Стек
+## Stack
 
-- Electron (main: окна, IPC, в будущем диск/загрузки/процессы)
-- React 19 + Vite через `electron-vite`, TypeScript
-- Тема следует за ОС (`prefers-color-scheme` + `nativeTheme`), на macOS — vibrancy в сайдбаре и системный акцентный цвет
+- Electron (main process: windows, IPC; later disk, downloads, processes)
+- React 19 + Vite via `electron-vite`, TypeScript
+- Theme follows the OS (`prefers-color-scheme` + `nativeTheme`); on macOS the sidebar uses vibrancy and the system accent color
 
-## Запуск
+## Running
 
 ```bash
 npm install
-npm run dev      # Electron с hot reload
-npm run web      # только UI в браузере на http://localhost:5199 (тот же мок-бэкенд)
-npm run build    # сборка в out/
+npm run dev      # Electron with hot reload
+npm run web      # UI only, in a browser at http://localhost:5199 (same mock backend)
+npm run build    # build into out/
 npm run typecheck
 ```
 
-## Структура
+## Layout
 
 ```
 src/
-  main/        процесс Electron: окно, IPC-обработчик API
-  preload/     мост window.launchplay (contextBridge)
+  main/        Electron main process: window, IPC handler for the API
+  preload/     window.launchplay bridge (contextBridge)
   shared/
-    types.ts   модель данных: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P-типы
-    api.ts     интерфейс LaunchPlayApi между UI и main
-    mock/      фикстуры, процедурные постеры, in-memory бэкенд
-  renderer/    React UI: главная, библиотека, страница игры, каталоги, друзья (превью), настройки
+    types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types
+    api.ts     LaunchPlayApi interface between the UI and main
+    mock/      fixtures, procedural poster art, in-memory backend
+  renderer/    React UI: home, library, game page, catalogs, friends (preview), settings
 docs/
-  storage.md   раскладка файлового хранилища
-  examples/    пример каталога и манифеста игры
+  storage.md   on-disk storage layout
+  examples/    sample catalog and game manifest
 ```
 
-Хранилище, форматы каталога и манифеста описаны в [docs/storage.md](docs/storage.md).
+Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md).

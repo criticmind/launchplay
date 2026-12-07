@@ -1,70 +1,70 @@
-# Локальное хранилище LaunchPlay
+# LaunchPlay local storage
 
-Всё, что лаунчер знает об игре, лежит на диске обычными файлами: JSON + медиа. Никакой базы данных, поэтому папку можно бэкапить, синхронизировать и читать руками. Типы описаны в [`src/shared/types.ts`](../src/shared/types.ts).
+Everything the launcher knows about a game lives on disk as plain files: JSON plus media. There is no database, so the folder can be backed up, synced or read by hand. Types are defined in [`src/shared/types.ts`](../src/shared/types.ts).
 
-В v1 UI работает на моках (`src/shared/mock`), но форма данных уже совпадает с этой раскладкой.
+In v1 the UI runs on mocks (`src/shared/mock`), but the data shape already matches this layout.
 
-## Папка данных (`settings.dataPath`)
+## Data folder (`settings.dataPath`)
 
-По умолчанию — системная папка данных приложения (`app.getPath('userData')`):
+Defaults to the app's user data folder (`app.getPath('userData')`):
 macOS `~/Library/Application Support/LaunchPlay`, Windows `%APPDATA%\LaunchPlay`, Linux `~/.config/LaunchPlay`.
 
 ```
 LaunchPlay/
-├── settings.json                  # AppSettings: тема, пути, каталоги, политика сохранений
-├── library.json                   # индекс: [{ id, addedAt }] — порядок и быстрый старт
+├── settings.json                  # AppSettings: theme, paths, catalogs, save policy
+├── library.json                   # index: [{ id, addedAt }] for ordering and fast startup
 ├── catalogs/
 │   └── <catalogId>/
-│       ├── source.json            # CatalogSource: url, имя, статус синхронизации
-│       └── catalog.json           # последняя скачанная копия Catalog (работает офлайн)
+│       ├── source.json            # CatalogSource: url, name, sync status
+│       └── catalog.json           # last fetched copy of the Catalog (works offline)
 ├── games/
-│   └── <gameId>/                  # gameId — стабильный id из манифеста, напр. com.emberfall.ashen-crown
-│       ├── manifest.json          # копия GameManifest; ссылки на медиа переписаны на локальные файлы
-│       ├── manifest.source.json   # оригинальный манифест как он пришёл (для diff при обновлении)
-│       ├── state.json             # GameState: избранное, lastPlayedAt, playtime, install, hidden
+│   └── <gameId>/                  # gameId is the stable id from the manifest, e.g. com.emberfall.ashen-crown
+│       ├── manifest.json          # GameManifest copy; media links rewritten to local files
+│       ├── manifest.source.json   # original manifest as fetched (for diffing on update)
+│       ├── state.json             # GameState: favorite, lastPlayedAt, playtime, install, hidden
 │       └── media/
 │           ├── poster.jpg         # 2:3
-│           ├── hero.jpg           # 16:9, фон детальной страницы и главной
-│           ├── logo.png           # опционально
+│           ├── hero.jpg           # 16:9, backdrop for the game page and home
+│           ├── logo.png           # optional
 │           ├── screenshots/01.jpg …
-│           └── videos/            # трейлеры кэшируются по требованию, не заранее
+│           └── videos/            # trailers are cached on demand, not up front
 ├── saves/
 │   └── <gameId>/
-│       └── <backupId>/            # backupId = ISO-время, напр. 2026-12-06T20-49-00Z
-│           ├── backup.json        # SaveBackup: причина, версия игры, размер, заметка
-│           └── files/             # копия файлов по путям из manifest.saves
-├── downloads/                     # временные архивы, удаляются после распаковки
-└── peers/                         # зарезервировано под P2P (ключи, друзья), пока пусто
+│       └── <backupId>/            # backupId = ISO time, e.g. 2026-12-06T20-49-00Z
+│           ├── backup.json        # SaveBackup: reason, game version, size, note
+│           └── files/             # copy of the files matched by manifest.saves
+├── downloads/                     # temporary archives, removed after extraction
+└── peers/                         # reserved for P2P (keys, friends), empty for now
 ```
 
-## Папка библиотеки (`settings.libraryPath`)
+## Library folder (`settings.libraryPath`)
 
-Сами игры ставятся отдельно, чтобы их можно было держать на другом диске:
+Games themselves are installed separately, so they can live on another drive:
 
 ```
 ~/Games/LaunchPlay/
-└── <gameId>/                      # содержимое архива сборки; запускается build.executable
+└── <gameId>/                      # extracted build archive; build.executable is launched
 ```
 
-## Правила
+## Rules
 
-- **Медиа всегда локальные.** При добавлении игры постер, hero и скриншоты скачиваются в `games/<id>/media/`. UI читает их через свой протокол (`lp-media://<gameId>/poster.jpg`), поэтому библиотека выглядит полной и без сети.
-- **Удаление игры не трогает метаданные.** `uninstall` удаляет только папку из библиотеки и ставит `install.kind = 'not-installed'`. Игра остаётся на полке с постером и статистикой.
-- **Сохранения живут отдельно от игры.** Пути берутся из `manifest.saves` с подстановками `{home}`, `{appData}`, `{documents}`, `{installDir}`.
-  - перед удалением игры делается копия (`reason: 'before-uninstall'`), если включено `saves.backupBeforeUninstall`;
-  - после игровой сессии — `reason: 'auto'`, если включено `saves.autoBackupAfterSession`;
-  - перед восстановлением текущие файлы тоже копируются (`reason: 'before-restore'`), чтобы восстановление можно было откатить;
-  - при установке, если есть копии, лаунчер спрашивает, восстанавливать ли их (`saves.restoreOnInstall`: `ask | always | never`);
-  - хранится не больше `saves.keepBackups` копий на игру; ручные копии не удаляются автоматически.
-- **Убрать из библиотеки** = удалить `games/<id>/`. Папка `saves/<id>/` остаётся, пока пользователь не удалит её явно.
+- **Media is always local.** When a game is added, its poster, hero and screenshots are downloaded into `games/<id>/media/`. The UI reads them through its own protocol (`lp-media://<gameId>/poster.jpg`), so the library looks complete offline.
+- **Uninstalling keeps metadata.** `uninstall` removes only the folder in the library and sets `install.kind = 'not-installed'`. The game stays on the shelf with its poster and stats.
+- **Saves live apart from the game.** Paths come from `manifest.saves`, with `{home}`, `{appData}`, `{documents}` and `{installDir}` substituted.
+  - before uninstalling, a backup is made (`reason: 'before-uninstall'`) when `saves.backupBeforeUninstall` is on;
+  - after a play session, `reason: 'auto'`, when `saves.autoBackupAfterSession` is on;
+  - before a restore, the current files are backed up too (`reason: 'before-restore'`), so a restore can be undone;
+  - on install, if backups exist, the launcher asks whether to restore them (`saves.restoreOnInstall`: `ask | always | never`);
+  - at most `saves.keepBackups` backups are kept per game; manual backups are never pruned automatically.
+- **Remove from library** deletes `games/<id>/`. `saves/<id>/` stays until the user deletes it explicitly.
 
-## Каталог и манифест
+## Catalog and manifest
 
-- Каталог: [`examples/catalog.example.json`](examples/catalog.example.json) — список игр со ссылками на манифесты. Поля `title`, `poster`, `genres` в записи необязательны и нужны, чтобы показать каталог до скачивания манифестов.
-- Манифест игры: [`examples/manifest.example.json`](examples/manifest.example.json) — описание, жанры, разработчик, медиа, сборки по платформам и пути сохранений.
+- Catalog: [`examples/catalog.example.json`](examples/catalog.example.json), a list of games with links to their manifests. `title`, `poster` and `genres` on an entry are optional and let the catalog be shown before manifests are fetched.
+- Game manifest: [`examples/manifest.example.json`](examples/manifest.example.json): description, genres, developer, media, per-platform builds and save paths.
 
-Манифест может лежать в репозитории на GitHub (`raw.githubusercontent.com/...`), в релизе или на любом HTTP-сервере, в том числе на NAS в локальной сети.
+A manifest can live in a GitHub repository (`raw.githubusercontent.com/...`), in a release, or on any HTTP server, including a NAS on the local network.
 
-## На будущее: P2P между друзьями
+## Later: P2P between friends
 
-Типы `PeerIdentity`, `Friend`, `LibraryShare` уже есть. Идея: друзья соединяются напрямую (без нашего сервера) и обмениваются только **ссылками** — каталогами и записями `CatalogEntry`. Получатель обрабатывает `LibraryShare` так же, как каталог. Игры и сохранения по этому каналу не передаются. Ключи и список друзей будут лежать в `peers/`.
+The `PeerIdentity`, `Friend` and `LibraryShare` types already exist. The idea: friends connect directly (no server of ours) and exchange only **links**: catalogs and `CatalogEntry` records. The receiver handles a `LibraryShare` the same way as a catalog. Games and saves are never sent over this channel. Keys and the friend list will live in `peers/`.
