@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
 import { API_CHANNEL, API_EVENT_CHANNEL, type ApiMethod } from '../shared/api'
 import { createMockBackend } from '../shared/mock/backend'
@@ -42,7 +42,23 @@ function createWindow() {
   return win
 }
 
-ipcMain.handle(API_CHANNEL, async (_e, method: ApiMethod, args: unknown[]) => {
+ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
+  if (method === 'pickImportPath') {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const opts: Electron.OpenDialogOptions = {
+      title: 'Добавить игру',
+      properties: args[0] === 'folder' ? ['openDirectory'] : ['openFile'],
+      filters:
+        args[0] === 'folder'
+          ? undefined
+          : [
+              { name: 'Игры и архивы', extensions: ['zip', '7z', 'rar', 'tar', 'gz', 'exe', 'msi', 'dmg', 'pkg', 'app', 'AppImage', 'sh', 'x86_64'] },
+              { name: 'Все файлы', extensions: ['*'] }
+            ]
+    }
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? null : r.filePaths[0]
+  }
   if (method === 'setTheme') nativeTheme.themeSource = args[0] as 'system' | 'light' | 'dark'
   const fn = backend[method] as (...a: unknown[]) => Promise<unknown>
   if (typeof fn !== 'function') throw new Error(`Unknown API method ${String(method)}`)

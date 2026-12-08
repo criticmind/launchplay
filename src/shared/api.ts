@@ -4,6 +4,8 @@ import type {
   CatalogSource,
   Friend,
   GameId,
+  ImportCandidate,
+  ImportRequest,
   LibraryGame,
   SaveBackup,
   ThemePreference
@@ -27,6 +29,12 @@ export interface LaunchPlayApi {
   uninstall(id: GameId, opts: { backupSaves: boolean }): Promise<LibraryGame>
   launch(id: GameId): Promise<LibraryGame>
   revealInFolder(id: GameId): Promise<void>
+
+  // Import from disk: inspect what was dropped, then install it like a catalog game
+  inspectImport(path: string, hint?: { name: string; sizeBytes?: number; isDirectory?: boolean }): Promise<ImportCandidate>
+  importGame(request: ImportRequest): Promise<LibraryGame>
+  /** Native open dialog (Electron only). Returns null when cancelled. */
+  pickImportPath(kind: 'file' | 'folder'): Promise<string | null>
 
   // Saves
   listSaveBackups(id: GameId): Promise<SaveBackup[]>

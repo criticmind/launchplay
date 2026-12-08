@@ -1,9 +1,10 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { API_CHANNEL, API_EVENT_CHANNEL, type ApiEvent, type LaunchPlayApi } from '../shared/api'
 
 const methods = [
   'listGames', 'getGame', 'setFavorite', 'setHidden', 'removeFromLibrary',
   'install', 'uninstall', 'launch', 'revealInFolder',
+  'inspectImport', 'importGame', 'pickImportPath',
   'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
   'listCatalogs', 'addCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
   'getSettings', 'updateSettings', 'setTheme',
@@ -22,5 +23,7 @@ api.onEvent = (listener) => {
 
 contextBridge.exposeInMainWorld('launchplay', api)
 contextBridge.exposeInMainWorld('launchplayHost', {
-  accentColor: () => ipcRenderer.invoke('launchplay:accent-color') as Promise<string | null>
+  accentColor: () => ipcRenderer.invoke('launchplay:accent-color') as Promise<string | null>,
+  /** Absolute path of a dropped File (File.path was removed in Electron 32). */
+  pathForFile: (file: File) => webUtils.getPathForFile(file)
 })

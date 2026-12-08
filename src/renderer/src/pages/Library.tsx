@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, LayoutGrid, List } from 'lucide-react'
+import { ArrowDownWideNarrow, File, Folder, HardDriveDownload, LayoutGrid, List } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PosterCard } from '../components/Cards'
 import { FavoriteButton, PrimaryAction } from '../components/GameActions'
@@ -9,7 +9,7 @@ import { byLastPlayed, isInstalled, useStore, visible, type LibraryFilter } from
 type Sort = 'recent' | 'title' | 'playtime' | 'added'
 
 export function Library({ filter: initialFilter, query }: { filter?: LibraryFilter; query?: string }) {
-  const { games, navigate } = useStore()
+  const { games, navigate, pickAndImport } = useStore()
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter ?? 'all')
   const [genre, setGenre] = useState<string | null>(null)
   const [sort, setSort] = useState<Sort>('recent')
@@ -118,6 +118,20 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
           ))}
         </div>
       )}
+
+      <div className="import-hint">
+        <HardDriveDownload size={22} />
+        <div className="grow">
+          <b>Есть игра на диске?</b>
+          <div className="small">Перетащите архив, установщик или папку с игрой в окно. Она установится и будет храниться так же, как игры из каталогов.</div>
+        </div>
+        <button className="btn sm" onClick={() => pickAndImport('file')}>
+          <File size={14} /> Файл…
+        </button>
+        <button className="btn sm" onClick={() => pickAndImport('folder')}>
+          <Folder size={14} /> Папка…
+        </button>
+      </div>
     </div>
   )
 }

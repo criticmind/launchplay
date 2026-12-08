@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, isElectron } from './api'
+import { DropZone } from './components/DropZone'
+import { ImportDialog } from './components/ImportDialog'
 import { Sidebar } from './components/Sidebar'
 import { Toasts } from './components/Toasts'
 import { TopBar } from './components/TopBar'
@@ -52,6 +54,8 @@ export function App() {
         {route.page === 'friends' && <Friends />}
         {route.page === 'settings' && <SettingsPage />}
       </main>
+      <DropZone />
+      <ImportDialog />
       <Toasts />
     </div>
   )
