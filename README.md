@@ -14,6 +14,8 @@ A game launcher and home game library. Connect a JSON catalog by URL; each game 
 
 ## Running
 
+Requires Node.js 22.12 or newer (pinned in `.nvmrc`). With nvm: `nvm install && nvm use`. Every `make` target checks the Node version first.
+
 The `Makefile` wraps the npm scripts; run `make` (or `make help`) to list all targets.
 
 ```bash

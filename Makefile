@@ -2,11 +2,30 @@
 # Thin wrappers around the npm scripts in package.json. Run `make` or `make help` to list them.
 
 NPM ?= npm
+NODE ?= node
+
+# Minimum Node.js version; keep in sync with .nvmrc and "engines" in package.json.
+NODE_MIN := 22.12.0
+# Exits non-zero when the running node is older than NODE_MIN.
+NODE_VERSION_JS := const v = (s) => s.split(".").map(Number); \
+	const [a, b, c] = v(process.versions.node), [x, y, z] = v("$(NODE_MIN)"); \
+	process.exit(a !== x ? +(a < x) : b !== y ? +(b < y) : +(c < z))
 
 .DEFAULT_GOAL := help
 
+# Fail early with a clear hint when node is missing or too old.
+.PHONY: check-node
+check-node:
+	@command -v $(NODE) >/dev/null 2>&1 || { \
+		echo "Node.js not found. Install Node $(NODE_MIN)+, e.g. 'nvm install' in this folder." >&2; exit 1; }
+	@$(NODE) -e '$(NODE_VERSION_JS)' || { \
+		echo "Node.js $$($(NODE) -v) is too old: LaunchPlay needs $(NODE_MIN) or newer." >&2; \
+		echo "Switch with: nvm install && nvm use   (reads .nvmrc)" >&2; \
+		echo "If it still fails, another node may shadow it in PATH (e.g. a conda env): which node" >&2; \
+		exit 1; }
+
 # Reinstall dependencies only when the lockfile or package.json changes.
-node_modules/.package-lock.json: package.json package-lock.json
+node_modules/.package-lock.json: package.json package-lock.json | check-node
 	$(NPM) ci
 	@touch $@
 
@@ -16,7 +35,7 @@ help: ## Show this help
 		/^[a-zA-Z_-]+:.*## / {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: install
-install: node_modules/.package-lock.json ## Install dependencies from the lockfile (npm ci)
+install: check-node node_modules/.package-lock.json ## Install dependencies from the lockfile (npm ci)
 
 .PHONY: reinstall
 reinstall: clean-deps install ## Remove node_modules and install from scratch

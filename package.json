@@ -4,6 +4,9 @@
   "private": true,
   "description": "LaunchPlay \u2014 game launcher and home game library",
   "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
