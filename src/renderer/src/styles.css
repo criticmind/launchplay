@@ -2132,3 +2132,10 @@ input.native:focus {
 .welcome-actions .btn {
   height: 40px;
 }
+.save-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 12px 0 0;
+  font-size: 12px;
+}

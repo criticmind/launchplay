@@ -31,9 +31,9 @@ LaunchPlay/
 │           └── videos/            # trailers are cached on demand, not up front
 ├── saves/
 │   └── <gameId>/
-│       └── <backupId>/            # backupId = ISO time, e.g. 2026-12-06T20-49-00Z
-│           ├── backup.json        # SaveBackup: reason, game version, size, note
-│           └── files/             # copy of the files matched by manifest.saves
+│       └── <backupId>/            # backupId = ISO time, e.g. 2026-12-06T20-49-00-123Z
+│           ├── backup.json        # SaveBackup + roots: the save locations it was taken from
+│           └── files/<n>/         # files matched by the n-th save location, relative to its root
 ├── downloads/                     # temporary archives, removed after extraction
 └── peers/                         # reserved for P2P (keys, friends), empty for now
 ```
@@ -60,7 +60,9 @@ Games themselves are installed separately, so they can live on another drive:
 - **Media is always local.** When a game is added, its poster, hero, logo, screenshots and video thumbnails are downloaded into `games/<id>/media/`, and `manifest.json` links to them as `lp-media://local/games/<id>/media/poster.jpg` (a path relative to the data folder, served by the main process). The library looks complete offline. Videos stay remote. An image that fails to download keeps its remote link.
 - **Catalogs are cached.** `catalogs/<id>/catalog.json` is the last good copy. Catalogs older than an hour are re-fetched in the background on startup and with **Refresh**; a failed fetch keeps the old copy and records the error in `source.json`. Refreshing also re-fetches the manifests of library games from that catalog and re-caches their media when the manifest changed.
 - **Uninstalling keeps metadata.** `uninstall` removes only the folder in the library and sets `install.kind = 'not-installed'`. The game stays on the shelf with its poster and stats.
-- **Saves live apart from the game.** Paths come from `manifest.saves`, with `{home}`, `{appData}`, `{documents}` and `{installDir}` substituted.
+- **Saves live apart from the game.** Paths come from `manifest.saves` (entries for this platform or `all`), with `{home}`, `{appData}`, `{documents}` and `{installDir}` substituted. A path is split into a root without wildcards and a pattern (`{appData}/Game/Saves/*` → root `{appData}/Game/Saves`, pattern `*`; `*`, `?` and `**` are supported; a path without wildcards means that file or folder). `backup.json` keeps the root *templates*, so a backup restores into the right folder on another machine or user account.
+  - a backup is made only when there are files to copy; a manual backup with nothing to copy reports "No save files found yet";
+  - a restore replaces what the pattern matches now with the backup's files;
   - before uninstalling, a backup is made (`reason: 'before-uninstall'`) when `saves.backupBeforeUninstall` is on;
   - after a play session, `reason: 'auto'`, when `saves.autoBackupAfterSession` is on;
   - before a restore, the current files are backed up too (`reason: 'before-restore'`), so a restore can be undone;
