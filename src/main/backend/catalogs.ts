@@ -137,7 +137,7 @@ export function normalizeUrl(input: string): string {
 }
 
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length)
+  const out: R[] = Array.from({ length: items.length })
   let next = 0
   await Promise.all(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
