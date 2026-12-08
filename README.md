@@ -29,8 +29,10 @@ make dev-mock    # Electron on the in-memory mock backend (no disk access)
 make web         # UI only, in a browser at http://localhost:5199 (mock backend)
 make build       # build into out/
 make preview     # run the production build in Electron
-make test        # tests (when added) + type-check; make lint / make typecheck also available
-make check       # test + build, what CI should run
+make test        # Vitest suite (make test-watch for watch mode)
+make lint        # oxlint + type-check
+make check       # lint + test + build, what CI runs
+make package     # installers for this OS into dist/ (make package-dir: unpacked app only)
 make clean       # remove out/ and dist/ (make distclean also removes node_modules)
 ```
 
@@ -42,7 +44,17 @@ npm run dev      # Electron with hot reload
 npm run web      # UI only, in a browser at http://localhost:5199 (same mock backend)
 npm run build    # build into out/
 npm run typecheck
+npm test
+npm run lint
+npm run package  # electron-builder for the current OS
 ```
+
+## Tests, lint and packaging
+
+- Tests use [Vitest](https://vitest.dev) and live next to the code in `__tests__` folders (`src/**/*.test.ts`). The disk backend is tested end to end against temp folders, with a fetcher that serves `file:` URLs.
+- Lint uses [oxlint](https://oxc.rs) (`.oxlintrc.json`): typescript-eslint does not support TypeScript 7 yet.
+- Packaging uses [electron-builder](https://www.electron.build) (`electron-builder.yml`, icon in `build/icon.png`). macOS builds are unsigned until a Developer ID is configured (`CSC_LINK`, `CSC_KEY_PASSWORD`); unsigned apps need right-click → Open the first time.
+- CI (`.github/workflows/ci.yml`) runs `make check` on every push and pull request; the same workflow builds packages for macOS, Windows and Linux on `v*` tags or when started by hand, and attaches them to the run.
 
 ## Layout
 

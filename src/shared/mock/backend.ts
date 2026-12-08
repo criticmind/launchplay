@@ -1,5 +1,5 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
-import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, ImportKind, LibraryGame, SaveBackup } from '../types'
+import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../types'
 import { detectKind, parseName, slugify } from '../naming'
 import { makeArt, styleForTitle } from './art'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor } from './fixtures'

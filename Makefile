@@ -68,15 +68,29 @@ typecheck: install ## Type-check the project with tsc
 	$(NPM) run typecheck
 
 .PHONY: lint
-lint: typecheck ## Static checks (currently: type-check only)
-
-.PHONY: test
-test: install ## Run tests (npm test if defined) and type-check
-	$(NPM) test --if-present
+lint: install ## Lint with oxlint, then type-check
+	$(NPM) run lint
 	$(NPM) run typecheck
 
+.PHONY: test
+test: install ## Run the Vitest suite
+	$(NPM) test
+
+.PHONY: test-watch
+test-watch: install ## Run tests in watch mode
+	$(NPM) run test:watch
+
 .PHONY: check
-check: test build ## Everything CI should run: tests, type-check and build
+check: lint test build ## Everything CI runs: lint, type-check, tests and build
+
+.PHONY: package
+package: install ## Build installers for this OS into dist/ (macOS: dmg+zip, Windows: nsis, Linux: AppImage+tar.gz)
+	$(NPM) run package
+
+.PHONY: package-dir
+package-dir: install ## Unpacked app for this OS in dist/, quicker for testing the packaged build
+	$(NPM) run build
+	npx electron-builder --dir --publish never
 
 .PHONY: clean
 clean: ## Remove build output (out/, dist/)

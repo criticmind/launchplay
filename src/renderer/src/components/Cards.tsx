@@ -35,7 +35,8 @@ export function PosterCard({ game, subtitle }: { game: LibraryGame; subtitle?: R
               title={installed ? 'Играть' : 'Установить'}
               onClick={(e) => {
                 e.stopPropagation()
-                installed ? play(id) : install(id)
+                if (installed) play(id)
+                else install(id)
               }}
             >
               {installed ? <Play size={22} fill="currentColor" /> : <Download size={20} />}
