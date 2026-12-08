@@ -1,0 +1,39 @@
+import { join } from 'node:path'
+import type { AppSettings } from '../../shared/types'
+import type { Storage } from './storage'
+
+/** Persisted part of AppSettings; catalogs are stored per catalog in catalogs/<id>/source.json. */
+export type StoredSettings = Omit<AppSettings, 'catalogs'>
+
+export function defaultSettings(storage: Storage, home: string): StoredSettings {
+  return {
+    theme: 'system',
+    language: 'ru',
+    libraryPath: join(home, 'Games', 'LaunchPlay'),
+    dataPath: storage.root,
+    saves: { backupBeforeUninstall: true, autoBackupAfterSession: true, restoreOnInstall: 'ask', keepBackups: 10 },
+    launch: { minimizeOnLaunch: true, closeToTray: false, startAtLogin: false },
+    downloads: { maxConcurrent: 2, limitKbps: null },
+    social: { displayName: '', shareLibraryWithFriends: false }
+  }
+}
+
+/** settings.json merged over the defaults, so new settings get a value after an update. */
+export async function loadSettings(storage: Storage, home: string): Promise<StoredSettings> {
+  const d = defaultSettings(storage, home)
+  const s = (await storage.readJson<Partial<StoredSettings>>(storage.path('settings.json'))) ?? {}
+  return {
+    ...d,
+    ...s,
+    // The data folder is where this file was read from, whatever the file says.
+    dataPath: storage.root,
+    saves: { ...d.saves, ...s.saves },
+    launch: { ...d.launch, ...s.launch },
+    downloads: { ...d.downloads, ...s.downloads },
+    social: { ...d.social, ...s.social }
+  }
+}
+
+export async function saveSettings(storage: Storage, settings: StoredSettings): Promise<void> {
+  await storage.writeJson(storage.path('settings.json'), settings)
+}

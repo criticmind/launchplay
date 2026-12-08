@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
 import { api, errorText } from './api'
 
@@ -49,7 +49,10 @@ interface Store {
 
   toasts: Toast[]
   toast(text: string, action?: Toast['action']): void
+  /** Game being started right now (button shows a spinner). */
   running: string | null
+  /** Games whose process is running. */
+  playing: string[]
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -69,6 +72,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [running, setRunning] = useState<string | null>(null)
+  const [playing, setPlaying] = useState<string[]>([])
   const [importState, setImportState] = useState<Store['importState']>(null)
 
   const refresh = useCallback(async () => {
@@ -83,6 +87,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (e.type === 'game-updated') setGames((gs) => gs.map((g) => (g.manifest.id === e.game.manifest.id ? e.game : g)))
       else if (e.type === 'library-changed') refresh()
       else if (e.type === 'settings-changed') setSettings(e.settings)
+      else if (e.type === 'running-changed') setPlaying(e.running)
     })
   }, [refresh])
 
@@ -91,6 +96,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setToasts((t) => [...t, { id, text, action }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200)
   }, [])
+
+  // Background install results. Titles are looked up when the event arrives.
+  const gamesRef = useRef(games)
+  gamesRef.current = games
+  useEffect(
+    () =>
+      api.onEvent((e) => {
+        if (e.type !== 'install-finished') return
+        const title = gamesRef.current.find((g) => g.manifest.id === e.id)?.manifest.title ?? e.id
+        toast(e.error ? `Не удалось установить «${title}»: ${e.error}` : `«${title}» установлена`)
+      }),
+    [toast]
+  )
 
   const startImport = useCallback(
     async (path: string, hint?: { name: string; sizeBytes?: number; isDirectory?: boolean }) => {
@@ -168,9 +186,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       toasts,
       toast,
-      running
+      running,
+      playing
     }
-  }, [history, games, loading, refresh, settings, toasts, toast, running, importState, startImport])
+  }, [history, games, loading, refresh, settings, toasts, toast, running, playing, importState, startImport])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

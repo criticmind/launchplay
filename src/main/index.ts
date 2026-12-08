@@ -18,6 +18,27 @@ const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
   : createDiskBackend({
       dataDir,
       platform: process.platform,
+      arch: process.arch,
+      dirs: { home: app.getPath('home'), appData: app.getPath('appData'), documents: app.getPath('documents') },
+      host: {
+        reveal: (path) => shell.showItemInFolder(path),
+        async openPath(path) {
+          const err = await shell.openPath(path)
+          if (err) throw new Error(err)
+        },
+        onRunningChanged(running, settings) {
+          if (!settings.launch.minimizeOnLaunch) return
+          for (const w of BrowserWindow.getAllWindows()) {
+            if (running.length) w.minimize()
+            else if (w.isMinimized()) w.restore()
+          }
+        },
+        applySettings(settings) {
+          nativeTheme.themeSource = settings.theme
+          // Only a packaged app can register itself; in dev this would register the Electron binary.
+          if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.launch.startAtLogin })
+        }
+      },
       fetch: async (url, init) => {
         // net.fetch uses Chromium's network stack (system proxy, file: URLs); it needs the app to be ready.
         await app.whenReady()
@@ -77,7 +98,13 @@ ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return r.canceled ? null : r.filePaths[0]
   }
-  if (method === 'setTheme') nativeTheme.themeSource = args[0] as 'system' | 'light' | 'dark'
+  if (method === 'pickFolder') {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const opts: Electron.OpenDialogOptions = { title: String(args[0] ?? ''), properties: ['openDirectory', 'createDirectory'] }
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? null : r.filePaths[0]
+  }
+  if (useMock && method === 'setTheme') nativeTheme.themeSource = args[0] as 'system' | 'light' | 'dark'
   await backend.ready
   const fn = backend[method] as (...a: unknown[]) => Promise<unknown>
   if (typeof fn !== 'function') throw new Error(`Unknown API method ${String(method)}`)

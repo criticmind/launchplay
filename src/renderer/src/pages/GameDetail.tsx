@@ -8,7 +8,6 @@ import {
   MoreHorizontal,
   Play,
   Save,
-  ShieldCheck,
   Trash2,
   Users,
   X
@@ -80,7 +79,6 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
 
   const menu = [
     { label: 'Открыть папку игры', icon: <FolderOpen size={16} />, disabled: !installed, onSelect: () => api.revealInFolder(id) },
-    { label: 'Проверить файлы', icon: <ShieldCheck size={16} />, disabled: !installed, onSelect: () => toast('Файлы проверены, всё в порядке') },
     { label: 'Резервная копия сохранений', icon: <Save size={16} />, onSelect: () => goTab('saves') },
     'sep' as const,
     { label: 'Скрыть из библиотеки', icon: <EyeOff size={16} />, onSelect: () => api.setHidden(id, true).then(() => navigate({ page: 'library' })) },

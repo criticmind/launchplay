@@ -35,6 +35,10 @@ export interface LaunchPlayApi {
   importGame(request: ImportRequest): Promise<LibraryGame>
   /** Native open dialog (Electron only). Returns null when cancelled. */
   pickImportPath(kind: 'file' | 'folder'): Promise<string | null>
+  /** Native folder picker (Electron only), e.g. for the library folder. Returns null when cancelled. */
+  pickFolder(title: string): Promise<string | null>
+  /** Shows a file or folder in the system file manager. */
+  revealPath(path: string): Promise<void>
 
   // Saves
   listSaveBackups(id: GameId): Promise<SaveBackup[]>
@@ -72,6 +76,10 @@ export type ApiEvent =
   | { type: 'library-changed' }
   | { type: 'settings-changed'; settings: AppSettings }
   | { type: 'catalogs-changed' }
+  /** Games whose process is running right now. */
+  | { type: 'running-changed'; running: GameId[] }
+  /** A background install finished; `error` is set when it failed. */
+  | { type: 'install-finished'; id: GameId; error?: string }
 
 export const API_CHANNEL = 'launchplay:api'
 export const API_EVENT_CHANNEL = 'launchplay:event'

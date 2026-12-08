@@ -2,11 +2,11 @@
 
 A game launcher and home game library. Connect a JSON catalog by URL; each game is described by a manifest hosted on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
-> Status: catalogs are real (fetched by URL, manifests and media cached on disk). Installing, launching, importing from disk and save backups are being moved from the mock to the disk backend.
+> Status: catalogs, the library, installing, launching (with playtime) and adding games from disk work on real files. Save-file backups are next.
 
 ## Try it
 
-Open **Catalogs** and press **Connect demo catalog**, or paste a catalog URL. The demo catalog lives in [`catalog/demo`](catalog/demo): fictional games with generated art, a working example of the [catalog and manifest formats](docs/storage.md#catalog-and-manifest).
+Open **Catalogs** and press **Connect demo catalog**, or paste a catalog URL. The demo catalog lives in [`catalog/demo`](catalog/demo): fictional games with generated art, a working example of the [catalog and manifest formats](docs/storage.md#catalog-and-manifest). Its games install and run: each is a tiny script that writes a save file and shows a message.
 
 ![Home](docs/screenshots/home-dark.jpg)
 
@@ -49,7 +49,8 @@ npm run typecheck
 ```
 src/
   main/        Electron main process: window, IPC handler for the API
-    backend/   disk backend: storage, catalogs, manifests, media cache (lp-media: protocol)
+    backend/   disk backend: storage, settings, catalogs, media cache (lp-media: protocol),
+               installer, launcher, import from disk
   preload/     window.launchplay bridge (contextBridge)
   shared/
     types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types

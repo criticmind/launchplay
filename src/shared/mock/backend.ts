@@ -1,5 +1,6 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
 import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, ImportKind, LibraryGame, SaveBackup } from '../types'
+import { detectKind, parseName, slugify } from '../naming'
 import { makeArt, styleForTitle } from './art'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor } from './fixtures'
 
@@ -8,6 +9,8 @@ import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, ST
  * main-process backend will (disk storage, downloads, child processes).
  * Used by main in Electron and directly by the renderer in a plain browser.
  */
+export { detectKind, parseName, slugify }
+
 export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlayApi {
   const states = new Map<string, GameState>(STATES.map((s) => [s.id, structuredClone(s)]))
   // Manifests known locally: catalog ones plus manifests built for imported games.
@@ -228,6 +231,12 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       return kind === 'folder' ? '~/Games/Portable/Moonlit Harbor' : '~/Downloads/rune-miners-v0.4.1-win64.zip'
     },
 
+    async pickFolder() {
+      await delay(200)
+      return '~/Games/LaunchPlay'
+    },
+    async revealPath() {},
+
     async listSaveBackups(id) {
       return backups.filter((b) => b.gameId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     },
@@ -332,36 +341,6 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     }
   }
   return api
-}
-
-const ARCHIVE = /\.(zip|7z|rar|tar|tgz|tar\.gz|tar\.xz)$/i
-const INSTALLER = /\.(msi|dmg|pkg|deb|rpm)$/i
-const EXECUTABLE = /\.(exe|appimage|sh|x86_64|bat)$/i
-
-export function detectKind(name: string, isDirectory?: boolean): ImportKind {
-  if (/\.app$/i.test(name)) return 'app-bundle'
-  if (ARCHIVE.test(name)) return 'archive'
-  if (INSTALLER.test(name)) return 'installer'
-  if (EXECUTABLE.test(name)) return 'executable'
-  if (isDirectory || !/\.[a-z0-9]{1,5}$/i.test(name)) return 'folder'
-  return 'executable'
-}
-
-/** "rune-miners-v0.4.1-win64.zip" -> { title: "Rune Miners", version: "0.4.1" } */
-export function parseName(name: string): { title: string; version?: string } {
-  let base = name.replace(/\.(tar\.gz|tar\.xz|[a-z0-9]{1,8})$/i, '')
-  const version = base.match(/v?(\d+(?:\.\d+){1,3})/i)?.[1]
-  base = base
-    .replace(/[-_ ]?v?\d+(\.\d+){1,3}.*/i, '')
-    .replace(/[-_ ](win(32|64)?|windows|mac(os)?|osx|linux|x64|x86|arm64|setup|installer|portable)\b.*/i, '')
-    .replace(/[-_.]+/g, ' ')
-    .trim()
-  const title = base.replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/([a-z])([A-Z])/g, '$1 $2') || name
-  return { title, version }
-}
-
-export function slugify(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-').replace(/^-|-$/g, '') || 'game'
 }
 
 function hashStr(s: string) {
