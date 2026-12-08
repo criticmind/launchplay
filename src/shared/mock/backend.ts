@@ -274,6 +274,14 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       catalogs = [...catalogs, src]
       return src
     },
+    async syncCatalog(id) {
+      await delay(500)
+      const src = catalogs.find((c) => c.id === id)
+      if (!src) throw new Error(`Unknown catalog ${id}`)
+      src.lastSyncedAt = new Date().toISOString()
+      emit({ type: 'catalogs-changed' })
+      return structuredClone(src)
+    },
     async removeCatalog(id) {
       catalogs = catalogs.filter((c) => c.id !== id)
     },

@@ -47,6 +47,10 @@ dev: install ## Run Electron with hot reload
 .PHONY: run
 run: dev ## Alias for dev
 
+.PHONY: dev-mock
+dev-mock: install ## Run Electron on the in-memory mock backend (no disk access)
+	LAUNCHPLAY_MOCK=1 $(NPM) run dev
+
 .PHONY: web
 web: install ## Run the UI only, in a browser at http://localhost:5199
 	$(NPM) run web

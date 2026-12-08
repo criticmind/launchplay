@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
-import { api } from './api'
+import { api, errorText } from './api'
 
 /* ───────────── Navigation ───────────── */
 
@@ -131,13 +131,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!g) return
         setRunning(id)
         toast(`Запускаем «${g.manifest.title}»…`)
-        await api.launch(id)
-        setTimeout(() => setRunning((r) => (r === id ? null : r)), 2500)
+        try {
+          await api.launch(id)
+          setTimeout(() => setRunning((r) => (r === id ? null : r)), 2500)
+        } catch (e) {
+          setRunning((r) => (r === id ? null : r))
+          toast(`Не удалось запустить «${g.manifest.title}»: ${errorText(e)}`)
+        }
       },
       async install(id) {
         const g = game(id)
-        await api.install(id)
-        if (g) toast(`Установка «${g.manifest.title}» началась`)
+        try {
+          await api.install(id)
+          if (g) toast(`Установка «${g.manifest.title}» началась`)
+        } catch (e) {
+          toast(`Не удалось установить «${g?.manifest.title ?? id}»: ${errorText(e)}`)
+        }
       },
 
       settings,

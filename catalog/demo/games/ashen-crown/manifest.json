@@ -1,0 +1,48 @@
+{
+  "schema": "launchplay.game/v1",
+  "id": "com.emberfall.ashen-crown",
+  "title": "Ashen Crown",
+  "tagline": "An RPG about a crown that burns its owners",
+  "description": "An open world, a branching story and stamina-driven combat. The crown grants power to whoever wears it, and slowly turns them to ash.",
+  "developer": "Emberfall",
+  "publisher": "Anvil Publishing",
+  "releaseDate": "2026-04-13",
+  "genres": [
+    "RPG",
+    "Action"
+  ],
+  "tags": [
+    "Open world",
+    "Hard"
+  ],
+  "ageRating": "18+",
+  "players": {
+    "min": 1,
+    "max": 1
+  },
+  "media": {
+    "poster": "poster.jpg",
+    "hero": "hero.jpg",
+    "screenshots": [
+      "shot-01.jpg",
+      "shot-02.jpg",
+      "shot-03.jpg"
+    ],
+    "accentColor": "hsl(12, 70%, 50%)"
+  },
+  "builds": [],
+  "saves": [
+    {
+      "platform": "windows",
+      "path": "{appData}/Emberfall/Ashen Crown/Saves/*"
+    },
+    {
+      "platform": "macos",
+      "path": "{home}/Library/Application Support/Ashen Crown/saves/*"
+    },
+    {
+      "platform": "linux",
+      "path": "{home}/.local/share/ashen-crown/saves/*"
+    }
+  ]
+}
