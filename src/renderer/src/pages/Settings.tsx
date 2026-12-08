@@ -5,6 +5,7 @@ import { Segmented, Toggle } from '../components/ui'
 import { relativeTime } from '../format'
 import { api } from '../api'
 import { useStore } from '../store'
+import { t } from '../i18n'
 
 function Group({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
   return (
@@ -37,22 +38,22 @@ export function SettingsPage() {
   return (
     <div className="page-pad settings">
       <div className="page-head">
-        <h1>Настройки</h1>
+        <h1>{t('Settings')}</h1>
       </div>
 
-      <Group title="Внешний вид">
-        <Row label="Тема" hint="По умолчанию следует теме системы">
+      <Group title={t('Appearance')}>
+        <Row label={t('Theme')} hint={t('Follows the system theme by default')}>
           <Segmented
             value={settings.theme}
             onChange={setTheme}
             options={[
-              { value: 'system', label: <><Monitor size={14} /> Системная</> },
-              { value: 'light', label: <><Sun size={14} /> Светлая</> },
-              { value: 'dark', label: <><Moon size={14} /> Тёмная</> }
+              { value: 'system', label: <><Monitor size={14} /> {t('System')}</> },
+              { value: 'light', label: <><Sun size={14} /> {t('Light')}</> },
+              { value: 'dark', label: <><Moon size={14} /> {t('Dark')}</> }
             ]}
           />
         </Row>
-        <Row label="Язык">
+        <Row label={t('Language')}>
           <select className="native" value={settings.language} onChange={(e) => updateSettings({ language: e.target.value as 'ru' | 'en' })}>
             <option value="ru">Русский</option>
             <option value="en">English</option>
@@ -60,49 +61,49 @@ export function SettingsPage() {
         </Row>
       </Group>
 
-      <Group title="Хранилище" note="В папке данных лежат манифесты, постеры, скриншоты и резервные копии сохранений. Игры устанавливаются в папку библиотеки.">
-        <Row label="Папка библиотеки" hint="Куда устанавливаются игры">
+      <Group title={t('Storage')} note={t('The data folder holds manifests, posters, screenshots and save backups. Games are installed into the library folder.')}>
+        <Row label={t('Library folder')} hint={t('Where games are installed')}>
           <code>{settings.libraryPath}</code>
           <button
             className="btn sm"
             onClick={async () => {
-              const dir = await api.pickFolder('Папка библиотеки')
+              const dir = await api.pickFolder(t('Library folder'))
               if (!dir) return
               await updateSettings({ libraryPath: dir })
-              toast('Новые игры будут устанавливаться в эту папку')
+              toast(t('New games will be installed into this folder'))
             }}
           >
-            <FolderOpen size={14} /> Изменить
+            <FolderOpen size={14} /> {t('Change')}
           </button>
         </Row>
-        <Row label="Папка данных" hint="Метаданные, медиа и сохранения">
+        <Row label={t('Data folder')} hint={t('Metadata, media and saves')}>
           <code>{settings.dataPath}</code>
           <button className="btn sm" onClick={() => api.revealPath(settings.dataPath)}>
-            <FolderOpen size={14} /> Открыть
+            <FolderOpen size={14} /> {t('Open')}
           </button>
         </Row>
       </Group>
 
-      <Group title="Сохранения игр">
-        <Row label="Резервная копия перед удалением игры">
+      <Group title={t('Game saves')}>
+        <Row label={t('Back up saves before uninstalling')}>
           <Toggle checked={settings.saves.backupBeforeUninstall} onChange={(v) => set('saves', { backupBeforeUninstall: v })} />
         </Row>
-        <Row label="Резервная копия после каждой игры">
+        <Row label={t('Back up saves after every session')}>
           <Toggle checked={settings.saves.autoBackupAfterSession} onChange={(v) => set('saves', { autoBackupAfterSession: v })} />
         </Row>
-        <Row label="Восстанавливать при установке">
+        <Row label={t('Restore when installing')}>
           <Segmented
             size="sm"
             value={settings.saves.restoreOnInstall}
             onChange={(v) => set('saves', { restoreOnInstall: v })}
             options={[
-              { value: 'ask', label: 'Спрашивать' },
-              { value: 'always', label: 'Всегда' },
-              { value: 'never', label: 'Никогда' }
+              { value: 'ask', label: t('Ask') },
+              { value: 'always', label: t('Always') },
+              { value: 'never', label: t('Never') }
             ]}
           />
         </Row>
-        <Row label="Хранить копий на игру">
+        <Row label={t('Backups kept per game')}>
           <select className="native" value={settings.saves.keepBackups} onChange={(e) => set('saves', { keepBackups: Number(e.target.value) })}>
             {[3, 5, 10, 20, 50].map((n) => (
               <option key={n} value={n}>
@@ -113,63 +114,60 @@ export function SettingsPage() {
         </Row>
       </Group>
 
-      <Group title="Запуск">
-        <Row label="Сворачивать LaunchPlay при запуске игры">
+      <Group title={t('Launching')}>
+        <Row label={t('Minimize LaunchPlay while a game runs')}>
           <Toggle checked={settings.launch.minimizeOnLaunch} onChange={(v) => set('launch', { minimizeOnLaunch: v })} />
         </Row>
-        <Row label="Сворачивать в трей при закрытии">
-          <Toggle checked={settings.launch.closeToTray} onChange={(v) => set('launch', { closeToTray: v })} />
-        </Row>
-        <Row label="Открывать при входе в систему">
+        <Row label={t('Open at login')}>
           <Toggle checked={settings.launch.startAtLogin} onChange={(v) => set('launch', { startAtLogin: v })} />
         </Row>
       </Group>
 
-      <Group title="Загрузки">
-        <Row label="Одновременных загрузок">
+      <Group title={t('Downloads')}>
+        <Row label={t('Parallel downloads')}>
           <select className="native" value={settings.downloads.maxConcurrent} onChange={(e) => set('downloads', { maxConcurrent: Number(e.target.value) })}>
             {[1, 2, 3, 4].map((n) => (
               <option key={n}>{n}</option>
             ))}
           </select>
         </Row>
-        <Row label="Ограничить скорость">
+        <Row label={t('Speed limit')}>
           <select
             className="native"
             value={settings.downloads.limitKbps ?? 0}
             onChange={(e) => set('downloads', { limitKbps: Number(e.target.value) || null })}
           >
-            <option value={0}>Без ограничений</option>
-            <option value={1024}>1 МБ/с</option>
-            <option value={5120}>5 МБ/с</option>
-            <option value={20480}>20 МБ/с</option>
+            <option value={0}>{t('No limit')}</option>
+            <option value={1024}>{t('{n} MB/s', { n: 1 })}</option>
+            <option value={5120}>{t('{n} MB/s', { n: 5 })}</option>
+            <option value={20480}>{t('{n} MB/s', { n: 20 })}</option>
           </select>
         </Row>
       </Group>
 
-      <Group title="Каталоги">
+      <Group title={t('Catalogs')}>
         {settings.catalogs.map((c) => (
-          <Row key={c.id} label={c.name} hint={`${c.gameCount} игр · обновлён ${relativeTime(c.lastSyncedAt)}`}>
+          <Row key={c.id} label={c.name} hint={`${t('{count} games', { count: c.gameCount })} · ${t('updated {when}', { when: relativeTime(c.lastSyncedAt) })}`}>
             <code className="ellipsis">{c.url}</code>
           </Row>
         ))}
         <Row label="">
           <button className="btn sm" onClick={() => navigate({ page: 'catalogs' })}>
-            Управлять каталогами
+            {t('Manage catalogs')}
           </button>
         </Row>
       </Group>
 
-      <Group title="Друзья" note="Прямое подключение к друзьям без серверов появится в следующих версиях.">
-        <Row label="Имя для друзей">
+      <Group title={t('Friends')} note={t('Direct, serverless connections to friends are coming in a later version.')}>
+        <Row label={t('Name shown to friends')}>
           <input className="native" value={settings.social.displayName} onChange={(e) => set('social', { displayName: e.target.value })} />
         </Row>
-        <Row label="Показывать мою библиотеку друзьям">
+        <Row label={t('Show my library to friends')}>
           <Toggle checked={settings.social.shareLibraryWithFriends} onChange={() => {}} disabled />
         </Row>
       </Group>
 
-      <p className="about">LaunchPlay 0.1.0 · интерфейс на тестовых данных</p>
+      <p className="about">LaunchPlay {__APP_VERSION__}</p>
     </div>
   )
 }

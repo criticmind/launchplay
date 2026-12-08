@@ -42,6 +42,8 @@ export interface DiskBackendOptions {
   dirs?: KnownDirs
   /** Re-sync catalogs older than this on startup. Default: 1 hour. */
   syncAfterMs?: number
+  /** UI language for a fresh install (no settings.json yet). Default: English. */
+  language?: () => Promise<AppSettings['language']>
 }
 
 export type DiskBackend = LaunchPlayApi & {
@@ -107,7 +109,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   async function load() {
-    settings = await loadSettings(storage, dirs.home)
+    settings = await loadSettings(storage, dirs.home, await opts.language?.())
     await catalogs.load()
     // Directories are the source of truth; library.json only keeps the order.
     const index = (await storage.readJson<LibraryIndex>(storage.path('library.json'))) ?? []

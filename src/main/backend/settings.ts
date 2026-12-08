@@ -5,10 +5,10 @@ import type { Storage } from './storage'
 /** Persisted part of AppSettings; catalogs are stored per catalog in catalogs/<id>/source.json. */
 export type StoredSettings = Omit<AppSettings, 'catalogs'>
 
-export function defaultSettings(storage: Storage, home: string): StoredSettings {
+export function defaultSettings(storage: Storage, home: string, language: AppSettings['language'] = 'en'): StoredSettings {
   return {
     theme: 'system',
-    language: 'ru',
+    language,
     libraryPath: join(home, 'Games', 'LaunchPlay'),
     dataPath: storage.root,
     saves: { backupBeforeUninstall: true, autoBackupAfterSession: true, restoreOnInstall: 'ask', keepBackups: 10 },
@@ -19,8 +19,8 @@ export function defaultSettings(storage: Storage, home: string): StoredSettings 
 }
 
 /** settings.json merged over the defaults, so new settings get a value after an update. */
-export async function loadSettings(storage: Storage, home: string): Promise<StoredSettings> {
-  const d = defaultSettings(storage, home)
+export async function loadSettings(storage: Storage, home: string, language?: AppSettings['language']): Promise<StoredSettings> {
+  const d = defaultSettings(storage, home, language)
   const s = (await storage.readJson<Partial<StoredSettings>>(storage.path('settings.json'))) ?? {}
   return {
     ...d,

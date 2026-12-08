@@ -6,6 +6,7 @@ import { PosterCard, Shelf, WideCard } from '../components/Cards'
 import { FavoriteButton, PrimaryAction, UpdateButton } from '../components/GameActions'
 import { playtime, relativeTime } from '../format'
 import { byLastPlayed, isInstalled, useStore, visible } from '../store'
+import { t } from '../i18n'
 
 export function Home() {
   const { games, navigate, loading, pickAndImport } = useStore()
@@ -35,20 +36,20 @@ export function Home() {
         <div className="welcome-icon">
           <Library size={34} />
         </div>
-        <h1>Библиотека пока пуста</h1>
+        <h1>{t('Your library is empty')}</h1>
         <p className="muted lead">
-          Подключите каталог — JSON-файл со списком игр на GitHub или вашем сервере — и добавьте игры из него. Или добавьте игру прямо с диска.
+          {t('Connect a catalog (a JSON file listing games, on GitHub or your own server) and add games from it. Or add a game straight from disk.')}
         </p>
         <div className="row-gap welcome-actions">
           <button className="btn primary md" onClick={() => navigate({ page: 'catalogs' })}>
-            <Compass size={18} /> Каталоги
+            <Compass size={18} /> {t('Catalogs')}
           </button>
           <button className="btn" onClick={() => pickAndImport('folder')}>
-            <FolderPlus size={18} /> Добавить с диска
+            <FolderPlus size={18} /> {t('Add from disk')}
           </button>
         </div>
         {discover.length > 0 && (
-          <Shelf title="Новое в ваших каталогах">
+          <Shelf title={t('New in your catalogs')}>
             {discover.map((e) => (
               <div key={e.id} className="poster-card" onClick={() => navigate({ page: 'catalogs' })}>
                 <div className="poster">{e.poster && <img src={e.poster} alt="" loading="lazy" />}</div>
@@ -70,23 +71,23 @@ export function Home() {
           <div className="eyebrow">
             {hero.state.lastPlayedAt ? (
               <>
-                <Clock size={14} /> Продолжить · {relativeTime(hero.state.lastPlayedAt)}
+                <Clock size={14} /> {t('Continue')} · {relativeTime(hero.state.lastPlayedAt)}
               </>
             ) : (
-              <>Недавно добавлена</>
+              <>{t('Recently added')}</>
             )}
           </div>
           <h1 className="hero-title">{hero.manifest.title}</h1>
           <p className="hero-tagline">{hero.manifest.tagline}</p>
           <div className="hero-meta">
             <span>{hero.manifest.genres.join(' · ')}</span>
-            {hero.state.playtimeMinutes > 0 && <span>{playtime(hero.state.playtimeMinutes)} в игре</span>}
+            {hero.state.playtimeMinutes > 0 && <span>{t('{time} played', { time: playtime(hero.state.playtimeMinutes) })}</span>}
           </div>
           <div className="hero-actions">
             <PrimaryAction game={hero} />
             <UpdateButton game={hero} />
             <button className="btn glass" onClick={() => navigate({ page: 'game', id: hero.manifest.id })}>
-              <Info size={18} /> Подробнее
+              <Info size={18} /> {t('Details')}
             </button>
             <FavoriteButton game={hero} />
           </div>
@@ -95,7 +96,7 @@ export function Home() {
 
       <div className="shelves">
         {recent.length > 0 && (
-          <Shelf title="Недавние">
+          <Shelf title={t('Recent')}>
             {recent.map((g) => (
               <WideCard key={g.manifest.id} game={g} />
             ))}
@@ -104,10 +105,10 @@ export function Home() {
 
         {favorites.length > 0 && (
           <Shelf
-            title="Избранное"
+            title={t('Favorites')}
             action={
               <button className="link" onClick={() => navigate({ page: 'library', filter: 'favorites' })}>
-                Все
+                {t('All')}
               </button>
             }
           >
@@ -119,10 +120,10 @@ export function Home() {
 
         {installed.length > 0 && (
           <Shelf
-            title="Установлено"
+            title={t('Installed')}
             action={
               <button className="link" onClick={() => navigate({ page: 'library', filter: 'installed' })}>
-                Все
+                {t('All')}
               </button>
             }
           >
@@ -133,7 +134,7 @@ export function Home() {
         )}
 
         {rest.length > 0 && (
-          <Shelf title="В библиотеке">
+          <Shelf title={t('In library')}>
             {rest.map((g) => (
               <PosterCard key={g.manifest.id} game={g} />
             ))}
@@ -142,10 +143,10 @@ export function Home() {
 
         {discover.length > 0 && (
           <Shelf
-            title="Новое в ваших каталогах"
+            title={t('New in your catalogs')}
             action={
               <button className="link" onClick={() => navigate({ page: 'catalogs' })}>
-                Каталоги
+                {t('Catalogs')}
               </button>
             }
           >

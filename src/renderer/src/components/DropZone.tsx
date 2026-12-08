@@ -1,6 +1,7 @@
 import { HardDriveDownload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
+import { t } from '../i18n'
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
 
@@ -59,8 +60,8 @@ export function DropZone() {
         <div className="dropzone-icon">
           <HardDriveDownload size={34} />
         </div>
-        <h2>Отпустите, чтобы установить</h2>
-        <p>Архив, установщик, исполняемый файл, .app или папка с игрой</p>
+        <h2>{t('Drop to install')}</h2>
+        <p>{t('An archive, installer, executable, .app or a game folder')}</p>
       </div>
     </div>
   )

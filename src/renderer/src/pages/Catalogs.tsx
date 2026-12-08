@@ -4,6 +4,7 @@ import type { Catalog, CatalogSource } from '../../../shared/types'
 import { api, DEMO_CATALOG_URL, errorText } from '../api'
 import { relativeTime } from '../format'
 import { useStore } from '../store'
+import { t } from '../i18n'
 
 export function Catalogs({ selected }: { selected?: string }) {
   const { games, navigate, toast } = useStore()
@@ -43,7 +44,7 @@ export function Catalogs({ selected }: { selected?: string }) {
       await reload()
       setActive(src.id)
       setUrl('')
-      toast(`Каталог «${src.name}» подключён`)
+      toast(t('Catalog «{name}» connected', { name: src.name }))
     } catch (e) {
       setAddError(errorText(e))
     } finally {
@@ -55,9 +56,9 @@ export function Catalogs({ selected }: { selected?: string }) {
     setPending((p) => new Set(p).add(id))
     try {
       await api.addFromCatalog(catalogId, id)
-      toast(`«${title ?? id}» добавлена в библиотеку`)
+      toast(t('«{title}» added to the library', { title: title ?? id }))
     } catch (e) {
-      toast(`Не удалось добавить «${title ?? id}»: ${errorText(e)}`)
+      toast(t('Could not add «{title}»: {error}', { title: title ?? id, error: errorText(e) }))
     } finally {
       setPending((p) => {
         const n = new Set(p)
@@ -70,10 +71,10 @@ export function Catalogs({ selected }: { selected?: string }) {
   return (
     <div className="page-pad">
       <div className="page-head">
-        <h1>Каталоги</h1>
+        <h1>{t('Catalogs')}</h1>
       </div>
       <p className="muted lead">
-        Каталог — это JSON-файл по ссылке со списком игр. Каждая игра описана манифестом на GitHub или вашем файловом сервере.
+        {t('A catalog is a JSON file at a URL that lists games. Each game is described by a manifest on GitHub or your own file server.')}
       </p>
 
       <form
@@ -93,18 +94,18 @@ export function Catalogs({ selected }: { selected?: string }) {
           placeholder="https://example.com/catalog.json"
         />
         <button className="btn primary sm" disabled={adding || !url.trim()}>
-          {adding ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} {adding ? 'Подключаем…' : 'Подключить'}
+          {adding ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} {adding ? t('Connecting…') : t('Connect')}
         </button>
       </form>
-      {addError && <div className="form-error">Не удалось подключить каталог: {addError}</div>}
+      {addError && <div className="form-error">{t('Could not connect the catalog: {error}', { error: addError })}</div>}
 
       {sources && sources.length === 0 && (
         <div className="empty catalogs-empty">
           <Compass size={28} />
-          <h2>Каталогов пока нет</h2>
-          <p className="muted">Вставьте ссылку на catalog.json выше или подключите демо-каталог, чтобы посмотреть, как всё работает.</p>
+          <h2>{t('No catalogs yet')}</h2>
+          <p className="muted">{t('Paste a link to a catalog.json above, or connect the demo catalog to see how it all works.')}</p>
           <button className="btn primary" disabled={adding} onClick={() => connect(DEMO_CATALOG_URL)}>
-            <Plus size={16} /> Подключить демо-каталог
+            <Plus size={16} /> {t('Connect the demo catalog')}
           </button>
         </div>
       )}
@@ -118,10 +119,10 @@ export function Catalogs({ selected }: { selected?: string }) {
                 <div className="source-name">{s.name}</div>
                 <div className="source-sub" title={s.error}>
                   {s.status === 'syncing'
-                    ? 'обновляется…'
+                    ? t('updating…')
                     : s.status === 'error'
-                      ? `ошибка · ${s.error ?? ''}`
-                      : `${s.gameCount} игр · обновлён ${relativeTime(s.lastSyncedAt)}`}
+                      ? `${t('error')} · ${s.error ?? ''}`
+                      : `${t('{count} games', { count: s.gameCount })} · ${t('updated {when}', { when: relativeTime(s.lastSyncedAt) })}`}
                 </div>
               </div>
               <span className={`dot ${s.status}`} />
@@ -145,13 +146,13 @@ export function Catalogs({ selected }: { selected?: string }) {
                   setSyncing(true)
                   try {
                     const src = await api.syncCatalog(catalog.id)
-                    toast(src.status === 'ok' ? `Каталог «${src.name}» обновлён` : `Не удалось обновить: ${src.error ?? ''}`)
+                    toast(src.status === 'ok' ? t('Catalog «{name}» updated', { name: src.name }) : t('Could not update: {error}', { error: src.error ?? '' }))
                   } finally {
                     setSyncing(false)
                   }
                 }}
               >
-                <RefreshCw size={14} className={syncing ? 'spin' : ''} /> Обновить
+                <RefreshCw size={14} className={syncing ? 'spin' : ''} /> {t('Refresh')}
               </button>
               <button
                 className="btn sm danger-ghost"
@@ -161,12 +162,12 @@ export function Catalogs({ selected }: { selected?: string }) {
                   await reload()
                 }}
               >
-                <Trash2 size={14} /> Отключить
+                <Trash2 size={14} /> {t('Disconnect')}
               </button>
             </div>
           </div>
           {catalog.games.length === 0 ? (
-            <div className="empty small">В каталоге пока нет игр.</div>
+            <div className="empty small">{t('No games in this catalog yet.')}</div>
           ) : (
             <div className="grid">
               {catalog.games.map((e) => {
@@ -180,7 +181,7 @@ export function Catalogs({ selected }: { selected?: string }) {
                       <span className="card-sub">{e.genres?.join(' · ')}</span>
                       {has ? (
                         <span className="badge ok">
-                          <Check size={12} /> В библиотеке
+                          <Check size={12} /> {t('In library')}
                         </span>
                       ) : (
                         <button
@@ -191,7 +192,7 @@ export function Catalogs({ selected }: { selected?: string }) {
                             addGame(catalog.id, e.id, e.title)
                           }}
                         >
-                          {busy ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} Добавить
+                          {busy ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} {t('Add')}
                         </button>
                       )}
                     </div>

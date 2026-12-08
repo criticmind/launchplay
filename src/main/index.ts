@@ -13,12 +13,23 @@ const useMock = process.env.LAUNCHPLAY_MOCK === '1'
 
 registerMediaScheme()
 
+/** Native dialogs are shown by main, so their few strings are translated here. */
+const DIALOG_TEXT: Record<string, { addGame: string; gamesAndArchives: string; allFiles: string }> = {
+  en: { addGame: 'Add game', gamesAndArchives: 'Games and archives', allFiles: 'All files' },
+  ru: { addGame: 'Добавить игру', gamesAndArchives: 'Игры и архивы', allFiles: 'Все файлы' }
+}
+
 const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
   ? createMockBackend(process.platform)
   : createDiskBackend({
       dataDir,
       platform: process.platform,
       arch: process.arch,
+      // The system locale is known only once the app is ready.
+      language: async () => {
+        await app.whenReady()
+        return app.getLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en'
+      },
       dirs: { home: app.getPath('home'), appData: app.getPath('appData'), documents: app.getPath('documents') },
       host: {
         reveal: (path) => shell.showItemInFolder(path),
@@ -84,15 +95,16 @@ function createWindow() {
 ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
   if (method === 'pickImportPath') {
     const win = BrowserWindow.fromWebContents(e.sender)
+    const tr = DIALOG_TEXT[(await backend.getSettings()).language] ?? DIALOG_TEXT.en
     const opts: Electron.OpenDialogOptions = {
-      title: 'Добавить игру',
+      title: tr.addGame,
       properties: args[0] === 'folder' ? ['openDirectory'] : ['openFile'],
       filters:
         args[0] === 'folder'
           ? undefined
           : [
-              { name: 'Игры и архивы', extensions: ['zip', '7z', 'rar', 'tar', 'gz', 'exe', 'msi', 'dmg', 'pkg', 'app', 'AppImage', 'sh', 'x86_64'] },
-              { name: 'Все файлы', extensions: ['*'] }
+              { name: tr.gamesAndArchives, extensions: ['zip', '7z', 'rar', 'tar', 'gz', 'exe', 'msi', 'dmg', 'pkg', 'app', 'AppImage', 'sh', 'x86_64'] },
+              { name: tr.allFiles, extensions: ['*'] }
             ]
     }
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)

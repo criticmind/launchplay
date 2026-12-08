@@ -11,6 +11,7 @@ import { GameDetail } from './pages/GameDetail'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { SettingsPage } from './pages/Settings'
+import { language, setLanguage, systemLanguage } from './i18n'
 import { useStore } from './store'
 
 function useTheme() {
@@ -33,7 +34,10 @@ function useTheme() {
 }
 
 export function App() {
-  const { route } = useStore()
+  const { route, settings } = useStore()
+  // Switching language re-mounts the UI below (key={lang}) so every string is re-read.
+  const lang = settings?.language ?? systemLanguage()
+  if (language() !== lang) setLanguage(lang)
   const [platform, setPlatform] = useState<string>('web')
   useTheme()
   useEffect(() => {
@@ -43,7 +47,7 @@ export function App() {
   const heroPage = route.page === 'home' || route.page === 'game'
 
   return (
-    <div className={`app platform-${platform} ${isElectron ? 'electron' : 'web'}`}>
+    <div key={lang} className={`app platform-${platform} ${isElectron ? 'electron' : 'web'}`}>
       <Sidebar />
       <main className="content">
         <TopBar transparent={heroPage} />

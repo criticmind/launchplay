@@ -3,6 +3,7 @@ import type { LibraryGame } from '../../../shared/types'
 import { bytes } from '../format'
 import { buildOf } from '../platform'
 import { useStore } from '../store'
+import { t } from '../i18n'
 
 /** Primary action for a game, reflecting its install state: Play / Install / progress / Update. */
 export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?: 'lg' | 'md' | 'sm' }) {
@@ -13,26 +14,26 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
   if (running === id)
     return (
       <button className={cls} disabled>
-        <Loader2 className="spin" size={18} /> Запуск…
+        <Loader2 className="spin" size={18} /> {t('Starting…')}
       </button>
     )
   if (playing.includes(id))
     return (
       <button className={cls} disabled>
-        <Play size={18} fill="currentColor" /> В игре
+        <Play size={18} fill="currentColor" /> {t('Playing')}
       </button>
     )
   switch (st.kind) {
     case 'installed':
       return (
         <button className={cls} onClick={() => play(id)}>
-          <Play size={18} fill="currentColor" /> Играть
+          <Play size={18} fill="currentColor" /> {t('Play')}
         </button>
       )
     case 'update-available':
       return (
-        <button className={cls} onClick={() => play(id)} title={`Доступно обновление ${st.latest}`}>
-          <Play size={18} fill="currentColor" /> Играть
+        <button className={cls} onClick={() => play(id)} title={t('Update {version} available', { version: st.latest })}>
+          <Play size={18} fill="currentColor" /> {t('Play')}
         </button>
       )
     case 'installing':
@@ -45,13 +46,13 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
       const build = buildOf(game)
       if (!build)
         return (
-          <button className={`${cls} secondary-primary`} disabled title="В манифесте нет сборки для вашей системы">
-            <Download size={18} /> Нет сборки
+          <button className={`${cls} secondary-primary`} disabled title={t('The manifest has no build for your system')}>
+            <Download size={18} /> {t('No build')}
           </button>
         )
       return (
         <button className={`${cls} secondary-primary`} onClick={() => install(id)}>
-          <Download size={18} /> Установить
+          <Download size={18} /> {t('Install')}
           {size === 'lg' && build.sizeBytes > 0 && <span className="btn-sub">{bytes(build.sizeBytes)}</span>}
         </button>
       )
@@ -64,7 +65,7 @@ export function UpdateButton({ game }: { game: LibraryGame }) {
   if (game.state.install.kind !== 'update-available') return null
   return (
     <button className="btn glass" onClick={() => install(game.manifest.id)}>
-      <RefreshCw size={16} /> Обновить до {game.state.install.latest}
+      <RefreshCw size={16} /> {t('Update to {version}', { version: game.state.install.latest })}
     </button>
   )
 }
@@ -76,7 +77,7 @@ export function FavoriteButton({ game, variant = 'glass' }: { game: LibraryGame;
     <button
       className={`icon-btn ${variant} ${fav ? 'fav' : ''}`}
       aria-pressed={fav}
-      title={fav ? 'Убрать из избранного' : 'В избранное'}
+      title={fav ? t('Remove from favorites') : t('Add to favorites')}
       onClick={(e) => {
         e.stopPropagation()
         toggleFavorite(game.manifest.id)

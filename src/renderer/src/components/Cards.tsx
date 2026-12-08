@@ -4,6 +4,7 @@ import type { LibraryGame } from '../../../shared/types'
 import { playtime, relativeTime } from '../format'
 import { isInstalled, useStore } from '../store'
 import { FavoriteButton } from './GameActions'
+import { t } from '../i18n'
 
 function StatusBadge({ game }: { game: LibraryGame }) {
   const st = game.state.install
@@ -13,8 +14,8 @@ function StatusBadge({ game }: { game: LibraryGame }) {
         <div style={{ width: `${st.progress * 100}%` }} />
       </div>
     )
-  if (st.kind === 'update-available') return <span className="badge accent">Обновление</span>
-  if (st.kind === 'not-installed') return <span className="badge muted">Не установлена</span>
+  if (st.kind === 'update-available') return <span className="badge accent">{t('Update')}</span>
+  if (st.kind === 'not-installed') return <span className="badge muted">{t('Not installed')}</span>
   return null
 }
 
@@ -32,7 +33,7 @@ export function PosterCard({ game, subtitle }: { game: LibraryGame; subtitle?: R
           {game.state.install.kind !== 'installing' && (
             <button
               className="round-play"
-              title={installed ? 'Играть' : 'Установить'}
+              title={installed ? t('Play') : t('Install')}
               onClick={(e) => {
                 e.stopPropagation()
                 if (installed) play(id)
@@ -71,7 +72,7 @@ export function WideCard({ game }: { game: LibraryGame }) {
         {isInstalled(game) && (
           <button
             className="round-play small"
-            title="Играть"
+            title={t('Play')}
             onClick={(e) => {
               e.stopPropagation()
               play(id)
@@ -94,10 +95,10 @@ export function Shelf({ title, action, children }: { title: string; action?: Rea
         <h2>{title}</h2>
         <div className="shelf-tools">
           {action}
-          <button className="icon-btn ghost" onClick={() => scroll(-1)} aria-label="Назад">
+          <button className="icon-btn ghost" onClick={() => scroll(-1)} aria-label={t('Back')}>
             <ChevronLeft size={18} />
           </button>
-          <button className="icon-btn ghost" onClick={() => scroll(1)} aria-label="Вперёд">
+          <button className="icon-btn ghost" onClick={() => scroll(1)} aria-label={t('Forward')}>
             <ChevronRight size={18} />
           </button>
         </div>
