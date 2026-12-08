@@ -109,7 +109,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
               </div>
               <div className="row-col">{relativeTime(g.state.lastPlayedAt)}</div>
               <div className="row-col">{playtime(g.state.playtimeMinutes)}</div>
-              <div className="row-col">{isInstalled(g) ? bytes(g.manifest.builds[0].sizeBytes) : '—'}</div>
+              <div className="row-col">{isInstalled(g) && 'sizeBytes' in g.state.install ? bytes(g.state.install.sizeBytes) : '—'}</div>
               <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                 <FavoriteButton game={g} variant="ghost" />
                 <PrimaryAction game={g} size="sm" />

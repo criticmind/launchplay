@@ -6,7 +6,7 @@ const methods = [
   'install', 'uninstall', 'launch', 'revealInFolder',
   'inspectImport', 'importGame', 'pickImportPath',
   'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
-  'listCatalogs', 'addCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
+  'listCatalogs', 'addCatalog', 'syncCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
   'getSettings', 'updateSettings', 'setTheme',
   'listFriends', 'platform'
 ] as const satisfies readonly Exclude<keyof LaunchPlayApi, 'onEvent'>[]

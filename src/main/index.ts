@@ -1,11 +1,29 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
-import { API_CHANNEL, API_EVENT_CHANNEL, type ApiMethod } from '../shared/api'
+import { API_CHANNEL, API_EVENT_CHANNEL, type ApiMethod, type LaunchPlayApi } from '../shared/api'
 import { createMockBackend } from '../shared/mock/backend'
+import { createDiskBackend } from './backend/disk'
+import { handleMediaScheme, registerMediaScheme } from './backend/protocol'
+import { Storage } from './backend/storage'
 
-// v1: UI only. The backend is the in-memory mock; a disk-backed one (docs/storage.md)
-// will implement the same LaunchPlayApi.
-const backend = createMockBackend(process.platform)
+// LAUNCHPLAY_DATA overrides the data folder (tests, portable setups).
+// LAUNCHPLAY_MOCK=1 runs the UI on the in-memory mock backend instead of the disk.
+const dataDir = process.env.LAUNCHPLAY_DATA || app.getPath('userData')
+const useMock = process.env.LAUNCHPLAY_MOCK === '1'
+
+registerMediaScheme()
+
+const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
+  ? createMockBackend(process.platform)
+  : createDiskBackend({
+      dataDir,
+      platform: process.platform,
+      fetch: async (url, init) => {
+        // net.fetch uses Chromium's network stack (system proxy, file: URLs); it needs the app to be ready.
+        await app.whenReady()
+        return net.fetch(url, init)
+      }
+    })
 
 function createWindow() {
   const isMac = process.platform === 'darwin'
@@ -60,6 +78,7 @@ ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
     return r.canceled ? null : r.filePaths[0]
   }
   if (method === 'setTheme') nativeTheme.themeSource = args[0] as 'system' | 'light' | 'dark'
+  await backend.ready
   const fn = backend[method] as (...a: unknown[]) => Promise<unknown>
   if (typeof fn !== 'function') throw new Error(`Unknown API method ${String(method)}`)
   return fn(...args)
@@ -78,6 +97,7 @@ backend.onEvent((event) => {
 })
 
 app.whenReady().then(() => {
+  handleMediaScheme(new Storage(dataDir))
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

@@ -1,0 +1,71 @@
+{
+  "schema": "launchplay.catalog/v1",
+  "id": "launchplay-demo",
+  "name": "LaunchPlay Demo",
+  "description": "Sample catalog with fictional games and generated art, for trying the launcher out",
+  "maintainer": "criticmind",
+  "homepage": "https://github.com/criticmind/launchplay/tree/main/catalog/demo",
+  "updatedAt": "2026-12-08T18:05:44Z",
+  "games": [
+    {
+      "id": "io.northlight.starfall-drift",
+      "manifest": "games/starfall-drift/manifest.json",
+      "title": "Starfall Drift",
+      "poster": "games/starfall-drift/poster.jpg",
+      "genres": [
+        "Racing",
+        "Arcade"
+      ]
+    },
+    {
+      "id": "dev.mossbyte.hollow-pines",
+      "manifest": "games/hollow-pines/manifest.json",
+      "title": "Hollow Pines",
+      "poster": "games/hollow-pines/poster.jpg",
+      "genres": [
+        "Horror",
+        "Adventure"
+      ]
+    },
+    {
+      "id": "io.parcelpunk.neon-courier",
+      "manifest": "games/neon-courier/manifest.json",
+      "title": "Neon Courier",
+      "poster": "games/neon-courier/poster.jpg",
+      "genres": [
+        "Action",
+        "Platformer"
+      ]
+    },
+    {
+      "id": "com.emberfall.ashen-crown",
+      "manifest": "games/ashen-crown/manifest.json",
+      "title": "Ashen Crown",
+      "poster": "games/ashen-crown/poster.jpg",
+      "genres": [
+        "RPG",
+        "Action"
+      ]
+    },
+    {
+      "id": "dev.saltwind.tidecaller",
+      "manifest": "games/tidecaller/manifest.json",
+      "title": "Tidecaller",
+      "poster": "games/tidecaller/poster.jpg",
+      "genres": [
+        "Puzzle",
+        "Adventure"
+      ]
+    },
+    {
+      "id": "io.crumbs.pixel-kitchen",
+      "manifest": "games/pixel-kitchen/manifest.json",
+      "title": "Pixel Kitchen",
+      "poster": "games/pixel-kitchen/poster.jpg",
+      "genres": [
+        "Party",
+        "Simulation"
+      ]
+    }
+  ]
+}

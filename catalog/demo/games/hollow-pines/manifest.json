@@ -1,0 +1,47 @@
+{
+  "schema": "launchplay.game/v1",
+  "id": "dev.mossbyte.hollow-pines",
+  "title": "Hollow Pines",
+  "tagline": "A quiet horror story in a snowbound forest",
+  "description": "You are the keeper of a forest station that has lost all contact with the outside world. Explore the woods, repair the equipment and find out what the lights between the trees are at night.",
+  "developer": "Mossbyte",
+  "releaseDate": "2024-10-31",
+  "genres": [
+    "Horror",
+    "Adventure"
+  ],
+  "tags": [
+    "Atmospheric",
+    "Story rich"
+  ],
+  "ageRating": "16+",
+  "players": {
+    "min": 1,
+    "max": 1
+  },
+  "media": {
+    "poster": "poster.jpg",
+    "hero": "hero.jpg",
+    "screenshots": [
+      "shot-01.jpg",
+      "shot-02.jpg",
+      "shot-03.jpg"
+    ],
+    "accentColor": "hsl(200, 70%, 50%)"
+  },
+  "builds": [],
+  "saves": [
+    {
+      "platform": "windows",
+      "path": "{appData}/Mossbyte/Hollow Pines/Saves/*"
+    },
+    {
+      "platform": "macos",
+      "path": "{home}/Library/Application Support/Hollow Pines/saves/*"
+    },
+    {
+      "platform": "linux",
+      "path": "{home}/.local/share/hollow-pines/saves/*"
+    }
+  ]
+}

@@ -44,7 +44,10 @@ export interface LaunchPlayApi {
 
   // Catalogs
   listCatalogs(): Promise<CatalogSource[]>
+  /** Connects a catalog by URL (http, https, file or a local path). Rejects when it cannot be fetched or parsed. */
   addCatalog(url: string): Promise<CatalogSource>
+  /** Re-fetches a catalog and refreshes the manifests and media of library games from it. */
+  syncCatalog(id: string): Promise<CatalogSource>
   removeCatalog(id: string): Promise<void>
   getCatalog(id: string): Promise<Catalog | null>
   addFromCatalog(catalogId: string, gameId: GameId): Promise<LibraryGame>
@@ -68,6 +71,7 @@ export type ApiEvent =
   | { type: 'game-updated'; game: LibraryGame }
   | { type: 'library-changed' }
   | { type: 'settings-changed'; settings: AppSettings }
+  | { type: 'catalogs-changed' }
 
 export const API_CHANNEL = 'launchplay:api'
 export const API_EVENT_CHANNEL = 'launchplay:event'

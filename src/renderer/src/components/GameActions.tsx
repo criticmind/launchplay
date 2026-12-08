@@ -1,6 +1,7 @@
 import { Download, Heart, Loader2, Play, RefreshCw } from 'lucide-react'
 import type { LibraryGame } from '../../../shared/types'
 import { bytes } from '../format'
+import { buildOf } from '../platform'
 import { useStore } from '../store'
 
 /** Primary action for a game, reflecting its install state: Play / Install / progress / Update. */
@@ -34,13 +35,21 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
           <Loader2 className="spin" size={18} /> {Math.round(st.progress * 100)}%
         </button>
       )
-    case 'not-installed':
+    case 'not-installed': {
+      const build = buildOf(game)
+      if (!build)
+        return (
+          <button className={`${cls} secondary-primary`} disabled title="В манифесте нет сборки для вашей системы">
+            <Download size={18} /> Нет сборки
+          </button>
+        )
       return (
         <button className={`${cls} secondary-primary`} onClick={() => install(id)}>
           <Download size={18} /> Установить
-          {size === 'lg' && <span className="btn-sub">{bytes(game.manifest.builds[0].sizeBytes)}</span>}
+          {size === 'lg' && build.sizeBytes > 0 && <span className="btn-sub">{bytes(build.sizeBytes)}</span>}
         </button>
       )
+    }
   }
 }
 

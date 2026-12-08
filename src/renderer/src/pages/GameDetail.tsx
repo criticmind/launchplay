@@ -19,6 +19,7 @@ import { api } from '../api'
 import { FavoriteButton, PrimaryAction, UpdateButton } from '../components/GameActions'
 import { Menu, Modal, Segmented, Toggle } from '../components/ui'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
+import { buildOf } from '../platform'
 import { isInstalled, useStore, type GameTab } from '../store'
 
 const REASON: Record<SaveBackup['reason'], string> = {
@@ -36,6 +37,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   const [uninstallOpen, setUninstallOpen] = useState(false)
   const [installOpen, setInstallOpen] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
+  const [video, setVideo] = useState<string | null>(null)
   const [compact, setCompact] = useState(false)
   const actionsRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
@@ -58,6 +60,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   const m = g.manifest
   const st = g.state
   const installed = isInstalled(g)
+  const build = buildOf(g)
 
   const goTab = (t: GameTab) => {
     setTab(t)
@@ -92,9 +95,9 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   ]
 
   const primary =
-    st.install.kind === 'not-installed' ? (
+    st.install.kind === 'not-installed' && build ? (
       <button className="btn primary lg secondary-primary" onClick={onPrimaryInstall}>
-        Установить <span className="btn-sub">{bytes(m.builds[0].sizeBytes)}</span>
+        Установить {build.sizeBytes > 0 && <span className="btn-sub">{bytes(build.sizeBytes)}</span>}
       </button>
     ) : (
       <PrimaryAction game={g} />
@@ -213,8 +216,8 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               {m.publisher && <Info label="Издатель" value={m.publisher} />}
               <Info label="Дата выхода" value={date(m.releaseDate)} />
               <Info label="Жанры" value={m.genres.join(', ')} />
-              <Info label="Версия" value={installed ? (st.install as { version: string }).version : m.builds[0].version} />
-              <Info label="Размер" value={bytes(m.builds[0].sizeBytes)} />
+              <Info label="Версия" value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
+              <Info label="Размер" value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
               <Info label="Источник" value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? 'С диска' : 'Вручную')} />
               {m.website && (
                 <a className="link-row" href={m.website} target="_blank" rel="noreferrer">
@@ -228,8 +231,8 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
         {tab === 'media' && (
           <div className="media-grid">
             {m.media.videos?.map((v) => (
-              <div key={v.url} className="media-item video" title={v.url}>
-                <img src={v.thumbnail} alt="" />
+              <div key={v.url} className="media-item video" title={v.title} onClick={() => setVideo(v.url)}>
+                {v.thumbnail ? <img src={v.thumbnail} alt="" /> : <div className="video-blank" />}
                 <div className="play-overlay">
                   <Play size={28} fill="currentColor" />
                 </div>
@@ -252,13 +255,13 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Row label="Состояние" value={installed ? 'Установлена' : st.install.kind === 'installing' ? 'Устанавливается' : 'Не установлена'} />
               {installed && <Row label="Папка" value={<code>{(st.install as { path: string }).path}</code>} />}
               {installed && <Row label="Установлена" value={date((st.install as { installedAt: string }).installedAt)} />}
-              <Row label="Исполняемый файл" value={<code>{m.builds[0].executable}</code>} />
+              {build && <Row label="Исполняемый файл" value={<code>{build.executable}</code>} />}
               <Row
                 label="Манифест"
                 value={<code className="wrap">{st.manifestUrl === 'local:' ? `games/${m.id}/manifest.json (создан при импорте)` : st.manifestUrl}</code>}
               />
               {st.importedFrom && <Row label="Добавлена с диска" value={<code className="wrap">{st.importedFrom.path}</code>} />}
-              <Row label="Сборки" value={m.builds.map((b) => `${b.platform} ${b.version}`).join(' · ')} />
+              <Row label="Сборки" value={m.builds.length ? m.builds.map((b) => `${b.platform} ${b.version}`).join(' · ') : 'нет'} />
               <Row label="Добавлена в библиотеку" value={date(st.addedAt)} />
             </div>
           </div>
@@ -268,6 +271,12 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
       {lightbox && (
         <div className="lightbox" onClick={() => setLightbox(null)}>
           <img src={lightbox} alt="" />
+        </div>
+      )}
+
+      {video && (
+        <div className="lightbox" onClick={() => setVideo(null)}>
+          <video src={video} controls autoPlay onClick={(e) => e.stopPropagation()} />
         </div>
       )}
 

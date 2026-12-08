@@ -1,4 +1,4 @@
-import { Clock, Info } from 'lucide-react'
+import { Clock, Compass, FolderPlus, Info, Library } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Catalog } from '../../../shared/types'
 import { api } from '../api'
@@ -8,7 +8,7 @@ import { playtime, relativeTime } from '../format'
 import { byLastPlayed, isInstalled, useStore, visible } from '../store'
 
 export function Home() {
-  const { games, navigate, loading } = useStore()
+  const { games, navigate, loading, pickAndImport } = useStore()
   const [discover, setDiscover] = useState<Catalog['games']>([])
 
   const lib = visible(games)
@@ -28,7 +28,38 @@ export function Home() {
     })
   }, [games.length])
 
-  if (loading || !hero) return <div className="page-pad" />
+  if (loading) return <div className="page-pad" />
+  if (!hero)
+    return (
+      <div className="page-pad welcome">
+        <div className="welcome-icon">
+          <Library size={34} />
+        </div>
+        <h1>Библиотека пока пуста</h1>
+        <p className="muted lead">
+          Подключите каталог — JSON-файл со списком игр на GitHub или вашем сервере — и добавьте игры из него. Или добавьте игру прямо с диска.
+        </p>
+        <div className="row-gap welcome-actions">
+          <button className="btn primary md" onClick={() => navigate({ page: 'catalogs' })}>
+            <Compass size={18} /> Каталоги
+          </button>
+          <button className="btn" onClick={() => pickAndImport('folder')}>
+            <FolderPlus size={18} /> Добавить с диска
+          </button>
+        </div>
+        {discover.length > 0 && (
+          <Shelf title="Новое в ваших каталогах">
+            {discover.map((e) => (
+              <div key={e.id} className="poster-card" onClick={() => navigate({ page: 'catalogs' })}>
+                <div className="poster">{e.poster && <img src={e.poster} alt="" loading="lazy" />}</div>
+                <div className="card-title">{e.title}</div>
+                <div className="card-sub">{e.genres?.join(' · ')}</div>
+              </div>
+            ))}
+          </Shelf>
+        )}
+      </div>
+    )
 
   return (
     <div className="home">
@@ -37,13 +68,19 @@ export function Home() {
         <div className="hero-shade" />
         <div className="hero-content">
           <div className="eyebrow">
-            <Clock size={14} /> Продолжить · {relativeTime(hero.state.lastPlayedAt)}
+            {hero.state.lastPlayedAt ? (
+              <>
+                <Clock size={14} /> Продолжить · {relativeTime(hero.state.lastPlayedAt)}
+              </>
+            ) : (
+              <>Недавно добавлена</>
+            )}
           </div>
           <h1 className="hero-title">{hero.manifest.title}</h1>
           <p className="hero-tagline">{hero.manifest.tagline}</p>
           <div className="hero-meta">
             <span>{hero.manifest.genres.join(' · ')}</span>
-            <span>{playtime(hero.state.playtimeMinutes)} в игре</span>
+            {hero.state.playtimeMinutes > 0 && <span>{playtime(hero.state.playtimeMinutes)} в игре</span>}
           </div>
           <div className="hero-actions">
             <PrimaryAction game={hero} />
@@ -80,18 +117,20 @@ export function Home() {
           </Shelf>
         )}
 
-        <Shelf
-          title="Установлено"
-          action={
-            <button className="link" onClick={() => navigate({ page: 'library', filter: 'installed' })}>
-              Все
-            </button>
-          }
-        >
-          {installed.map((g) => (
-            <PosterCard key={g.manifest.id} game={g} subtitle={playtime(g.state.playtimeMinutes)} />
-          ))}
-        </Shelf>
+        {installed.length > 0 && (
+          <Shelf
+            title="Установлено"
+            action={
+              <button className="link" onClick={() => navigate({ page: 'library', filter: 'installed' })}>
+                Все
+              </button>
+            }
+          >
+            {installed.map((g) => (
+              <PosterCard key={g.manifest.id} game={g} subtitle={playtime(g.state.playtimeMinutes)} />
+            ))}
+          </Shelf>
+        )}
 
         {rest.length > 0 && (
           <Shelf title="В библиотеке">

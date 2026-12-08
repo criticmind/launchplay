@@ -1,0 +1,47 @@
+{
+  "schema": "launchplay.game/v1",
+  "id": "io.parcelpunk.neon-courier",
+  "title": "Neon Courier",
+  "tagline": "Delivered in 30 seconds or it's free",
+  "description": "A parkour platformer in a night-time megacity. Run across rooftops, dodge drones and deliver parcels before the clock runs out. Leaderboards for every district.",
+  "developer": "Parcel Punk",
+  "releaseDate": "2026-02-20",
+  "genres": [
+    "Action",
+    "Platformer"
+  ],
+  "tags": [
+    "Speedrun",
+    "Cyberpunk"
+  ],
+  "ageRating": "12+",
+  "players": {
+    "min": 1,
+    "max": 1
+  },
+  "media": {
+    "poster": "poster.jpg",
+    "hero": "hero.jpg",
+    "screenshots": [
+      "shot-01.jpg",
+      "shot-02.jpg",
+      "shot-03.jpg"
+    ],
+    "accentColor": "hsl(310, 70%, 50%)"
+  },
+  "builds": [],
+  "saves": [
+    {
+      "platform": "windows",
+      "path": "{appData}/Parcel Punk/Neon Courier/Saves/*"
+    },
+    {
+      "platform": "macos",
+      "path": "{home}/Library/Application Support/Neon Courier/saves/*"
+    },
+    {
+      "platform": "linux",
+      "path": "{home}/.local/share/neon-courier/saves/*"
+    }
+  ]
+}

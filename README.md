@@ -2,7 +2,11 @@
 
 A game launcher and home game library. Connect a JSON catalog by URL; each game is described by a manifest hosted on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
-> v0.1: UI only, on mock data. Installing, launching and disk access are simulated.
+> Status: catalogs are real (fetched by URL, manifests and media cached on disk). Installing, launching, importing from disk and save backups are being moved from the mock to the disk backend.
+
+## Try it
+
+Open **Catalogs** and press **Connect demo catalog**, or paste a catalog URL. The demo catalog lives in [`catalog/demo`](catalog/demo): fictional games with generated art, a working example of the [catalog and manifest formats](docs/storage.md#catalog-and-manifest).
 
 ![Home](docs/screenshots/home-dark.jpg)
 
@@ -21,7 +25,8 @@ The `Makefile` wraps the npm scripts; run `make` (or `make help`) to list all ta
 ```bash
 make install     # npm ci (re-runs only when package.json or the lockfile changes)
 make dev         # Electron with hot reload (alias: make run)
-make web         # UI only, in a browser at http://localhost:5199
+make dev-mock    # Electron on the in-memory mock backend (no disk access)
+make web         # UI only, in a browser at http://localhost:5199 (mock backend)
 make build       # build into out/
 make preview     # run the production build in Electron
 make test        # tests (when added) + type-check; make lint / make typecheck also available
@@ -44,6 +49,7 @@ npm run typecheck
 ```
 src/
   main/        Electron main process: window, IPC handler for the API
+    backend/   disk backend: storage, catalogs, manifests, media cache (lp-media: protocol)
   preload/     window.launchplay bridge (contextBridge)
   shared/
     types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types
@@ -53,6 +59,8 @@ src/
 docs/
   storage.md   on-disk storage layout
   examples/    sample catalog and game manifest
+catalog/
+  demo/        demo catalog served from GitHub: catalog.json, games/<slug>/manifest.json + art
 ```
 
 Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md).
