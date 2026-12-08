@@ -6,7 +6,7 @@ import { useStore } from '../store'
 
 /** Primary action for a game, reflecting its install state: Play / Install / progress / Update. */
 export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?: 'lg' | 'md' | 'sm' }) {
-  const { play, install, running } = useStore()
+  const { play, install, running, playing } = useStore()
   const st = game.state.install
   const id = game.manifest.id
   const cls = `btn primary ${size}`
@@ -14,6 +14,12 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
     return (
       <button className={cls} disabled>
         <Loader2 className="spin" size={18} /> Запуск…
+      </button>
+    )
+  if (playing.includes(id))
+    return (
+      <button className={cls} disabled>
+        <Play size={18} fill="currentColor" /> В игре
       </button>
     )
   switch (st.kind) {

@@ -29,19 +29,51 @@
     ],
     "accentColor": "hsl(310, 70%, 50%)"
   },
-  "builds": [],
-  "saves": [
-    {
-      "platform": "windows",
-      "path": "{appData}/Parcel Punk/Neon Courier/Saves/*"
-    },
+  "builds": [
     {
       "platform": "macos",
-      "path": "{home}/Library/Application Support/Neon Courier/saves/*"
+      "arch": "universal",
+      "version": "0.9.7",
+      "url": "../../builds/demo-game-unix.zip",
+      "sizeBytes": 530,
+      "sha256": "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747",
+      "executable": "demo-game.sh",
+      "args": [
+        "Neon Courier",
+        "{appData}/LaunchPlay Demo/neon-courier"
+      ]
+    },
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "version": "0.9.7",
+      "url": "../../builds/demo-game-windows.zip",
+      "sizeBytes": 494,
+      "sha256": "dfd673527236bc18ca630e383737ec45ff32cbfa2a9256a4d7cc89e0113b274b",
+      "executable": "demo-game.cmd",
+      "args": [
+        "Neon Courier",
+        "{appData}/LaunchPlay Demo/neon-courier"
+      ]
     },
     {
       "platform": "linux",
-      "path": "{home}/.local/share/neon-courier/saves/*"
+      "arch": "x64",
+      "version": "0.9.7",
+      "url": "../../builds/demo-game-unix.zip",
+      "sizeBytes": 530,
+      "sha256": "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747",
+      "executable": "demo-game.sh",
+      "args": [
+        "Neon Courier",
+        "{appData}/LaunchPlay Demo/neon-courier"
+      ]
+    }
+  ],
+  "saves": [
+    {
+      "platform": "all",
+      "path": "{appData}/LaunchPlay Demo/neon-courier/*"
     }
   ]
 }

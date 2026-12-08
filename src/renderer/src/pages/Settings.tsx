@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { AppSettings } from '../../../shared/types'
 import { Segmented, Toggle } from '../components/ui'
 import { relativeTime } from '../format'
+import { api } from '../api'
 import { useStore } from '../store'
 
 function Group({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
@@ -62,14 +63,22 @@ export function SettingsPage() {
       <Group title="Хранилище" note="В папке данных лежат манифесты, постеры, скриншоты и резервные копии сохранений. Игры устанавливаются в папку библиотеки.">
         <Row label="Папка библиотеки" hint="Куда устанавливаются игры">
           <code>{settings.libraryPath}</code>
-          <button className="btn sm" onClick={() => toast('Здесь откроется выбор папки')}>
+          <button
+            className="btn sm"
+            onClick={async () => {
+              const dir = await api.pickFolder('Папка библиотеки')
+              if (!dir) return
+              await updateSettings({ libraryPath: dir })
+              toast('Новые игры будут устанавливаться в эту папку')
+            }}
+          >
             <FolderOpen size={14} /> Изменить
           </button>
         </Row>
         <Row label="Папка данных" hint="Метаданные, медиа и сохранения">
           <code>{settings.dataPath}</code>
-          <button className="btn sm" onClick={() => toast('Здесь откроется выбор папки')}>
-            <FolderOpen size={14} /> Изменить
+          <button className="btn sm" onClick={() => api.revealPath(settings.dataPath)}>
+            <FolderOpen size={14} /> Открыть
           </button>
         </Row>
       </Group>

@@ -11,7 +11,7 @@ macOS `~/Library/Application Support/LaunchPlay`, Windows `%APPDATA%\LaunchPlay`
 
 ```
 LaunchPlay/
-├── settings.json                  # AppSettings: theme, paths, catalogs, save policy
+├── settings.json                  # AppSettings without catalogs: theme, paths, save policy, downloads
 ├── library.json                   # index: [{ id, addedAt }] for ordering and fast startup
 ├── catalogs/
 │   └── <catalogId>/
@@ -47,6 +47,14 @@ Games themselves are installed separately, so they can live on another drive:
 └── <gameId>/                      # extracted build archive; build.executable is launched
 ```
 
+## Installing and launching
+
+- **Builds.** The launcher picks the manifest build for the current OS (exact `arch`, then `universal`, then any). Supported formats: `.zip`, `.tar`/`.tar.gz`/`.tgz`/`.tar.xz`/`.tar.bz2`, or a single executable file. `.7z`, `.rar` and installers (`.dmg`, `.msi`, `.pkg`, …) are rejected with a clear message.
+- **Install.** The build is downloaded into `downloads/` (speed limit and number of parallel downloads come from `settings.downloads`), checked against `sha256` when the manifest has one, unpacked into `<libraryPath>/<id>.installing/` and only then moved to `<libraryPath>/<id>/`. When an archive wraps everything in one folder and `executable` is inside it, the folder is unwrapped. The executable gets `chmod +x` on macOS and Linux. An install interrupted by quitting starts over.
+- **Updates.** When a refreshed manifest has a different build version than the installed one, the game shows **Update**; updating reinstalls the new build in place.
+- **Launch.** `build.executable` is started from the install folder with `build.args`, where `{home}`, `{appData}`, `{documents}` and `{installDir}` are substituted. A macOS `.app` is started with `open -W`; `.bat`/`.cmd` on Windows through `cmd.exe`. The launcher tracks the process: `lastPlayedAt` is set on start and exit, and the session length is added to `playtimeMinutes`. With `launch.minimizeOnLaunch` the window is minimized while a game runs.
+- **Uninstall** removes the install folder only when it is inside the library folder; games registered in place are just unregistered.
+
 ## Rules
 
 - **Media is always local.** When a game is added, its poster, hero, logo, screenshots and video thumbnails are downloaded into `games/<id>/media/`, and `manifest.json` links to them as `lp-media://local/games/<id>/media/poster.jpg` (a path relative to the data folder, served by the main process). The library looks complete offline. Videos stay remote. An image that fails to download keeps its remote link.
@@ -71,7 +79,8 @@ The result is stored exactly like a catalog game:
 3. `importGame(request)`:
    - **Catalog match accepted:** the catalog manifest is used (description, poster, screenshots), only the game files come from disk. The game keeps its catalog id, so existing `saves/<id>/` backups apply.
    - **No match:** a manifest is built locally and written to `games/<id>/manifest.json` with `id = local.<slug>`. The chosen poster (or a generated one) goes to `games/<id>/media/`. `state.json` gets `catalogId: null`, `manifestUrl: "local:"` and `importedFrom: { path, kind, importedAt }`.
-   - Files are copied or extracted into `<libraryPath>/<id>/` with the same install progress as a download. A folder or `.app` can instead be registered **in place**; then `install.path` points to the original location and nothing is copied.
+   - Files are copied or extracted into `<libraryPath>/<id>/` with the same install progress as a download. For an archive the executable is detected after unpacking. A folder or `.app` can instead be registered **in place**; then `install.path` points to the original location and nothing is copied.
+   - Installers are not run by the launcher: it opens the installer and asks to add the installed folder afterwards.
    - If save backups exist and the user agreed, they are restored after install.
 
 Uninstall, save backups, favorites and playtime then work the same as for any other game. A local manifest can later be linked to a catalog entry if one appears.

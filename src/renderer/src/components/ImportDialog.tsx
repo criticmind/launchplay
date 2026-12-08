@@ -2,7 +2,7 @@ import { Archive, Check, FileCode2, Folder, ImagePlus, Loader2, Package, Sparkle
 import { useMemo, useRef, useState } from 'react'
 import type { ImportCandidate, ImportKind } from '../../../shared/types'
 import { makeArt, styleForTitle } from '../../../shared/mock/art'
-import { api } from '../api'
+import { api, errorText } from '../api'
 import { bytes } from '../format'
 import { useStore } from '../store'
 import { Segmented, Toggle } from './ui'
@@ -68,27 +68,32 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
 
   async function submit() {
     setBusy(true)
-    const g = await api.importGame({
-      path: c.path,
-      kind: c.kind,
-      useCatalog: useCatalog && c.catalogMatch ? { catalogId: c.catalogMatch.catalogId, gameId: c.catalogMatch.entry.id } : undefined,
-      title: title.trim() || c.suggested.title,
-      developer: developer.trim(),
-      genres,
-      version: version.trim(),
-      executable,
-      poster,
-      mode: canStayInPlace ? mode : 'copy',
-      restoreSaves: restore,
-      favorite
-    })
-    closeImport()
-    navigate({ page: 'game', id: g.manifest.id })
-    toast(
-      g.state.install.kind === 'installed'
-        ? `«${g.manifest.title}» добавлена в библиотеку`
-        : `Устанавливаем «${g.manifest.title}»${restore ? ', сохранения восстановим после установки' : ''}`
-    )
+    try {
+      const g = await api.importGame({
+        path: c.path,
+        kind: c.kind,
+        useCatalog: useCatalog && c.catalogMatch ? { catalogId: c.catalogMatch.catalogId, gameId: c.catalogMatch.entry.id } : undefined,
+        title: title.trim() || c.suggested.title,
+        developer: developer.trim(),
+        genres,
+        version: version.trim(),
+        executable,
+        poster,
+        mode: canStayInPlace ? mode : 'copy',
+        restoreSaves: restore,
+        favorite
+      })
+      closeImport()
+      navigate({ page: 'game', id: g.manifest.id })
+      toast(
+        g.state.install.kind === 'installed'
+          ? `«${g.manifest.title}» добавлена в библиотеку`
+          : `Устанавливаем «${g.manifest.title}»${restore ? ', сохранения восстановим после установки' : ''}`
+      )
+    } catch (e) {
+      setBusy(false)
+      toast(`Не удалось добавить игру: ${errorText(e)}`)
+    }
   }
 
   return (
@@ -186,6 +191,7 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
           {c.kind !== 'installer' && (
             <Field label="Что запускать">
               <select className="native wide" value={executable} onChange={(e) => setExecutable(e.target.value)}>
+                {c.executables.length === 0 && <option value="">Определим после распаковки</option>}
                 {c.executables.map((x) => (
                   <option key={x}>{x}</option>
                 ))}
