@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { t } from '../i18n'
 
 export function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange(v: boolean): void; disabled?: boolean }) {
   return (
@@ -49,7 +50,7 @@ export function Modal({ title, children, onClose, actions }: { title: string; ch
       <div className="modal" role="dialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn ghost" onClick={onClose} aria-label="Закрыть">
+          <button className="icon-btn ghost" onClick={onClose} aria-label={t('Close')}>
             <X size={18} />
           </button>
         </div>

@@ -2,6 +2,7 @@ import { Compass, Download, File, Folder, Heart, House, LibraryBig, Plus, Settin
 import type { ReactNode } from 'react'
 import { byLastPlayed, useStore, visible, type Route } from '../store'
 import { Menu } from './ui'
+import { t } from '../i18n'
 
 function Item({ icon, label, active, onClick, badge }: { icon: ReactNode; label: string; active: boolean; onClick(): void; badge?: ReactNode }) {
   return (
@@ -32,22 +33,22 @@ export function Sidebar() {
         </div>
       </div>
       <nav className="nav">
-        <Item icon={<House size={18} />} label="Главная" active={is('home')} onClick={() => navigate({ page: 'home' })} />
-        <Item icon={<LibraryBig size={18} />} label="Библиотека" active={is('library')} onClick={() => navigate({ page: 'library' })} />
-        <Item icon={<Compass size={18} />} label="Каталоги" active={is('catalogs')} onClick={() => navigate({ page: 'catalogs' })} />
+        <Item icon={<House size={18} />} label={t('Home')} active={is('home')} onClick={() => navigate({ page: 'home' })} />
+        <Item icon={<LibraryBig size={18} />} label={t('Library')} active={is('library')} onClick={() => navigate({ page: 'library' })} />
+        <Item icon={<Compass size={18} />} label={t('Catalogs')} active={is('catalogs')} onClick={() => navigate({ page: 'catalogs' })} />
         <Item
           icon={<Users size={18} />}
-          label="Друзья"
+          label={t('Friends')}
           active={is('friends')}
           onClick={() => navigate({ page: 'friends' })}
-          badge={<span className="pill soon">скоро</span>}
+          badge={<span className="pill soon">{t('soon')}</span>}
         />
       </nav>
 
       {favorites.length > 0 && (
         <>
           <div className="nav-section">
-            <Heart size={12} /> Избранное
+            <Heart size={12} /> {t('Favorites')}
           </div>
           <nav className="nav games">
             {favorites.map((g) => (
@@ -84,12 +85,12 @@ export function Sidebar() {
           up
           align="left"
           items={[
-            { label: 'Файл или архив…', icon: <File size={16} />, onSelect: () => pickAndImport('file') },
-            { label: 'Папка с игрой…', icon: <Folder size={16} />, onSelect: () => pickAndImport('folder') }
+            { label: t('File or archive…'), icon: <File size={16} />, onSelect: () => pickAndImport('file') },
+            { label: t('Game folder…'), icon: <Folder size={16} />, onSelect: () => pickAndImport('folder') }
           ]}
-          trigger={(open) => <Item icon={<Plus size={18} />} label="Добавить игру" active={false} onClick={open} />}
+          trigger={(open) => <Item icon={<Plus size={18} />} label={t('Add game')} active={false} onClick={open} />}
         />
-        <Item icon={<Settings size={18} />} label="Настройки" active={is('settings')} onClick={() => navigate({ page: 'settings' })} />
+        <Item icon={<Settings size={18} />} label={t('Settings')} active={is('settings')} onClick={() => navigate({ page: 'settings' })} />
       </div>
     </aside>
   )

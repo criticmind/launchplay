@@ -46,7 +46,15 @@
     "unicorn/consistent-function-scoping": "off",
     "unicorn/prefer-add-event-listener": "off",
     "import/no-unassigned-import": "off",
-    "no-shadow": "off"
+    "no-shadow": "off",
+    "no-underscore-dangle": [
+      "warn",
+      {
+        "allow": [
+          "__APP_VERSION__"
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     "out/**",

@@ -20,12 +20,13 @@ import { Menu, Modal, Segmented, Toggle } from '../components/ui'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
 import { buildOf } from '../platform'
 import { isInstalled, useStore, type GameTab } from '../store'
+import { t } from '../i18n'
 
 const REASON: Record<SaveBackup['reason'], string> = {
-  manual: 'Вручную',
-  auto: 'После игры',
-  'before-uninstall': 'Перед удалением',
-  'before-restore': 'Перед восстановлением'
+  manual: 'Manual',
+  auto: 'After playing',
+  'before-uninstall': 'Before uninstall',
+  'before-restore': 'Before restore'
 }
 
 export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab }) {
@@ -56,7 +57,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
     return () => io.disconnect()
   }, [g != null])
 
-  if (!g) return <div className="page-pad">Игра не найдена</div>
+  if (!g) return <div className="page-pad">{t('Game not found')}</div>
   const m = g.manifest
   const st = g.state
   const installed = isInstalled(g)
@@ -71,9 +72,9 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
     setInstallOpen(false)
     try {
       await api.install(id, { restoreSaves: restore })
-      toast(restore ? `Установка «${m.title}»: сохранения будут восстановлены после установки` : `Установка «${m.title}» началась`)
+      toast(t(restore ? 'Installing «{title}», saves will be restored afterwards' : 'Installing «{title}»', { title: m.title }))
     } catch (e) {
-      toast(`Не удалось установить «${m.title}»: ${errorText(e)}`)
+      toast(t('Could not install «{title}»: {error}', { title: m.title, error: errorText(e) }))
     }
   }
 
@@ -83,13 +84,13 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   }
 
   const menu = [
-    { label: 'Открыть папку игры', icon: <FolderOpen size={16} />, disabled: !installed, onSelect: () => api.revealInFolder(id) },
-    { label: 'Резервная копия сохранений', icon: <Save size={16} />, onSelect: () => goTab('saves') },
+    { label: t('Open game folder'), icon: <FolderOpen size={16} />, disabled: !installed, onSelect: () => api.revealInFolder(id) },
+    { label: t('Back up saves'), icon: <Save size={16} />, onSelect: () => goTab('saves') },
     'sep' as const,
-    { label: 'Скрыть из библиотеки', icon: <EyeOff size={16} />, onSelect: () => api.setHidden(id, true).then(() => navigate({ page: 'library' })) },
-    { label: 'Удалить игру…', icon: <Trash2 size={16} />, danger: true, disabled: !installed, onSelect: () => setUninstallOpen(true) },
+    { label: t('Hide from library'), icon: <EyeOff size={16} />, onSelect: () => api.setHidden(id, true).then(() => navigate({ page: 'library' })) },
+    { label: t('Uninstall…'), icon: <Trash2 size={16} />, danger: true, disabled: !installed, onSelect: () => setUninstallOpen(true) },
     {
-      label: 'Убрать из библиотеки',
+      label: t('Remove from library'),
       icon: <X size={16} />,
       danger: true,
       disabled: installed,
@@ -100,7 +101,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   const primary =
     st.install.kind === 'not-installed' && build ? (
       <button className="btn primary lg secondary-primary" onClick={onPrimaryInstall}>
-        Установить {build.sizeBytes > 0 && <span className="btn-sub">{bytes(build.sizeBytes)}</span>}
+        {t('Install')} {build.sizeBytes > 0 && <span className="btn-sub">{bytes(build.sizeBytes)}</span>}
       </button>
     ) : (
       <PrimaryAction game={g} />
@@ -133,7 +134,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               {m.players && (
                 <span>
                   <Users size={13} /> {m.players.max > 1 ? `1–${m.players.max}` : '1'}
-                  {m.players.online ? ' · онлайн' : ''}
+                  {m.players.online ? ` · ${t('online')}` : ''}
                 </span>
               )}
             </div>
@@ -141,14 +142,14 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               {primary}
               <UpdateButton game={g} />
               <FavoriteButton game={g} />
-              <button className="icon-btn glass" title="Сохранения" onClick={() => goTab('saves')}>
+              <button className="icon-btn glass" title={t('Saves')} onClick={() => goTab('saves')}>
                 <ArchiveRestore size={18} />
               </button>
               <Menu
                 items={menu}
                 align="left"
                 trigger={(open) => (
-                  <button className="icon-btn glass" title="Ещё" onClick={open}>
+                  <button className="icon-btn glass" title={t('More')} onClick={open}>
                     <MoreHorizontal size={18} />
                   </button>
                 )}
@@ -160,21 +161,21 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Clock size={16} />
               <div>
                 <div className="stat-value">{playtime(st.playtimeMinutes)}</div>
-                <div className="stat-label">в игре</div>
+                <div className="stat-label">{t('played')}</div>
               </div>
             </div>
             <div className="stat">
               <Play size={16} />
               <div>
                 <div className="stat-value">{st.lastPlayedAt ? relativeTime(st.lastPlayedAt) : '—'}</div>
-                <div className="stat-label">последний запуск</div>
+                <div className="stat-label">{t('last played')}</div>
               </div>
             </div>
             <div className="stat">
               <HardDrive size={16} />
               <div>
                 <div className="stat-value">{installed ? bytes((st.install as { sizeBytes: number }).sizeBytes) : '—'}</div>
-                <div className="stat-label">{installed ? 'на диске' : 'не установлена'}</div>
+                <div className="stat-label">{installed ? t('on disk') : t('not installed')}</div>
               </div>
             </div>
           </div>
@@ -187,10 +188,10 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'overview', label: 'Обзор' },
-              { value: 'media', label: `Медиа · ${m.media.screenshots.length + (m.media.videos?.length ?? 0)}` },
-              { value: 'saves', label: `Сохранения${backups.length ? ` · ${backups.length}` : ''}` },
-              { value: 'files', label: 'Файлы' }
+              { value: 'overview', label: t('Overview') },
+              { value: 'media', label: `${t('Media')} · ${m.media.screenshots.length + (m.media.videos?.length ?? 0)}` },
+              { value: 'saves', label: `${t('Saves')}${backups.length ? ` · ${backups.length}` : ''}` },
+              { value: 'files', label: t('Files') }
             ]}
           />
         </div>
@@ -215,16 +216,16 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               )}
             </div>
             <aside className="info-card">
-              <Info label="Разработчик" value={m.developer} />
-              {m.publisher && <Info label="Издатель" value={m.publisher} />}
-              <Info label="Дата выхода" value={date(m.releaseDate)} />
-              <Info label="Жанры" value={m.genres.join(', ')} />
-              <Info label="Версия" value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
-              <Info label="Размер" value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
-              <Info label="Источник" value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? 'С диска' : 'Вручную')} />
+              <Info label={t('Developer')} value={m.developer} />
+              {m.publisher && <Info label={t('Publisher')} value={m.publisher} />}
+              <Info label={t('Release date')} value={date(m.releaseDate)} />
+              <Info label={t('Genres')} value={m.genres.join(', ')} />
+              <Info label={t('Version')} value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
+              <Info label={t('Size')} value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
+              <Info label={t('Source')} value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? t('From disk') : t('Manual'))} />
               {m.website && (
                 <a className="link-row" href={m.website} target="_blank" rel="noreferrer">
-                  <Globe size={14} /> Сайт игры
+                  <Globe size={14} /> {t('Website')}
                 </a>
               )}
             </aside>
@@ -255,17 +256,17 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
         {tab === 'files' && (
           <div className="settings-list">
             <div className="settings-group">
-              <Row label="Состояние" value={installed ? 'Установлена' : st.install.kind === 'installing' ? 'Устанавливается' : 'Не установлена'} />
-              {installed && <Row label="Папка" value={<code>{(st.install as { path: string }).path}</code>} />}
-              {installed && <Row label="Установлена" value={date((st.install as { installedAt: string }).installedAt)} />}
-              {build && <Row label="Исполняемый файл" value={<code>{build.executable}</code>} />}
+              <Row label={t('Status')} value={installed ? t('Installed#status') : st.install.kind === 'installing' ? t('Installing') : t('Not installed')} />
+              {installed && <Row label={t('Folder')} value={<code>{(st.install as { path: string }).path}</code>} />}
+              {installed && <Row label={t('Installed on')} value={date((st.install as { installedAt: string }).installedAt)} />}
+              {build && <Row label={t('Executable')} value={<code>{build.executable}</code>} />}
               <Row
-                label="Манифест"
-                value={<code className="wrap">{st.manifestUrl === 'local:' ? `games/${m.id}/manifest.json (создан при импорте)` : st.manifestUrl}</code>}
+                label={t('Manifest')}
+                value={<code className="wrap">{st.manifestUrl === 'local:' ? `games/${m.id}/manifest.json (${t('created on import')})` : st.manifestUrl}</code>}
               />
-              {st.importedFrom && <Row label="Добавлена с диска" value={<code className="wrap">{st.importedFrom.path}</code>} />}
-              <Row label="Сборки" value={m.builds.length ? m.builds.map((b) => `${b.platform} ${b.version}`).join(' · ') : 'нет'} />
-              <Row label="Добавлена в библиотеку" value={date(st.addedAt)} />
+              {st.importedFrom && <Row label={t('Added from disk')} value={<code className="wrap">{st.importedFrom.path}</code>} />}
+              <Row label={t('Builds')} value={m.builds.length ? m.builds.map((b) => `${b.platform} ${b.version}`).join(' · ') : t('none')} />
+              <Row label={t('Added to library')} value={date(st.addedAt)} />
             </div>
           </div>
         )}
@@ -287,22 +288,22 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
 
       {installOpen && (
         <Modal
-          title={`Установить «${m.title}»`}
+          title={t('Install «{title}»', { title: m.title })}
           onClose={() => setInstallOpen(false)}
           actions={
             <>
               <button className="btn" onClick={() => install(false)}>
-                Начать заново
+                {t('Start fresh')}
               </button>
               <button className="btn primary" onClick={() => install(true)}>
-                Восстановить сохранения
+                {t('Restore saves')}
               </button>
             </>
           }
         >
           <p>
-            Найдена резервная копия сохранений от <b>{dateTime(backups[0].createdAt)}</b>
-            {backups[0].gameVersion && <> (версия {backups[0].gameVersion})</>}. Восстановить её после установки?
+            {t('Found a save backup from')} <b>{dateTime(backups[0].createdAt)}</b>
+            {backups[0].gameVersion && <> ({t('version {version}', { version: backups[0].gameVersion })})</>}. {t('Restore it after installing?')}
           </p>
         </Modal>
       )}
@@ -353,24 +354,24 @@ function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveB
     <div className="saves">
       <div className="saves-head">
         <div>
-          <h3>Резервные копии сохранений</h3>
+          <h3>{t('Save backups')}</h3>
           <p className="muted">
-            Хранятся отдельно от игры, поэтому переживут удаление и переустановку.
-            {locations.length === 0 && ' В манифесте игры не указано, где лежат сохранения.'}
+            {t('Kept apart from the game, so they survive uninstalling and reinstalling.')}
+            {locations.length === 0 && ` ${t('The game manifest does not say where its saves are.')}`}
           </p>
           {locations.map((l) => (
-            <button key={l} className="link save-location" title="Показать в файловом менеджере" onClick={() => api.revealPath(l)}>
+            <button key={l} className="link save-location" title={t('Show in file manager')} onClick={() => api.revealPath(l)}>
               <FolderOpen size={13} /> <code>{l}</code>
             </button>
           ))}
         </div>
-        <button className="btn primary" disabled={busy || locations.length === 0} onClick={() => run(() => api.backupSaves(id), 'Резервная копия создана')}>
-          <Save size={16} /> {busy ? 'Копируем…' : 'Создать копию'}
+        <button className="btn primary" disabled={busy || locations.length === 0} onClick={() => run(() => api.backupSaves(id), t('Backup created'))}>
+          <Save size={16} /> {busy ? t('Copying…') : t('Back up now')}
         </button>
       </div>
 
       {backups.length === 0 ? (
-        <div className="empty small">Резервных копий пока нет.</div>
+        <div className="empty small">{t('No backups yet.')}</div>
       ) : (
         <div className="backup-list">
           {backups.map((b, i) => (
@@ -380,26 +381,26 @@ function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveB
               </div>
               <div className="backup-main">
                 <div className="backup-title">
-                  {dateTime(b.createdAt)} {i === 0 && <span className="badge accent">последняя</span>}
+                  {dateTime(b.createdAt)} {i === 0 && <span className="badge accent">{t('latest')}</span>}
                 </div>
                 <div className="backup-sub">
-                  {REASON[b.reason]} · {b.fileCount} файлов · {bytes(b.sizeBytes)}
-                  {b.gameVersion && ` · версия ${b.gameVersion}`}
+                  {t(REASON[b.reason])} · {t('{count} files', { count: b.fileCount })} · {bytes(b.sizeBytes)}
+                  {b.gameVersion && ` · ${t('version {version}', { version: b.gameVersion })}`}
                   {b.note && ` · ${b.note}`}
                 </div>
               </div>
               <button
                 className="btn sm"
                 disabled={busy}
-                onClick={() => run(() => api.restoreSaves(id, b.id), 'Сохранения восстановлены. Прежние сохранения лежат в отдельной копии.')}
+                onClick={() => run(() => api.restoreSaves(id, b.id), t('Saves restored. The previous saves are kept in a separate backup.'))}
               >
-                Восстановить
+                {t('Restore')}
               </button>
               <button
                 className="icon-btn ghost"
-                title="Удалить копию"
+                title={t('Delete backup')}
                 disabled={busy}
-                onClick={() => run(() => api.deleteSaveBackup(id, b.id), 'Копия удалена')}
+                onClick={() => run(() => api.deleteSaveBackup(id, b.id), t('Backup deleted'))}
               >
                 <Trash2 size={16} />
               </button>
@@ -411,14 +412,14 @@ function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveB
       {settings && (
         <div className="settings-group compact">
           <div className="settings-row">
-            <div className="settings-label">Копировать сохранения после каждой игры</div>
+            <div className="settings-label">{t('Back up saves after every session')}</div>
             <Toggle
               checked={settings.saves.autoBackupAfterSession}
               onChange={(v) => updateSettings({ saves: { ...settings.saves, autoBackupAfterSession: v } })}
             />
           </div>
           <div className="settings-row">
-            <div className="settings-label">Копировать сохранения перед удалением игры</div>
+            <div className="settings-label">{t('Back up saves before uninstalling')}</div>
             <Toggle
               checked={settings.saves.backupBeforeUninstall}
               onChange={(v) => updateSettings({ saves: { ...settings.saves, backupBeforeUninstall: v } })}
@@ -437,12 +438,12 @@ function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(
   const size = (game.state.install as { sizeBytes?: number }).sizeBytes ?? 0
   return (
     <Modal
-      title={`Удалить «${game.manifest.title}»?`}
+      title={t('Uninstall «{title}»?', { title: game.manifest.title })}
       onClose={onClose}
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Отмена
+            {t('Cancel')}
           </button>
           <button
             className="btn danger"
@@ -451,26 +452,26 @@ function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(
               setBusy(true)
               try {
                 await api.uninstall(game.manifest.id, { backupSaves: keep })
-                toast(keep ? 'Игра удалена, сохранения сохранены' : 'Игра удалена')
+                toast(keep ? t('Game uninstalled, saves backed up') : t('Game uninstalled'))
                 onDone()
                 onClose()
               } catch (e) {
                 setBusy(false)
-                toast(`Не удалось удалить: ${errorText(e)}`)
+                toast(t('Could not uninstall: {error}', { error: errorText(e) }))
               }
             }}
           >
-            {busy ? 'Удаляем…' : 'Удалить'}
+            {busy ? t('Uninstalling…') : t('Uninstall')}
           </button>
         </>
       }
     >
-      <p>Файлы игры будут удалены с диска, освободится {bytes(size)}. Игра останется в библиотеке, её можно установить снова.</p>
+      <p>{t('The game files are deleted from disk, freeing {size}. The game stays in the library and can be installed again.', { size: bytes(size) })}</p>
       <label className="check-row">
         <Toggle checked={keep} onChange={setKeep} />
         <div>
-          <b>Сохранить резервную копию сохранений</b>
-          <div className="muted">При повторной установке их можно будет восстановить.</div>
+          <b>{t('Back up the saves')}</b>
+          <div className="muted">{t('They can be restored when you install the game again.')}</div>
         </div>
       </label>
     </Modal>

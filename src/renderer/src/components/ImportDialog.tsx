@@ -6,28 +6,30 @@ import { api, errorText } from '../api'
 import { bytes } from '../format'
 import { useStore } from '../store'
 import { Segmented, Toggle } from './ui'
+import { t } from '../i18n'
 
 const KIND: Record<ImportKind, { label: string; icon: typeof Archive }> = {
-  archive: { label: 'Архив', icon: Archive },
-  installer: { label: 'Установщик', icon: Package },
-  executable: { label: 'Исполняемый файл', icon: FileCode2 },
-  'app-bundle': { label: 'Приложение', icon: Package },
-  folder: { label: 'Папка с игрой', icon: Folder }
+  archive: { label: 'Archive', icon: Archive },
+  installer: { label: 'Installer', icon: Package },
+  executable: { label: 'Executable', icon: FileCode2 },
+  'app-bundle': { label: 'Application', icon: Package },
+  folder: { label: 'Game folder', icon: Folder }
 }
 
-const GENRES = ['Экшен', 'Приключения', 'RPG', 'Стратегия', 'Головоломка', 'Гонки', 'Симулятор', 'Платформер', 'Рогалик', 'Хоррор', 'Вечеринка']
+// Suggested genres, offered (and stored) in the UI language.
+const GENRES = ['Action', 'Adventure', 'RPG', 'Strategy', 'Puzzle', 'Racing', 'Simulation', 'Platformer', 'Roguelike', 'Horror', 'Party']
 
 export function ImportDialog() {
   const { importState, closeImport } = useStore()
   if (!importState) return null
   return (
     <div className="modal-backdrop" onMouseDown={closeImport}>
-      <div className="modal import" role="dialog" aria-label="Добавить игру" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="modal import" role="dialog" aria-label={t('Add game')} onMouseDown={(e) => e.stopPropagation()}>
         {importState.loading ? (
           <div className="import-loading">
             <Loader2 className="spin" size={28} />
             <div>
-              Читаем <b>{importState.name}</b>…
+              {t('Reading')} <b>{importState.name}</b>…
             </div>
           </div>
         ) : (
@@ -87,20 +89,22 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
       navigate({ page: 'game', id: g.manifest.id })
       toast(
         g.state.install.kind === 'installed'
-          ? `«${g.manifest.title}» добавлена в библиотеку`
-          : `Устанавливаем «${g.manifest.title}»${restore ? ', сохранения восстановим после установки' : ''}`
+          ? t('«{title}» added to the library', { title: g.manifest.title })
+          : restore
+            ? t('Installing «{title}», saves will be restored afterwards', { title: g.manifest.title })
+            : t('Installing «{title}»', { title: g.manifest.title })
       )
     } catch (e) {
       setBusy(false)
-      toast(`Не удалось добавить игру: ${errorText(e)}`)
+      toast(t('Could not add the game: {error}', { error: errorText(e) }))
     }
   }
 
   return (
     <>
       <div className="modal-head">
-        <h3>Добавить игру с диска</h3>
-        <button className="icon-btn ghost" onClick={closeImport} aria-label="Закрыть">
+        <h3>{t('Add a game from disk')}</h3>
+        <button className="icon-btn ghost" onClick={closeImport} aria-label={t('Close')}>
           <X size={18} />
         </button>
       </div>
@@ -112,7 +116,7 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         <div className="import-source-main">
           <div className="import-source-name">{c.name}</div>
           <div className="muted small">
-            {KIND[c.kind].label} · {bytes(c.sizeBytes)} · <code>{c.path}</code>
+            {t(KIND[c.kind].label)} · {bytes(c.sizeBytes)} · <code>{c.path}</code>
           </div>
         </div>
       </div>
@@ -121,8 +125,8 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         <label className={`catalog-match ${useCatalog ? 'on' : ''}`}>
           <Sparkles size={18} />
           <div className="catalog-match-text">
-            <b>Похоже на «{c.catalogMatch.entry.title}» из каталога</b>
-            <div className="muted small">Возьмём описание, постеры и скриншоты из каталога, а файлы игры — с диска.</div>
+            <b>{t('Looks like «{title}» from a catalog', { title: c.catalogMatch.entry.title ?? '' })}</b>
+            <div className="muted small">{t('The description, posters and screenshots come from the catalog, the game files from disk.')}</div>
           </div>
           <Toggle checked={useCatalog} onChange={setUseCatalog} />
         </label>
@@ -134,11 +138,11 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
           {!(useCatalog && c.catalogMatch) && (
             <>
               <button className="btn sm" onClick={() => fileInput.current?.click()}>
-                <ImagePlus size={14} /> {poster ? 'Заменить' : 'Свой постер'}
+                <ImagePlus size={14} /> {poster ? t('Replace') : t('Custom poster')}
               </button>
               {poster && (
                 <button className="link small" onClick={() => setPoster(undefined)}>
-                  Сгенерировать
+                  {t('Generate')}
                 </button>
               )}
               <input
@@ -161,20 +165,20 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         <div className="import-fields">
           {!(useCatalog && c.catalogMatch) && (
             <>
-              <Field label="Название">
+              <Field label={t('Title')}>
                 <input className="native wide" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
               </Field>
               <div className="field-row">
-                <Field label="Разработчик">
-                  <input className="native wide" value={developer} placeholder="Необязательно" onChange={(e) => setDeveloper(e.target.value)} />
+                <Field label={t('Developer')}>
+                  <input className="native wide" value={developer} placeholder={t('Optional')} onChange={(e) => setDeveloper(e.target.value)} />
                 </Field>
-                <Field label="Версия">
+                <Field label={t('Version')}>
                   <input className="native wide" value={version} placeholder="1.0" onChange={(e) => setVersion(e.target.value)} />
                 </Field>
               </div>
-              <Field label="Жанры">
+              <Field label={t('Genres')}>
                 <div className="chips tight">
-                  {GENRES.map((g) => (
+                  {GENRES.map((key) => t(key)).map((g) => (
                     <button
                       key={g}
                       className={`chip sm ${genres.includes(g) ? 'active' : ''}`}
@@ -189,9 +193,9 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
           )}
 
           {c.kind !== 'installer' && (
-            <Field label="Что запускать">
+            <Field label={t('What to launch')}>
               <select className="native wide" value={executable} onChange={(e) => setExecutable(e.target.value)}>
-                {c.executables.length === 0 && <option value="">Определим после распаковки</option>}
+                {c.executables.length === 0 && <option value="">{t('Detected after unpacking')}</option>}
                 {c.executables.map((x) => (
                   <option key={x}>{x}</option>
                 ))}
@@ -200,31 +204,31 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
           )}
 
           {canStayInPlace && (
-            <Field label="Файлы игры">
+            <Field label={t('Game files')}>
               <Segmented
                 size="sm"
                 value={mode}
                 onChange={setMode}
                 options={[
-                  { value: 'copy', label: 'Скопировать в библиотеку' },
-                  { value: 'in-place', label: 'Оставить на месте' }
+                  { value: 'copy', label: t('Copy into the library') },
+                  { value: 'in-place', label: t('Keep where it is') }
                 ]}
               />
             </Field>
           )}
 
           <div className="import-target muted small">
-            {c.kind === 'archive' ? 'Распакуем в ' : c.kind === 'installer' ? 'Установщик поставит игру в ' : mode === 'in-place' && canStayInPlace ? 'Запуск из ' : 'Скопируем в '}
+            {c.kind === 'archive' ? t('Unpacks into') : c.kind === 'installer' ? t('The installer puts the game into') : mode === 'in-place' && canStayInPlace ? t('Runs from') : t('Copies into')}{' '}
             <code>{target}</code>
           </div>
 
           <div className="import-toggles">
             <label className="toggle-row">
-              <Toggle checked={favorite} onChange={setFavorite} /> В избранное
+              <Toggle checked={favorite} onChange={setFavorite} /> {t('Add to favorites')}
             </label>
             {c.existingBackups > 0 && (
               <label className="toggle-row">
-                <Toggle checked={restore} onChange={setRestore} /> Восстановить сохранения ({c.existingBackups})
+                <Toggle checked={restore} onChange={setRestore} /> {t('Restore saves')} ({c.existingBackups})
               </label>
             )}
           </div>
@@ -235,15 +239,15 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         {alreadyInLibrary && (
           <span className="muted small grow">
             <Check size={13} />
-            {alreadyInLibrary.state.install.kind === 'not-installed' ? 'Уже в библиотеке, файлы будут установлены для неё' : 'Уже установлена, файлы будут заменены'}
+            {alreadyInLibrary.state.install.kind === 'not-installed' ? t('Already in the library: these files will be installed for it') : t('Already installed: its files will be replaced')}
           </span>
         )}
         <button className="btn" onClick={closeImport}>
-          Отмена
+          {t('Cancel')}
         </button>
         <button className="btn primary" disabled={busy || (!title.trim() && !useCatalog)} onClick={submit}>
           {busy ? <Loader2 className="spin" size={16} /> : null}
-          {mode === 'in-place' && canStayInPlace ? 'Добавить' : 'Установить'}
+          {mode === 'in-place' && canStayInPlace ? t('Add') : t('Install')}
         </button>
       </div>
     </>

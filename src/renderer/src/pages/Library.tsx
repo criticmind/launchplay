@@ -5,6 +5,7 @@ import { FavoriteButton, PrimaryAction } from '../components/GameActions'
 import { Segmented } from '../components/ui'
 import { bytes, playtime, relativeTime } from '../format'
 import { byLastPlayed, isInstalled, useStore, visible, type LibraryFilter } from '../store'
+import { t } from '../i18n'
 
 type Sort = 'recent' | 'title' | 'playtime' | 'added'
 
@@ -38,7 +39,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
   return (
     <div className="page-pad">
       <div className="page-head">
-        <h1>{q ? `Поиск: «${query}»` : 'Библиотека'}</h1>
+        <h1>{q ? t('Search: «{query}»', { query: query ?? '' }) : t('Library')}</h1>
         <span className="count">{list.length}</span>
       </div>
       <div className="toolbar">
@@ -46,20 +47,20 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'Все' },
-            { value: 'installed', label: 'Установленные' },
-            { value: 'favorites', label: 'Избранное' },
-            { value: 'not-installed', label: 'Не установленные' }
+            { value: 'all', label: t('All') },
+            { value: 'installed', label: t('Installed#filter') },
+            { value: 'favorites', label: t('Favorites') },
+            { value: 'not-installed', label: t('Not installed#filter') }
           ]}
         />
         <div className="toolbar-spacer" />
         <label className="select">
           <ArrowDownWideNarrow size={15} />
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            <option value="recent">Недавние</option>
-            <option value="title">По названию</option>
-            <option value="playtime">По времени в игре</option>
-            <option value="added">Недавно добавленные</option>
+            <option value="recent">{t('Recent')}</option>
+            <option value="title">{t('By title')}</option>
+            <option value="playtime">{t('By playtime')}</option>
+            <option value="added">{t('Recently added')}</option>
           </select>
         </label>
         <Segmented
@@ -74,7 +75,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
       </div>
       <div className="chips">
         <button className={`chip ${!genre ? 'active' : ''}`} onClick={() => setGenre(null)}>
-          Все жанры
+          {t('All genres')}
         </button>
         {genres.map((g) => (
           <button key={g} className={`chip ${genre === g ? 'active' : ''}`} onClick={() => setGenre(genre === g ? null : g)}>
@@ -85,9 +86,9 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
 
       {list.length === 0 ? (
         <div className="empty">
-          <p>Ничего не найдено.</p>
+          <p>{t('Nothing found.')}</p>
           <button className="btn" onClick={() => navigate({ page: 'catalogs' })}>
-            Открыть каталоги
+            {t('Open catalogs')}
           </button>
         </div>
       ) : view === 'grid' ? (
@@ -122,14 +123,14 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
       <div className="import-hint">
         <HardDriveDownload size={22} />
         <div className="grow">
-          <b>Есть игра на диске?</b>
-          <div className="small">Перетащите архив, установщик или папку с игрой в окно. Она установится и будет храниться так же, как игры из каталогов.</div>
+          <b>{t('Have a game on disk?')}</b>
+          <div className="small">{t('Drop an archive, installer or game folder onto the window. It is installed and kept just like catalog games.')}</div>
         </div>
         <button className="btn sm" onClick={() => pickAndImport('file')}>
-          <File size={14} /> Файл…
+          <File size={14} /> {t('File…')}
         </button>
         <button className="btn sm" onClick={() => pickAndImport('folder')}>
-          <Folder size={14} /> Папка…
+          <Folder size={14} /> {t('Folder…')}
         </button>
       </div>
     </div>

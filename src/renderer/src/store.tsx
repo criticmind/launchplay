@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
 import { api, errorText } from './api'
+import { t } from './i18n'
 
 /* ───────────── Navigation ───────────── */
 
@@ -105,7 +106,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       api.onEvent((e) => {
         if (e.type !== 'install-finished') return
         const title = gamesRef.current.find((g) => g.manifest.id === e.id)?.manifest.title ?? e.id
-        toast(e.error ? `Не удалось установить «${title}»: ${e.error}` : `«${title}» установлена`)
+        toast(e.error ? t('Could not install «{title}»: {error}', { title, error: e.error }) : t('«{title}» installed', { title }))
       }),
     [toast]
   )
@@ -117,7 +118,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setImportState({ loading: false, candidate: await api.inspectImport(path, hint) })
       } catch {
         setImportState(null)
-        toast(`Не удалось прочитать «${hint?.name ?? path}»`)
+        toast(t('Could not read «{name}»', { name: hint?.name ?? path }))
       }
     },
     [toast]
@@ -142,28 +143,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const g = game(id)
         if (!g) return
         await api.setFavorite(id, !g.state.favorite)
-        toast(g.state.favorite ? `«${g.manifest.title}» убрана из избранного` : `«${g.manifest.title}» добавлена в избранное`)
+        toast(t(g.state.favorite ? '«{title}» removed from favorites' : '«{title}» added to favorites', { title: g.manifest.title }))
       },
       async play(id) {
         const g = game(id)
         if (!g) return
         setRunning(id)
-        toast(`Запускаем «${g.manifest.title}»…`)
+        toast(t('Starting «{title}»…', { title: g.manifest.title }))
         try {
           await api.launch(id)
           setTimeout(() => setRunning((r) => (r === id ? null : r)), 2500)
         } catch (e) {
           setRunning((r) => (r === id ? null : r))
-          toast(`Не удалось запустить «${g.manifest.title}»: ${errorText(e)}`)
+          toast(t('Could not start «{title}»: {error}', { title: g.manifest.title, error: errorText(e) }))
         }
       },
       async install(id) {
         const g = game(id)
         try {
           await api.install(id, { restoreSaves: settings?.saves.restoreOnInstall === 'always' })
-          if (g) toast(`Установка «${g.manifest.title}» началась`)
+          if (g) toast(t('Installing «{title}»', { title: g.manifest.title }))
         } catch (e) {
-          toast(`Не удалось установить «${g?.manifest.title ?? id}»: ${errorText(e)}`)
+          toast(t('Could not install «{title}»: {error}', { title: g?.manifest.title ?? id, error: errorText(e) }))
         }
       },
 
