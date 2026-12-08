@@ -25,7 +25,8 @@ export interface LaunchPlayApi {
   removeFromLibrary(id: GameId): Promise<void>
 
   // Install / run
-  install(id: GameId): Promise<LibraryGame>
+  /** Queues an install; with restoreSaves, the latest save backup is restored once it finishes. */
+  install(id: GameId, opts?: { restoreSaves?: boolean }): Promise<LibraryGame>
   uninstall(id: GameId, opts: { backupSaves: boolean }): Promise<LibraryGame>
   launch(id: GameId): Promise<LibraryGame>
   revealInFolder(id: GameId): Promise<void>
@@ -41,6 +42,8 @@ export interface LaunchPlayApi {
   revealPath(path: string): Promise<void>
 
   // Saves
+  /** Save folders of the game on this machine (variables expanded). */
+  saveLocations(id: GameId): Promise<string[]>
   listSaveBackups(id: GameId): Promise<SaveBackup[]>
   backupSaves(id: GameId, note?: string): Promise<SaveBackup>
   restoreSaves(id: GameId, backupId: string): Promise<void>
@@ -78,6 +81,8 @@ export type ApiEvent =
   | { type: 'catalogs-changed' }
   /** Games whose process is running right now. */
   | { type: 'running-changed'; running: GameId[] }
+  /** Save backups of a game changed (backup made after a session, before uninstall, …). */
+  | { type: 'saves-changed'; id: GameId }
   /** A background install finished; `error` is set when it failed. */
   | { type: 'install-finished'; id: GameId; error?: string }
 

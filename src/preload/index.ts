@@ -5,7 +5,7 @@ const methods = [
   'listGames', 'getGame', 'setFavorite', 'setHidden', 'removeFromLibrary',
   'install', 'uninstall', 'launch', 'revealInFolder',
   'inspectImport', 'importGame', 'pickImportPath', 'pickFolder', 'revealPath',
-  'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
+  'saveLocations', 'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
   'listCatalogs', 'addCatalog', 'syncCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
   'getSettings', 'updateSettings', 'setTheme',
   'listFriends', 'platform'

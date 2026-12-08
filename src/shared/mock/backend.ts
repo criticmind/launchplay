@@ -237,6 +237,10 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     },
     async revealPath() {},
 
+    async saveLocations(id) {
+      const p = currentPlatform()
+      return (manifests.get(id)?.saves ?? []).filter((s) => s.platform === p || s.platform === 'all').map((s) => s.path)
+    },
     async listSaveBackups(id) {
       return backups.filter((b) => b.gameId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     },

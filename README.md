@@ -2,7 +2,7 @@
 
 A game launcher and home game library. Connect a JSON catalog by URL; each game is described by a manifest hosted on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
-> Status: catalogs, the library, installing, launching (with playtime) and adding games from disk work on real files. Save-file backups are next.
+> Status: catalogs, the library, installing, launching (with playtime), adding games from disk and save-file backups work on real files.
 
 ## Try it
 

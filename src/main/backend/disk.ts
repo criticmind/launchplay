@@ -1,4 +1,4 @@
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ApiEvent, LaunchPlayApi } from '../../shared/api'
@@ -6,7 +6,7 @@ import { pickBuild, toPlatform } from '../../shared/builds'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { FRIENDS } from '../../shared/mock/fixtures'
 import { detectKind, parseName, slugify } from '../../shared/naming'
-import type { AppSettings, GameBuild, GameManifest, GameState, ImportCandidate, LibraryGame } from '../../shared/types'
+import type { AppSettings, GameBuild, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../../shared/types'
 import { Catalogs } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
 import { buildFormat, installBuild } from './installer'
@@ -16,6 +16,7 @@ import { fetchJson, type Fetcher } from './net'
 import { defaultDirs, expandVars, type KnownDirs } from './paths'
 import { parseManifest } from './schema'
 import { loadSettings, saveSettings, type StoredSettings } from './settings'
+import { copyIn, copyOut, newBackupId, resolveLocations, type StoredBackup } from './saves'
 import { safeSegment, Storage } from './storage'
 
 /** What the backend needs from the app shell (Electron in production, stubs in tests). */
@@ -51,10 +52,6 @@ export type DiskBackend = LaunchPlayApi & {
 /** Index of the library: insertion order and fast startup (library.json). */
 type LibraryIndex = { id: string; addedAt: string }[]
 
-const notYet = (what: string) => async (): Promise<never> => {
-  throw new Error(`${what} is not available yet`)
-}
-
 /**
  * Disk-backed implementation of LaunchPlayApi. Everything lives as plain files under
  * the data folder; see docs/storage.md for the layout.
@@ -69,7 +66,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const pendingAdds = new Map<string, Promise<LibraryGame>>()
   const running = new Map<string, RunningGame>()
   const installQueue: string[] = []
-  const queued = new Map<string, { build: GameBuild; previous: GameState['install'] }>()
+  const queued = new Map<string, { build: GameBuild; previous: GameState['install']; restoreSaves: boolean }>()
   const activeInstalls = new Set<string>()
   const listeners = new Set<(e: ApiEvent) => void>()
   let settings: StoredSettings
@@ -207,13 +204,13 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /* ───────────── Install queue ───────────── */
 
-  function queueInstall(id: string, build: GameBuild) {
+  function queueInstall(id: string, build: GameBuild, restoreSaves: boolean) {
     const g = must(id)
     if (g.state.install.kind === 'installing') return
     const previous = g.state.install
     g.state.install = { kind: 'installing', progress: 0 }
     void saveState(g)
-    queued.set(id, { build, previous })
+    queued.set(id, { build, previous, restoreSaves })
     installQueue.push(id)
     pumpInstalls()
   }
@@ -225,14 +222,14 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       queued.delete(id)
       if (!job || !games.has(id)) continue
       activeInstalls.add(id)
-      void runInstall(id, job.build, job.previous).finally(() => {
+      void runInstall(id, job.build, job.previous, job.restoreSaves).finally(() => {
         activeInstalls.delete(id)
         pumpInstalls()
       })
     }
   }
 
-  async function runInstall(id: string, build: GameBuild, previous: GameState['install']) {
+  async function runInstall(id: string, build: GameBuild, previous: GameState['install'], restoreSaves: boolean) {
     const g = must(id)
     const installDir = join(settings.libraryPath, safeSegment(id))
     let lastEmit = 0
@@ -255,6 +252,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       })
       g.state.install = { kind: 'installed', version: build.version, path: installDir, sizeBytes: await pathSize(installDir), installedAt: new Date().toISOString() }
       await saveState(g)
+      if (restoreSaves) await restoreLatest(id)
       emit({ type: 'install-finished', id })
     } catch (e) {
       g.state.install = previous
@@ -297,6 +295,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       cur.state.playtimeMinutes += Math.round(durationMs / 60_000)
       cur.state.lastPlayedAt = new Date().toISOString()
       await saveState(cur)
+      if (settings.saves.autoBackupAfterSession) await makeBackup(id, 'auto').catch((e) => console.warn(`[saves] ${id}: ${(e as Error).message}`))
     })
     return result
   }
@@ -410,6 +409,76 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     g.manifest.builds = [{ platform, version: req.version || '1.0', url: pathToFileURL(req.path).href, sizeBytes: 0, executable }]
   }
 
+  /* ───────────── Save backups ───────────── */
+
+  const backupsDir = (id: string) => storage.path('saves', safeSegment(id))
+  const installPath = (g: LibraryGame) => (g.state.install.kind === 'installed' || g.state.install.kind === 'update-available' ? g.state.install.path : undefined)
+  const publicBackup = ({ roots: _roots, ...b }: StoredBackup): SaveBackup => b
+
+  async function readBackups(id: string): Promise<StoredBackup[]> {
+    const out: StoredBackup[] = []
+    for (const dir of await storage.list(backupsDir(id))) {
+      if (dir.endsWith('.tmp')) continue
+      const b = await storage.readJson<StoredBackup>(join(backupsDir(id), dir, 'backup.json'))
+      if (b) out.push(b)
+    }
+    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  /** Copies the current save files. Returns null when the game has no save files yet. */
+  async function makeBackup(id: string, reason: SaveBackup['reason'], note?: string): Promise<SaveBackup | null> {
+    const g = must(id)
+    const locs = resolveLocations(g.manifest.saves, platform, dirs, installPath(g))
+    if (!locs.length) throw new Error(`The manifest of ${g.manifest.title} does not say where its saves are`)
+    const now = new Date()
+    const bid = newBackupId(now)
+    const tmp = join(backupsDir(id), `${bid}.tmp`)
+    await storage.remove(tmp)
+    const copied = await copyOut(locs, tmp)
+    if (!copied) {
+      await storage.remove(tmp)
+      return null
+    }
+    const st = g.state.install
+    const backup: StoredBackup = {
+      id: bid,
+      gameId: id,
+      createdAt: now.toISOString(),
+      reason,
+      gameVersion: st.kind === 'installed' || st.kind === 'update-available' ? st.version : undefined,
+      ...copied,
+      note,
+      roots: locs.map(({ template, pattern }) => ({ template, pattern }))
+    }
+    await storage.writeJson(join(tmp, 'backup.json'), backup)
+    await rename(tmp, join(backupsDir(id), bid))
+    await prune(id)
+    emit({ type: 'saves-changed', id })
+    return publicBackup(backup)
+  }
+
+  /** Keeps at most settings.saves.keepBackups automatic backups; manual ones are never pruned. */
+  async function prune(id: string) {
+    const auto = (await readBackups(id)).filter((b) => b.reason !== 'manual')
+    for (const b of auto.slice(Math.max(1, settings.saves.keepBackups))) await storage.remove(join(backupsDir(id), b.id))
+  }
+
+  async function restore(id: string, backupId: string) {
+    const g = must(id)
+    const backup = (await readBackups(id)).find((b) => b.id === backupId)
+    if (!backup) throw new Error('Backup not found')
+    if (running.has(id)) throw new Error(`Close ${g.manifest.title} before restoring saves`)
+    // The current saves are kept, so a restore can be undone.
+    await makeBackup(id, 'before-restore').catch(() => null)
+    await copyIn(join(backupsDir(id), backup.id), backup, dirs, installPath(g))
+    emit({ type: 'saves-changed', id })
+  }
+
+  async function restoreLatest(id: string) {
+    const latest = (await readBackups(id)).find((b) => b.reason !== 'before-restore') ?? (await readBackups(id))[0]
+    if (latest) await restore(id, latest.id).catch((e) => console.warn(`[saves] restore ${id}: ${(e as Error).message}`))
+  }
+
   /* ───────────── API ───────────── */
 
   const ready = load().then(() => {
@@ -449,19 +518,21 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       emit({ type: 'library-changed' })
     },
 
-    async install(id) {
+    async install(id, installOpts) {
       const g = must(id)
       if (g.state.install.kind === 'installing') return clone(g)
       const build = buildOf(g)
       if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
       buildFormat(new URL(build.url).pathname)
-      queueInstall(id, build)
+      queueInstall(id, build, Boolean(installOpts?.restoreSaves))
       return clone(g)
     },
-    async uninstall(id) {
+    async uninstall(id, { backupSaves }) {
       const g = must(id)
       const st = g.state.install
       if (running.has(id)) throw new Error(`${g.manifest.title} is running`)
+      // A failed backup stops the uninstall: the saves may live inside the game folder.
+      if (backupSaves && g.manifest.saves?.length) await makeBackup(id, 'before-uninstall')
       if (st.kind === 'installed' || st.kind === 'update-available') {
         // Never delete files outside the library folder (games registered in place).
         if (insideLibrary(st.path)) await storage.remove(st.path)
@@ -507,6 +578,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       g.state.importedFrom = { path: req.path, kind: req.kind, importedAt: now }
       try {
         await installFromDisk(g, req)
+        if (req.restoreSaves) await restoreLatest(g.state.id)
       } catch (e) {
         if (g.state.manifestUrl === 'local:') {
           games.delete(g.state.id)
@@ -534,12 +606,23 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       host.reveal(path)
     },
 
-    async listSaveBackups() {
-      return []
+    async saveLocations(id) {
+      const g = must(id)
+      return resolveLocations(g.manifest.saves, platform, dirs, installPath(g)).map((l) => l.root)
     },
-    backupSaves: notYet('Save backups'),
-    restoreSaves: notYet('Save backups'),
-    deleteSaveBackup: notYet('Save backups'),
+    async listSaveBackups(id) {
+      return (await readBackups(id)).map(publicBackup)
+    },
+    async backupSaves(id, note) {
+      const b = await makeBackup(id, 'manual', note)
+      if (!b) throw new Error('No save files found yet')
+      return b
+    },
+    restoreSaves: restore,
+    async deleteSaveBackup(id, backupId) {
+      await storage.remove(join(backupsDir(id), safeSegment(backupId)))
+      emit({ type: 'saves-changed', id })
+    },
 
     async listCatalogs() {
       return catalogs.list()

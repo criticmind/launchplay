@@ -160,7 +160,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async install(id) {
         const g = game(id)
         try {
-          await api.install(id)
+          await api.install(id, { restoreSaves: settings?.saves.restoreOnInstall === 'always' })
           if (g) toast(`Установка «${g.manifest.title}» началась`)
         } catch (e) {
           toast(`Не удалось установить «${g?.manifest.title ?? id}»: ${errorText(e)}`)

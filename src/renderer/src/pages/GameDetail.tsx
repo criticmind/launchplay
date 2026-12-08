@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { LibraryGame, SaveBackup } from '../../../shared/types'
-import { api } from '../api'
+import { api, errorText } from '../api'
 import { FavoriteButton, PrimaryAction, UpdateButton } from '../components/GameActions'
 import { Menu, Modal, Segmented, Toggle } from '../components/ui'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
@@ -45,6 +45,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   useEffect(() => {
     reloadBackups()
   }, [id, g?.state.install.kind])
+  useEffect(() => api.onEvent((e) => e.type === 'saves-changed' && e.id === id && reloadBackups()), [id])
 
   // Show a compact sticky action bar once the hero actions scroll out of view.
   useEffect(() => {
@@ -68,8 +69,12 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
 
   const install = async (restore: boolean) => {
     setInstallOpen(false)
-    await api.install(id)
-    toast(restore ? `Установка «${m.title}»: сохранения будут восстановлены после установки` : `Установка «${m.title}» началась`)
+    try {
+      await api.install(id, { restoreSaves: restore })
+      toast(restore ? `Установка «${m.title}»: сохранения будут восстановлены после установки` : `Установка «${m.title}» началась`)
+    } catch (e) {
+      toast(`Не удалось установить «${m.title}»: ${errorText(e)}`)
+    }
   }
 
   const onPrimaryInstall = () => {
@@ -326,8 +331,23 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveBackup[]; reload(): void }) {
   const { toast, settings, updateSettings } = useStore()
   const [busy, setBusy] = useState(false)
+  const [locations, setLocations] = useState<string[]>([])
   const id = game.manifest.id
-  const location = game.manifest.saves?.find((s) => s.platform === 'macos' || s.platform === 'all')
+  useEffect(() => {
+    api.saveLocations(id).then(setLocations, () => setLocations([]))
+  }, [id, game.state.install.kind])
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    setBusy(true)
+    try {
+      await action()
+      toast(done)
+    } catch (e) {
+      toast(errorText(e))
+    } finally {
+      setBusy(false)
+      reload()
+    }
+  }
 
   return (
     <div className="saves">
@@ -336,25 +356,15 @@ function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveB
           <h3>Резервные копии сохранений</h3>
           <p className="muted">
             Хранятся отдельно от игры, поэтому переживут удаление и переустановку.
-            {location && (
-              <>
-                {' '}
-                Папка сохранений: <code>{location.path}</code>
-              </>
-            )}
+            {locations.length === 0 && ' В манифесте игры не указано, где лежат сохранения.'}
           </p>
+          {locations.map((l) => (
+            <button key={l} className="link save-location" title="Показать в файловом менеджере" onClick={() => api.revealPath(l)}>
+              <FolderOpen size={13} /> <code>{l}</code>
+            </button>
+          ))}
         </div>
-        <button
-          className="btn primary"
-          disabled={busy || !isInstalled(game)}
-          onClick={async () => {
-            setBusy(true)
-            await api.backupSaves(id)
-            setBusy(false)
-            reload()
-            toast('Резервная копия создана')
-          }}
-        >
+        <button className="btn primary" disabled={busy || locations.length === 0} onClick={() => run(() => api.backupSaves(id), 'Резервная копия создана')}>
           <Save size={16} /> {busy ? 'Копируем…' : 'Создать копию'}
         </button>
       </div>
@@ -380,22 +390,16 @@ function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveB
               </div>
               <button
                 className="btn sm"
-                disabled={!isInstalled(game)}
-                title={isInstalled(game) ? '' : 'Сначала установите игру'}
-                onClick={async () => {
-                  await api.restoreSaves(id, b.id)
-                  toast('Сохранения восстановлены. Текущие сохранения сохранены в отдельную копию.')
-                }}
+                disabled={busy}
+                onClick={() => run(() => api.restoreSaves(id, b.id), 'Сохранения восстановлены. Прежние сохранения лежат в отдельной копии.')}
               >
                 Восстановить
               </button>
               <button
                 className="icon-btn ghost"
                 title="Удалить копию"
-                onClick={async () => {
-                  await api.deleteSaveBackup(id, b.id)
-                  reload()
-                }}
+                disabled={busy}
+                onClick={() => run(() => api.deleteSaveBackup(id, b.id), 'Копия удалена')}
               >
                 <Trash2 size={16} />
               </button>
@@ -445,10 +449,15 @@ function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(
             disabled={busy}
             onClick={async () => {
               setBusy(true)
-              await api.uninstall(game.manifest.id, { backupSaves: keep })
-              onDone()
-              onClose()
-              toast(keep ? 'Игра удалена, сохранения сохранены' : 'Игра удалена')
+              try {
+                await api.uninstall(game.manifest.id, { backupSaves: keep })
+                toast(keep ? 'Игра удалена, сохранения сохранены' : 'Игра удалена')
+                onDone()
+                onClose()
+              } catch (e) {
+                setBusy(false)
+                toast(`Не удалось удалить: ${errorText(e)}`)
+              }
             }}
           >
             {busy ? 'Удаляем…' : 'Удалить'}
