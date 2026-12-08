@@ -14,6 +14,21 @@ A game launcher and home game library. Connect a JSON catalog by URL; each game 
 
 ## Running
 
+The `Makefile` wraps the npm scripts; run `make` (or `make help`) to list all targets.
+
+```bash
+make install     # npm ci (re-runs only when package.json or the lockfile changes)
+make dev         # Electron with hot reload (alias: make run)
+make web         # UI only, in a browser at http://localhost:5199
+make build       # build into out/
+make preview     # run the production build in Electron
+make test        # tests (when added) + type-check; make lint / make typecheck also available
+make check       # test + build, what CI should run
+make clean       # remove out/ and dist/ (make distclean also removes node_modules)
+```
+
+Every target installs dependencies first if needed. The same commands via npm directly:
+
 ```bash
 npm install
 npm run dev      # Electron with hot reload
