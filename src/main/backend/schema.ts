@@ -1,5 +1,5 @@
 import { splitCommand } from '../../shared/command'
-import type { Catalog, CatalogEntry, GameBuild, GameManifest, LaunchScenario, Platform, SaveLocation } from '../../shared/types'
+import type { CatalogEntry, CatalogInfo, CatalogLink, GameBuild, GameManifest, GameRef, LaunchScenario, Platform, SaveLocation, SecurityClaim } from '../../shared/types'
 
 /**
  * Validation of remote documents. Catalogs and manifests come from arbitrary servers,
@@ -51,9 +51,24 @@ function optUrl(ref: string | undefined, base: string): string | undefined {
   }
 }
 
-export function parseCatalog(data: unknown, url: string): Catalog {
-  if (!isObj(data)) throw new SchemaError('Catalog: expected a JSON object')
-  if (data.schema !== undefined && data.schema !== 'launchplay.catalog/v1')
+/** A catalog document after validation: what the source says about itself, and its games. */
+export interface ParsedCatalog {
+  /** Optional id the catalog suggests for itself. */
+  id: string
+  info: CatalogInfo
+  updatedAt: string
+  games: CatalogEntry[]
+}
+
+const CATALOG_SCHEMAS = ['launchplay.catalog/v1', 'launchplay.catalog/v2']
+
+/**
+ * Validates a catalog (docs/catalogs.md). v2 keeps the source's description under `source`;
+ * v1 had name/description/maintainer/homepage at the top level, and both are accepted.
+ */
+export function parseCatalog(data: unknown, url: string): ParsedCatalog {
+  if (!isObj(data)) throw new SchemaError('Catalog: expected an object')
+  if (data.schema !== undefined && !CATALOG_SCHEMAS.includes(data.schema as string))
     throw new SchemaError(`Catalog: unsupported schema ${JSON.stringify(data.schema)}`)
   if (!Array.isArray(data.games)) throw new SchemaError('Catalog: "games" must be an array')
   const seen = new Set<string>()
@@ -63,24 +78,142 @@ export function parseCatalog(data: unknown, url: string): Catalog {
     const id = str(g, 'id', `Catalog games[${i}]`)
     if (seen.has(id)) continue
     seen.add(id)
+    const security = securityOf(g.security, url)
     games.push({
       id,
-      manifest: resolveUrl(str(g, 'manifest', `Catalog games[${i}]`), url),
+      ref: gameRefOf(g, url, `Catalog games[${i}] (${id})`),
       title: optStr(g, 'title'),
       poster: optUrl(optStr(g, 'poster'), url),
-      genres: Array.isArray(g.genres) ? strList(g, 'genres') : undefined
+      genres: Array.isArray(g.genres) ? strList(g, 'genres') : undefined,
+      ...(security ? { security } : {})
     })
   }
+  const src = isObj(data.source) ? data.source : data
+  const maintainer = isObj(src.maintainer)
+    ? optStr(src.maintainer, 'name') && {
+        name: optStr(src.maintainer, 'name')!,
+        url: optUrl(optStr(src.maintainer, 'url'), url),
+        email: optStr(src.maintainer, 'email')
+      }
+    : optStr(src, 'maintainer') && { name: optStr(src, 'maintainer')! }
+  const links: CatalogLink[] = (Array.isArray(src.links) ? src.links : [])
+    .filter(isObj)
+    .map((l) => ({ title: optStr(l, 'title') ?? '', url: optUrl(optStr(l, 'url'), url) ?? '', kind: optStr(l, 'kind') }))
+    .filter((l) => l.url && !l.url.startsWith('file:'))
+    .map((l) => ({ ...l, title: l.title || hostName(l.url), ...(l.kind ? {} : { kind: undefined }) }))
+  const refresh = typeof src.refresh === 'number' && src.refresh > 0 ? src.refresh : undefined
+  const info: CatalogInfo = clean({
+    name: optStr(src, 'name') ?? optStr(data, 'name') ?? hostName(url),
+    description: optStr(src, 'description') ?? optStr(data, 'description'),
+    icon: optUrl(optStr(src, 'icon'), url),
+    banner: optUrl(optStr(src, 'banner'), url),
+    homepage: optUrl(optStr(src, 'homepage'), url),
+    links: links.length ? links.map(clean) : undefined,
+    maintainer: maintainer ? clean(maintainer) : undefined,
+    license: optStr(src, 'license'),
+    refresh
+  })
   return {
-    schema: 'launchplay.catalog/v1',
-    id: optStr(data, 'id') ?? '',
-    name: optStr(data, 'name') ?? hostName(url),
-    description: optStr(data, 'description'),
-    maintainer: optStr(data, 'maintainer'),
-    homepage: optUrl(optStr(data, 'homepage'), url),
-    updatedAt: optStr(data, 'updatedAt') ?? new Date().toISOString(),
+    id: optStr(src, 'id') ?? optStr(data, 'id') ?? '',
+    info,
+    updatedAt: optStr(data, 'updatedAt') ?? optStr(src, 'updatedAt') ?? new Date().toISOString(),
     games
   }
+}
+
+/** Drops undefined fields, so documents stored in the index stay small and compare equal. */
+function clean<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
+}
+
+/** Exactly one of manifest | game | folder | github says where the entry's metadata is. */
+function gameRefOf(g: Obj, url: string, where: string): GameRef {
+  const keys = (['manifest', 'game', 'folder', 'github'] as const).filter((k) => g[k] !== undefined)
+  if (keys.length !== 1) throw new SchemaError(`${where}: needs exactly one of "manifest", "game", "folder" or "github"`)
+  const meta = optStr(g, 'meta')
+  if (meta !== undefined && !META_FILE.test(meta)) throw new SchemaError(`${where}: "meta" must be a file name like meta.yaml`)
+  switch (keys[0]) {
+    case 'manifest':
+      return { kind: 'manifest', url: resolveUrl(str(g, 'manifest', where), url) }
+    case 'game':
+      if (!isObj(g.game)) throw new SchemaError(`${where}: "game" must be an object (the full manifest)`)
+      return { kind: 'inline', base: url, game: g.game }
+    case 'folder':
+      return { kind: 'folder', url: folderUrl(resolveUrl(str(g, 'folder', where), url)), ...(meta ? { meta } : {}) }
+    case 'github':
+      return { ...parseGitHubRef(str(g, 'github', where)), ...(meta ? { meta } : {}) }
+  }
+}
+
+const META_FILE = /^[\w.-]+\.(json|ya?ml|toml)$/i
+
+/** Names tried, in order, in a game folder that does not name its metadata file. */
+export const META_FILES = ['meta.json', 'meta.yaml', 'meta.yml', 'meta.toml']
+
+function folderUrl(u: string): string {
+  return u.endsWith('/') ? u : `${u}/`
+}
+
+/**
+ * GitHub folder references:
+ *   owner/repo, owner/repo/sub/folder, owner/repo/sub/folder@v1.2,
+ *   github:owner/repo@main, https://github.com/owner/repo/tree/<ref>/sub/folder.
+ * Without a ref the default branch (HEAD) is used. Files are read from raw.githubusercontent.com.
+ */
+export function parseGitHubRef(input: string): Extract<GameRef, { kind: 'github' }> {
+  let s = input.trim().replace(/^github:/, '')
+  let ref: string | undefined
+  const web = s.match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+)(?:\/(?:tree|blob)\/([^/]+)(\/[^#?]*)?)?\/?$/)
+  if (web) {
+    ref = web[3]
+    s = `${web[1]}/${web[2].replace(/\.git$/, '')}${web[4] ?? ''}`
+  } else {
+    const at = s.lastIndexOf('@')
+    if (at > 0) {
+      ref = s.slice(at + 1)
+      s = s.slice(0, at)
+    }
+  }
+  const parts = s.split('/').filter(Boolean)
+  const NAME = /^[A-Za-z0-9_.-]+$/
+  if (parts.length < 2 || !parts.every((p) => NAME.test(p) && p !== '..' && p !== '.') || (ref !== undefined && !/^[\w./-]+$/.test(ref)))
+    throw new SchemaError(`Not a GitHub folder: ${input} (expected owner/repo[/path][@ref])`)
+  const [owner, repo, ...path] = parts
+  const encRef = (ref ?? 'HEAD').split('/').map(encodeURIComponent).join('/')
+  const pathPart = path.length ? `${path.join('/')}/` : ''
+  return {
+    kind: 'github',
+    repo: `${owner}/${repo}`,
+    path: path.join('/'),
+    ...(ref ? { ref } : {}),
+    url: `https://raw.githubusercontent.com/${owner}/${repo}/${encRef}/${pathPart}`
+  }
+}
+
+const RESULTS = ['clean', 'warning', 'malicious'] as const
+
+/** security: a claim or a list of claims. Malformed claims are dropped. */
+export function securityOf(v: unknown, url: string): SecurityClaim[] | undefined {
+  const list = Array.isArray(v) ? v : isObj(v) ? [v] : []
+  const out: SecurityClaim[] = []
+  for (const c of list) {
+    if (!isObj(c)) continue
+    const result = RESULTS.find((r) => r === c.result)
+    const scanner = optStr(c, 'scanner')
+    if (!result || !scanner) continue
+    const sha = optStr(c, 'sha256')?.toLowerCase()
+    out.push(
+      clean({
+        scanner,
+        result,
+        scannedAt: optStr(c, 'scannedAt'),
+        report: optUrl(optStr(c, 'report'), url),
+        sha256: sha && /^[0-9a-f]{64}$/.test(sha) ? sha : undefined,
+        note: optStr(c, 'note')
+      })
+    )
+  }
+  return out.length ? out : undefined
 }
 
 const PLATFORMS: Platform[] = ['macos', 'windows', 'linux']
@@ -118,7 +251,8 @@ export function parseManifest(data: unknown, url: string): GameManifest {
       sizeBytes: typeof b.sizeBytes === 'number' && b.sizeBytes >= 0 ? b.sizeBytes : 0,
       sha256: optStr(b, 'sha256'),
       executable,
-      args: argList(b.args)
+      args: argList(b.args),
+      ...(securityOf(b.security, url) ? { security: securityOf(b.security, url) } : {})
     })
   }
 
@@ -163,7 +297,8 @@ export function parseManifest(data: unknown, url: string): GameManifest {
       accentColor: optStr(media, 'accentColor')
     },
     builds,
-    saves: saves.length ? saves : undefined
+    saves: saves.length ? saves : undefined,
+    security: securityOf(data.security, url)
   }
 }
 

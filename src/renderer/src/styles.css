@@ -2561,3 +2561,162 @@ select.native.wide,
 .meta-card.on {
   padding-right: 28px;
 }
+
+/* ───────── Catalog source info and security claims ───────── */
+
+.source-icon img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.add-catalog .btn:not(.primary) {
+  white-space: nowrap;
+}
+.section-head:has(.catalog-head) {
+  align-items: flex-start;
+  gap: 16px;
+}
+.catalog-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.catalog-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  object-fit: cover;
+  flex: none;
+}
+.catalog-head-main {
+  min-width: 0;
+}
+.catalog-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.catalog-links a {
+  color: inherit;
+  text-decoration: none;
+}
+.catalog-links a:hover {
+  color: var(--accent);
+}
+.catalog-link,
+.catalog-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.security-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 99px;
+  cursor: default;
+  outline: none;
+  --tone: var(--ok);
+  color: var(--tone);
+}
+.security-badge.warning {
+  --tone: var(--warn);
+}
+.security-badge.malicious {
+  --tone: var(--danger);
+}
+.security-badge.unmatched {
+  --tone: var(--text-2);
+}
+.security-badge.sm {
+  width: 24px;
+  height: 24px;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.security-badge.md {
+  padding: 3px 10px 3px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--tone) 22%, rgba(0, 0, 0, 0.35));
+  color: #fff;
+  backdrop-filter: blur(12px);
+}
+.security-badge.md svg {
+  color: var(--tone);
+}
+.security-badge:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.poster-security {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+}
+.security-pop {
+  position: fixed;
+  z-index: 1000;
+  width: 320px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+  backdrop-filter: blur(30px) saturate(1.8);
+  border: 1px solid var(--sep);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  font-size: 13px;
+  animation: pop 0.12s var(--ease);
+}
+.security-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--ok);
+}
+.security-pop-head.warning {
+  color: var(--warn);
+}
+.security-pop-head.malicious {
+  color: var(--danger);
+}
+.security-pop-head.unmatched {
+  color: var(--text-2);
+}
+.security-pop ul {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.security-pop li {
+  display: grid;
+  gap: 2px;
+}
+.security-pop li.stale {
+  opacity: 0.7;
+}
+.security-pop a {
+  color: var(--accent);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.security-disclaimer {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--sep);
+  font-size: 12px;
+  color: var(--text-2);
+}

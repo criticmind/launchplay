@@ -5,7 +5,7 @@
   "description": "LaunchPlay: game launcher and home game library",
   "main": "./out/main/index.js",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "electron-vite dev",
@@ -35,7 +35,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "extract-zip": "^2.0.1"
+    "extract-zip": "^2.0.1",
+    "smol-toml": "^1.9.1",
+    "yaml": "^2.9.1"
   },
   "author": "criticmind",
   "homepage": "https://github.com/criticmind/launchplay",

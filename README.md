@@ -1,6 +1,6 @@
 # LaunchPlay
 
-A game launcher and home game library. Connect a JSON catalog by URL; each game is described by a manifest hosted on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
+A game launcher and home game library. Connect a catalog by URL or as a local file; each game is described inline, by a manifest, or by a game folder on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
 > Status: catalogs, the library, installing, launching (with playtime), adding games from disk and save-file backups work on real files.
 
@@ -19,7 +19,7 @@ Open **Catalogs** and press **Connect demo catalog**, or paste a catalog URL. Th
 
 ## Running
 
-Requires Node.js 22.12 or newer (pinned in `.nvmrc`). With nvm: `nvm install && nvm use`. Every `make` target checks the Node version first.
+Requires Node.js 22.13 or newer (the catalog index uses the built-in `node:sqlite`) (pinned in `.nvmrc`). With nvm: `nvm install && nvm use`. Every `make` target checks the Node version first.
 
 The `Makefile` wraps the npm scripts; run `make` (or `make help`) to list all targets.
 
@@ -87,7 +87,8 @@ docs/
 plugins/       example external plugins (RetroArch for Sega Genesis, DuckStation for PlayStation)
 catalog/
   demo/        demo catalog served from GitHub: catalog.json, games/<slug>/manifest.json + art
+  test/        local test catalog: every kind of game entry, source info, security claims
   metadata/    static game details source for the demo games (<slug>.json)
 ```
 
-Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md); plugins (Wine, emulators) and their options format in [docs/plugins.md](docs/plugins.md); the game details lookup and its source format in [docs/metadata.md](docs/metadata.md).
+Storage is described in [docs/storage.md](docs/storage.md); the catalog format, game folders, security claims and the local catalog index in [docs/catalogs.md](docs/catalogs.md); plugins (Wine, emulators) and their options format in [docs/plugins.md](docs/plugins.md); the game details lookup and its source format in [docs/metadata.md](docs/metadata.md).

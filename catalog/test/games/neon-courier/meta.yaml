@@ -1,0 +1,56 @@
+# A game folder: this file plus the game's own files next to it.
+# The catalog points at the folder ("folder": "games/neon-courier"); the launcher finds
+# meta.json, meta.yaml, meta.yml or meta.toml here, and every link below is relative to it.
+schema: launchplay.game/v1
+id: io.parcelpunk.neon-courier
+title: Neon Courier
+tagline: Delivered in 30 seconds or it's free
+description: >-
+  A parkour platformer in a night-time megacity. Run across rooftops, dodge drones and
+  deliver parcels before the clock runs out. Leaderboards for every district.
+developer: Parcel Punk
+releaseDate: "2026-02-20"
+genres: [Action, Platformer]
+tags: [Speedrun, Cyberpunk]
+ageRating: 12+
+players: { min: 1, max: 1 }
+media:
+  poster: ../../../demo/games/neon-courier/poster.jpg
+  hero: ../../../demo/games/neon-courier/hero.jpg
+  screenshots:
+    - ../../../demo/games/neon-courier/shot-01.jpg
+    - ../../../demo/games/neon-courier/shot-02.jpg
+    - ../../../demo/games/neon-courier/shot-03.jpg
+  accentColor: hsl(310, 70%, 50%)
+builds:
+  # The game is a single script that lives in this folder: no archive to unpack.
+  - platform: linux
+    arch: x64
+    version: 1.1.0
+    install: file
+    url: demo-game.sh
+    sizeBytes: 700
+    sha256: ee599f58136f8f7e55fdde01e1096115cf358c6c6d2da40b9882c01b0380cba5
+    executable: demo-game.sh
+    args: ["Neon Courier", "{appData}/LaunchPlay Demo/neon-courier"]
+  - platform: macos
+    arch: universal
+    version: 1.1.0
+    install: file
+    url: demo-game.sh
+    sizeBytes: 700
+    sha256: ee599f58136f8f7e55fdde01e1096115cf358c6c6d2da40b9882c01b0380cba5
+    executable: demo-game.sh
+    args: ["Neon Courier", "{appData}/LaunchPlay Demo/neon-courier"]
+  - platform: windows
+    arch: x64
+    version: 1.1.0
+    install: file
+    url: demo-game.cmd
+    sizeBytes: 589
+    sha256: c540a14d08c5033d8a818c7bf9dbb323108ac174d5e5dc730c6172266ed5bf28
+    executable: demo-game.cmd
+    args: ["Neon Courier", "{appData}/LaunchPlay Demo/neon-courier"]
+saves:
+  - platform: all
+    path: "{appData}/LaunchPlay Demo/neon-courier/*"

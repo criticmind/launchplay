@@ -9,7 +9,7 @@ import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { FRIENDS } from '../../shared/mock/fixtures'
 import { detectKind, parseName, slugify } from '../../shared/naming'
 import type { AppSettings, GameBuild, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../../shared/types'
-import { Catalogs } from './catalogs'
+import { Catalogs, type ResolvedManifest } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
 import { buildFormat, formatFor, installBuild } from './installer'
 import type { RunningGame } from './launcher'
@@ -18,9 +18,8 @@ import { PluginRegistry } from '../plugins/registry'
 import { winePlugin } from '../plugins/wine'
 import { metadataPlugin } from '../plugins/metadata'
 import { cacheImage, cacheManifestMedia, mediaUrl, urlKey } from './media'
-import { fetchJson, type Fetcher } from './net'
+import type { Fetcher } from './net'
 import { defaultDirs, expandVars, type KnownDirs } from './paths'
-import { parseManifest } from './schema'
 import { loadSettings, saveSettings, type StoredSettings } from './settings'
 import { copyIn, copyOut, newBackupId, resolveLocations, type StoredBackup } from './saves'
 import { safeSegment, Storage } from './storage'
@@ -46,8 +45,10 @@ export interface DiskBackendOptions {
   host?: Host
   /** Folders for {home}, {appData}, {documents}. Default: the current user's. */
   dirs?: KnownDirs
-  /** Re-sync catalogs older than this on startup. Default: 1 hour. */
+  /** How often catalogs are re-fetched when they do not say (source.refresh). Default: 1 hour. */
   syncAfterMs?: number
+  /** How often due catalog refreshes are checked, in ms; 0 turns background refresh off. Default: 1 minute. */
+  refreshTickMs?: number
   /** UI language for a fresh install (no settings.json yet). Default: English. */
   language?: () => Promise<AppSettings['language']>
 }
@@ -55,6 +56,8 @@ export interface DiskBackendOptions {
 export type DiskBackend = LaunchPlayApi & {
   /** Loads the data folder. Must be awaited before the first API call. */
   ready: Promise<void>
+  /** Stops background refreshes and closes the catalog index. */
+  close(): void
 }
 
 /** Index of the library: insertion order and fast startup (library.json). */
@@ -66,7 +69,7 @@ type LibraryIndex = { id: string; addedAt: string }[]
  */
 export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const storage = new Storage(opts.dataDir)
-  const catalogs = new Catalogs(storage, opts.fetch)
+  const catalogs = new Catalogs(storage, opts.fetch, { refreshMs: opts.syncAfterMs })
   const dirs = opts.dirs ?? defaultDirs(opts.platform)
   const platform = toPlatform(opts.platform)
   const host: Host = opts.host ?? { reveal: () => {}, openPath: async () => {} }
@@ -160,26 +163,37 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /* ───────────── Catalog manifests ───────────── */
 
-  /** Fetches a manifest, caches its media and writes manifest.source.json + manifest.json. */
-  async function fetchAndStoreManifest(url: string, expectedId: string): Promise<GameManifest> {
-    const raw = await fetchJson(opts.fetch, url)
-    const parsed = parseManifest(raw, url)
-    if (parsed.id !== expectedId) throw new Error(`Manifest id "${parsed.id}" does not match catalog entry "${expectedId}"`)
-    const dir = storage.gameDir(expectedId)
-    const manifest = await cacheManifestMedia(storage, opts.fetch, parsed)
-    await storage.writeJson(join(dir, 'manifest.source.json'), raw)
+  /** Caches a resolved manifest's media and writes manifest.source.json + manifest.json. */
+  async function storeManifest(resolved: ResolvedManifest): Promise<GameManifest> {
+    const dir = storage.gameDir(resolved.manifest.id)
+    const manifest = await cacheManifestMedia(storage, opts.fetch, resolved.manifest)
+    await storage.writeJson(join(dir, 'manifest.source.json'), sourceRecord(resolved))
     await storage.writeJson(join(dir, 'manifest.json'), manifest)
     return manifest
   }
 
-  /** Refreshes library games that came from a catalog whose manifest changed upstream. */
+  /** What is compared to tell whether a game's metadata changed upstream. */
+  const sourceRecord = (r: ResolvedManifest) => (r.manifest.security ? { document: r.raw, url: r.url, security: r.manifest.security } : r.raw)
+
+  /** Re-reads the metadata of a library game: through its catalog entry, or the URL it came from. */
+  async function resolveGame(g: LibraryGame): Promise<ResolvedManifest | null> {
+    const entry = g.state.catalogId ? catalogs.entry(g.state.catalogId, g.state.id) : undefined
+    if (entry) return catalogs.resolve(entry)
+    // Gone from the catalog: a plain manifest link may still work; inline games cannot be refreshed.
+    if (!/^(https?|file):/.test(g.state.manifestUrl) || g.state.manifestUrl.includes('#')) return null
+    return catalogs.resolve({ id: g.state.id, ref: { kind: 'manifest', url: g.state.manifestUrl } })
+  }
+
+  /** Refreshes library games that came from a catalog whose metadata changed upstream. */
   async function refreshGamesFrom(catalogId: string) {
     for (const g of [...games.values()].filter((x) => x.state.catalogId === catalogId)) {
       try {
-        const raw = await fetchJson(opts.fetch, g.state.manifestUrl)
+        const resolved = await resolveGame(g)
+        if (!resolved) continue
         const prev = await storage.readJson(join(storage.gameDir(g.state.id), 'manifest.source.json'))
-        if (JSON.stringify(prev) === JSON.stringify(raw)) continue
-        g.manifest = await fetchAndStoreManifest(g.state.manifestUrl, g.state.id)
+        if (JSON.stringify(prev) === JSON.stringify(sourceRecord(resolved))) continue
+        g.manifest = await storeManifest(resolved)
+        g.state.manifestUrl = resolved.url
         await reapplyMetadata(g)
         reconcileUpdate(g)
         await saveState(g)
@@ -189,11 +203,25 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     }
   }
 
-  async function sync(id: string) {
-    const src = await catalogs.sync(id, () => emit({ type: 'catalogs-changed' }))
+  async function sync(id: string, force = true) {
+    const src = await catalogs.sync(id, () => emit({ type: 'catalogs-changed' }), { force })
     emit({ type: 'catalogs-changed' })
     if (src.status === 'ok') void refreshGamesFrom(id)
     return src
+  }
+
+  /** Background refresh: catalogs whose time has come, and local catalog files that changed. */
+  let refreshing = false
+  async function refreshDue() {
+    if (refreshing) return
+    refreshing = true
+    try {
+      for (const id of await catalogs.due()) await sync(id, false)
+    } catch (e) {
+      console.warn(`[catalogs] background refresh: ${(e as Error).message}`)
+    } finally {
+      refreshing = false
+    }
   }
 
   async function addFromCatalog(catalogId: string, gameId: string): Promise<LibraryGame> {
@@ -205,11 +233,12 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (!entry) throw new Error(`Game ${gameId} is not in catalog ${catalogId}`)
     const p = (async () => {
       try {
-        const manifest = await fetchAndStoreManifest(entry.manifest, gameId)
+        const resolved = await catalogs.resolve(entry)
+        const manifest = await storeManifest(resolved)
         const state: GameState = {
           id: gameId,
           catalogId,
-          manifestUrl: entry.manifest,
+          manifestUrl: resolved.url,
           addedAt: new Date().toISOString(),
           favorite: false,
           playtimeMinutes: 0,
@@ -376,10 +405,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     const { title, version } = parseName(name, kind === 'folder')
     const slug = slugify(title)
     let catalogMatch: ImportCandidate['catalogMatch']
-    for (const c of catalogs.list()) {
-      const entry = catalogs.get(c.id)?.games.find((e) => (e.title && slugify(e.title) === slug) || e.id.split('.').pop() === slug)
-      if (entry) {
-        catalogMatch = { catalogId: c.id, entry }
+    for (const m of catalogs.allEntries()) {
+      if ((m.entry.title && slugify(m.entry.title) === slug) || m.entry.id.split('.').pop() === slug) {
+        catalogMatch = m
         break
       }
     }
@@ -631,15 +659,22 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /* ───────────── API ───────────── */
 
+  // Background refresh of catalogs; the UI works from the indexed copies meanwhile.
+  let timer: ReturnType<typeof setInterval> | undefined
   const ready = load().then(() => {
-    // Background refresh of stale catalogs; the UI works from the cached copies meanwhile.
-    const maxAge = opts.syncAfterMs ?? 60 * 60 * 1000
-    for (const c of catalogs.list())
-      if (c.enabled && (!c.lastSyncedAt || Date.now() - Date.parse(c.lastSyncedAt) > maxAge)) void sync(c.id)
+    const tick = opts.refreshTickMs ?? 60_000
+    if (tick <= 0) return
+    void refreshDue()
+    timer = setInterval(() => void refreshDue(), tick)
+    timer.unref?.()
   })
 
   const api: DiskBackend = {
     ready,
+    close() {
+      if (timer) clearInterval(timer)
+      catalogs.close()
+    },
 
     async listGames() {
       return [...games.values()].map(clone)
@@ -814,7 +849,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       emit({ type: 'catalogs-changed' })
       return src
     },
-    syncCatalog: sync,
+    syncCatalog: (id) => sync(id),
     async removeCatalog(id) {
       await catalogs.remove(id)
       emit({ type: 'catalogs-changed' })

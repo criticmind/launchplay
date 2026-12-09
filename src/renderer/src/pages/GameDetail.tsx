@@ -14,6 +14,8 @@ import {
   Users,
   X
 } from 'lucide-react'
+import { gameSecurity } from '../../../shared/security'
+import { SecurityBadge } from '../components/SecurityBadge'
 import { useEffect, useRef, useState } from 'react'
 import type { LibraryGame, SaveBackup } from '../../../shared/types'
 import { api, errorText } from '../api'
@@ -152,6 +154,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
             <p className="hero-tagline">{m.tagline}</p>
             <div className="hero-meta">
               {m.ageRating && <span className="rating">{m.ageRating}</span>}
+              <SecurityBadge summary={gameSecurity(m)} size="md" label />
               <span>{m.genres.join(' · ')}</span>
               <span>{m.releaseDate?.slice(0, 4)}</span>
               {m.players && (

@@ -7,7 +7,7 @@ import { mockPlugins } from './plugins'
 import { makeArt, styleForTitle } from './art'
 import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } from '../metadata'
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
-import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor } from './fixtures'
+import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl } from './fixtures'
 
 /**
  * In-memory backend with simulated installs. Implements the same API the real
@@ -329,7 +329,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
           return 'Новый каталог'
         }
       })()
-      const src: CatalogSource = { id: `c-${Date.now()}`, url, name, enabled: true, lastSyncedAt: new Date().toISOString(), gameCount: 0, status: 'ok' }
+      const src: CatalogSource = { id: `c-${Date.now()}`, url, kind: url.startsWith('file:') || url.startsWith('/') ? 'file' : 'remote', name, enabled: true, lastSyncedAt: new Date().toISOString(), gameCount: 0, status: 'ok' }
       catalogs = [...catalogs, src]
       return src
     },
@@ -354,7 +354,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       const s: GameState = {
         id: gameId,
         catalogId,
-        manifestUrl: catalogFor(catalogs.find((c) => c.id === catalogId)!).games.find((g) => g.id === gameId)!.manifest,
+        manifestUrl: catalogManifestUrl(catalogId, gameId),
         addedAt: new Date().toISOString(),
         favorite: false,
         playtimeMinutes: 0,

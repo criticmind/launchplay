@@ -1,0 +1,58 @@
+# Game metadata in TOML. The catalog points at this folder in the GitHub repository
+# ("github": "criticmind/launchplay/catalog/test/games/ashen-crown"); links are relative to it.
+# "id" is left out: inside a game folder the catalog entry names the game.
+schema = "launchplay.game/v1"
+title = "Ashen Crown"
+tagline = "An RPG about a crown that burns its owners"
+description = "An open world, a branching story and stamina-driven combat. The crown grants power to whoever wears it, and slowly turns them to ash."
+developer = "Emberfall"
+publisher = "Anvil Publishing"
+releaseDate = "2026-04-13"
+genres = ["RPG", "Action"]
+tags = ["Open world", "Hard"]
+ageRating = "18+"
+players = { min = 1, max = 1 }
+
+[media]
+poster = "../../../demo/games/ashen-crown/poster.jpg"
+hero = "../../../demo/games/ashen-crown/hero.jpg"
+screenshots = [
+  "../../../demo/games/ashen-crown/shot-01.jpg",
+  "../../../demo/games/ashen-crown/shot-02.jpg",
+  "../../../demo/games/ashen-crown/shot-03.jpg",
+]
+accentColor = "hsl(12, 70%, 50%)"
+
+[[builds]]
+platform = "macos"
+arch = "universal"
+version = "1.0.3"
+url = "../../../demo/builds/demo-game-unix.zip"
+sizeBytes = 530
+sha256 = "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747"
+executable = "demo-game.sh"
+args = ["Ashen Crown", "{appData}/LaunchPlay Demo/ashen-crown"]
+
+[[builds]]
+platform = "linux"
+arch = "x64"
+version = "1.0.3"
+url = "../../../demo/builds/demo-game-unix.zip"
+sizeBytes = 530
+sha256 = "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747"
+executable = "demo-game.sh"
+args = ["Ashen Crown", "{appData}/LaunchPlay Demo/ashen-crown"]
+
+[[builds]]
+platform = "windows"
+arch = "x64"
+version = "1.0.3"
+url = "../../../demo/builds/demo-game-windows.zip"
+sizeBytes = 494
+sha256 = "dfd673527236bc18ca630e383737ec45ff32cbfa2a9256a4d7cc89e0113b274b"
+executable = "demo-game.cmd"
+args = ["Ashen Crown", "{appData}/LaunchPlay Demo/ashen-crown"]
+
+[[saves]]
+platform = "all"
+path = "{appData}/LaunchPlay Demo/ashen-crown/*"

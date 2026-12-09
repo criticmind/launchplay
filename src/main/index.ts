@@ -83,7 +83,8 @@ function createWindow() {
 
   win.once('ready-to-show', () => win.show())
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    // Links come from catalogs and manifests too: open only web and mail links outside.
+    if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
 

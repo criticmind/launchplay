@@ -26,11 +26,11 @@ describe('parseCatalog', () => {
       'https://x.dev/catalog.json'
     )
     expect(c.games).toHaveLength(2)
-    expect(c.games[0]).toMatchObject({ manifest: 'https://x.dev/a.json', poster: 'https://x.dev/a.jpg' })
+    expect(c.games[0]).toMatchObject({ ref: { kind: 'manifest', url: 'https://x.dev/a.json' }, poster: 'https://x.dev/a.jpg' })
     expect(c.games[1].genres).toEqual(['RPG'])
   })
   it('falls back to the host name', () => {
-    expect(parseCatalog({ games: [] }, 'http://nas.local:8080/catalog.json').name).toBe('nas.local')
+    expect(parseCatalog({ games: [] }, 'http://nas.local:8080/catalog.json').info.name).toBe('nas.local')
   })
   it('rejects documents that are not catalogs', () => {
     expect(() => parseCatalog([], 'https://x.dev/')).toThrow(SchemaError)

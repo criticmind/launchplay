@@ -2,7 +2,7 @@ import type { Dict } from '.'
 
 /** Russian UI strings, keyed by the English text (see index.ts). */
 export const ru: Dict = {
-  "A catalog is a JSON file at a URL that lists games. Each game is described by a manifest on GitHub or your own file server.": "Каталог — это JSON-файл по ссылке со списком игр. Каждая игра описана манифестом на GitHub или вашем файловом сервере.",
+  "A catalog is a file at a URL or on this computer that lists games. A game is described right in the catalog, by a manifest, or by a game folder on GitHub or your own file server.": "Каталог — это файл по ссылке или на этом компьютере со списком игр. Игра описывается прямо в каталоге, манифестом или папкой с игрой на GitHub или вашем файловом сервере.",
   "A prefix is a separate Windows environment: registry, drive C:, installed runtimes.": "Префикс — отдельное окружение Windows: реестр, диск C:, установленные библиотеки.",
   "Action": "Экшен",
   "Add": "Добавить",
@@ -372,5 +372,24 @@ export const ru: Dict = {
   "«{title}» added to favorites": "«{title}» добавлена в избранное",
   "«{title}» added to the library": "«{title}» добавлена в библиотеку",
   "«{title}» installed": "«{title}» установлена",
-  "«{title}» removed from favorites": "«{title}» убрана из избранного"
+  "«{title}» removed from favorites": "«{title}» убрана из избранного",
+  "Catalog website": "Сайт каталога",
+  "Checked by the catalog": "Проверено каталогом",
+  "The catalog reports warnings": "Каталог сообщает о предупреждениях",
+  "The catalog reports malware": "Каталог сообщает о вредоносном коде",
+  "Scan does not match the files": "Проверка не относится к этим файлам",
+  "The scanned file is not one of this game’s current builds.": "Проверенный файл не совпадает ни с одной текущей сборкой игры.",
+  "Scan report": "Отчёт о проверке",
+  "This is only a statement by the catalog. LaunchPlay did not check these files, so do not take it as a guarantee.": "Это лишь заявление каталога. LaunchPlay эти файлы не проверял, поэтому не воспринимайте это как гарантию.",
+  "nothing found": "ничего не найдено",
+  "warnings": "есть предупреждения",
+  "malware found": "найден вредоносный код",
+  "Connect a catalog file from this computer. It is re-read when the file changes.": "Подключить файл каталога с этого компьютера. Он перечитывается, когда файл меняется.",
+  "Choose a catalog file": "Выберите файл каталога",
+  "Choose file…": "Выбрать файл…",
+  "local file": "локальный файл",
+  "Maintainer": "Автор каталога",
+  "License": "Лицензия",
+  "re-read when the file changes": "перечитывается при изменении файла",
+  "next update {when}": "следующее обновление {when}",
 }

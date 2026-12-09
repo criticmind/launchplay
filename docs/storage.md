@@ -1,6 +1,6 @@
 # LaunchPlay local storage
 
-Everything the launcher knows about a game lives on disk as plain files: JSON plus media. There is no database, so the folder can be backed up, synced or read by hand. Types are defined in [`src/shared/types.ts`](../src/shared/types.ts).
+Everything the launcher knows about a game lives on disk as plain files: JSON plus media, so the folder can be backed up, synced or read by hand. The one exception is the index of connected catalogs, `index.db` (SQLite), which can be rebuilt by connecting the catalogs again ([catalogs.md](catalogs.md)). Types are defined in [`src/shared/types.ts`](../src/shared/types.ts).
 
 The disk backend lives in [`src/main/backend`](../src/main/backend). `LAUNCHPLAY_DATA=/some/folder` points the app at another data folder; `LAUNCHPLAY_MOCK=1` runs the UI on the in-memory mock instead (`make dev-mock`).
 
@@ -14,15 +14,14 @@ LaunchPlay/
 ├── settings.json                  # AppSettings without catalogs: theme, paths, save policy, downloads,
 │                                  #   plugins: { <id>: { enabled, config } } (only changed values)
 ├── library.json                   # index: [{ id, addedAt }] for ordering and fast startup
+├── index.db                       # SQLite index of connected catalogs: sources, sync state, games (catalogs.md)
 ├── catalogs/
 │   └── <catalogId>/
-│       ├── source.json            # CatalogSource: url, name, sync status
-│       ├── catalog.json           # last fetched copy of the Catalog, posters rewritten to local files
-│       └── media/<hash>.jpg       # cached catalog posters, so catalogs browse offline
+│       └── media/                 # cached posters, icon and banner of the catalog, so catalogs browse offline
 ├── games/
 │   └── <gameId>/                  # gameId is the stable id from the manifest, e.g. com.emberfall.ashen-crown
 │       ├── manifest.json          # GameManifest copy; media links rewritten to local files
-│       ├── manifest.source.json   # original manifest as fetched (for diffing on update)
+│       ├── manifest.source.json   # original metadata as fetched (for diffing on update)
 │       ├── state.json             # GameState: favorite, lastPlayedAt, playtime, install, hidden, metadata (details source)
 │       ├── metadata.json          # game details picked from a metadata source, re-applied after catalog updates (metadata.md)
 │       └── media/
@@ -64,7 +63,7 @@ Games themselves are installed separately, so they can live on another drive:
 ## Rules
 
 - **Media is always local.** When a game is added, its poster, hero, logo, screenshots and video thumbnails are downloaded into `games/<id>/media/`, and `manifest.json` links to them as `lp-media://local/games/<id>/media/poster.jpg` (a path relative to the data folder, served by the main process). The library looks complete offline. Videos stay remote. An image that fails to download keeps its remote link.
-- **Catalogs are cached.** `catalogs/<id>/catalog.json` is the last good copy. Catalogs older than an hour are re-fetched in the background on startup and with **Refresh**; a failed fetch keeps the old copy and records the error in `source.json`. Refreshing also re-fetches the manifests of library games from that catalog and re-caches their media when the manifest changed.
+- **Catalogs are indexed.** `index.db` keeps the last good copy of every catalog. Catalogs are refreshed in the background (every hour or as the catalog asks; local files when they change) and with **Refresh**; a failed fetch keeps the old copy and records the error. Refreshing also re-reads the metadata of library games from that catalog and re-caches their media when it changed. See [catalogs.md](catalogs.md).
 - **Uninstalling keeps metadata.** `uninstall` removes only the folder in the library and sets `install.kind = 'not-installed'`. The game stays on the shelf with its poster and stats.
 - **Saves live apart from the game.** Paths come from `manifest.saves` (entries for this platform or `all`), with `{home}`, `{appData}`, `{documents}` and `{installDir}` substituted. A path is split into a root without wildcards and a pattern (`{appData}/Game/Saves/*` → root `{appData}/Game/Saves`, pattern `*`; `*`, `?` and `**` are supported; a path without wildcards means that file or folder). `backup.json` keeps the root *templates*, so a backup restores into the right folder on another machine or user account.
   - a backup is made only when there are files to copy; a manual backup with nothing to copy reports "No save files found yet";
@@ -95,13 +94,13 @@ Uninstall, save backups, favorites and playtime then work the same as for any ot
 
 ## Catalog and manifest
 
-- Catalog: [`examples/catalog.example.json`](examples/catalog.example.json), a list of games with links to their manifests. `title`, `poster` and `genres` on an entry are optional; when they are missing, the launcher reads them from the game's manifest while syncing.
-- Links in a catalog are resolved against the catalog URL, and links in a manifest against the manifest URL, so relative paths work (`"manifest": "games/foo/manifest.json"`, `"poster": "poster.jpg"`). Supported links: `https://`, `http://` and `file://`; a catalog can also be added by a local path.
-- Documents are validated on fetch. A catalog needs `games[].id` and `games[].manifest`; a manifest needs `id`, `title` and `media.poster` (`hero` falls back to the poster). The manifest `id` must match the catalog entry. Builds without a `platform` id, `url` or `executable` are dropped. `install` (`archive` | `file`) and `runner` (a plugin id) are optional; see [plugins.md](plugins.md).
-- A working example is the demo catalog in this repository: [`catalog/demo`](../catalog/demo) (`https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/demo/catalog.json`).
-- Game manifest: [`examples/manifest.example.json`](examples/manifest.example.json): description, genres, developer, media, per-platform builds and save paths.
+- Catalog format, game entries (manifest link, inline game, game folder, GitHub folder), security claims and the local index: [catalogs.md](catalogs.md). Example: [`examples/catalog.example.json`](examples/catalog.example.json).
+- Links in a catalog are resolved against the catalog URL, and links in a manifest against the manifest (or the game folder), so relative paths work (`"manifest": "games/foo/manifest.json"`, `"poster": "poster.jpg"`). Supported links: `https://`, `http://` and `file://`; a catalog can also be added by a local path.
+- Documents are validated on fetch. A manifest needs `id` (inside a game folder the catalog entry supplies it), `title` and `media.poster` (`hero` falls back to the poster). The manifest `id` must match the catalog entry. Builds without a `platform` id, `url` or `executable` are dropped. `install` (`archive` | `file`) and `runner` (a plugin id) are optional; see [plugins.md](plugins.md).
+- Working examples in this repository: the demo catalog [`catalog/demo`](../catalog/demo) (`https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/demo/catalog.json`) and the local test catalog [`catalog/test`](../catalog/test).
+- Game manifest: [`examples/manifest.example.json`](examples/manifest.example.json): description, genres, developer, media, per-platform builds, save paths and security claims. It can be JSON, YAML or TOML.
 
-A manifest can live in a GitHub repository (`raw.githubusercontent.com/...`), in a release, or on any HTTP server, including a NAS on the local network.
+A manifest or game folder can live in a GitHub repository, in a release, or on any HTTP server, including a NAS on the local network.
 
 ## Later: P2P between friends
 

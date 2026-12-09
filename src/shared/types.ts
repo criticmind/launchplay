@@ -20,35 +20,101 @@ export type GameId = string
 
 /* ───────────────────────── Remote: catalog ───────────────────────── */
 
-/** JSON file a user connects by URL. Schema: docs/examples/catalog.example.json */
+/**
+ * A connected catalog as the UI sees it: the source's own description plus its games.
+ * The document itself (launchplay.catalog/v2, or v1) is described in docs/catalogs.md;
+ * catalogs are kept in the local index (index.db) and refreshed in the background.
+ */
 export interface Catalog {
-  schema: 'launchplay.catalog/v1'
+  schema: 'launchplay.catalog/v2'
   id: string
   name: string
   description?: string
-  maintainer?: string
-  homepage?: Url
+  info: CatalogInfo
   updatedAt: ISODate
   games: CatalogEntry[]
 }
 
+/** What a catalog says about itself: the `source` object of the document. */
+export interface CatalogInfo {
+  name: string
+  description?: string
+  /** Square icon, cached locally (lp-media:) once synced. */
+  icon?: Url
+  /** Wide banner for the catalog page. */
+  banner?: Url
+  homepage?: Url
+  links?: CatalogLink[]
+  maintainer?: { name: string; url?: Url; email?: string }
+  license?: string
+  /** How often the catalog wants to be re-fetched, in seconds (the launcher clamps it). */
+  refresh?: number
+}
+
+export interface CatalogLink {
+  title: string
+  url: Url
+  /** Picks the icon: "website", "github", "discord", "telegram", "donate", "rss", … or anything else. */
+  kind?: string
+}
+
 export interface CatalogEntry {
   id: GameId
-  /** Where to fetch the full manifest. GitHub raw URL, release asset or any HTTP file server. */
-  manifest: Url
-  /** Optional denormalized fields, so the catalog can be browsed before manifests are fetched. */
+  /** Where the game's metadata comes from. */
+  ref: GameRef
+  /** Optional denormalized fields, so the catalog can be browsed before metadata is fetched. */
   title?: string
   poster?: Url
   genres?: string[]
+  /** Security scan claims made by the catalog. Never verified by LaunchPlay. */
+  security?: SecurityClaim[]
+  /** sha256 of the game's builds, read while syncing, so claims can be matched before the game is added. */
+  buildHashes?: string[]
 }
 
-/** A catalog the user has connected (stored in settings.json). */
+/**
+ * Where a catalog entry's metadata lives:
+ * - manifest: a manifest file (JSON, YAML or TOML) at a URL;
+ * - inline: the full manifest is in the catalog itself (CatalogEntry.ref.game);
+ * - folder: a folder URL with meta.{json,yaml,yml,toml} and the game's files next to it;
+ * - github: the same folder in a GitHub repository (owner/repo[/path][@ref]).
+ * Links inside the metadata are resolved against the folder (or the catalog, for inline).
+ */
+export type GameRef =
+  | { kind: 'manifest'; url: Url }
+  | { kind: 'inline'; base: Url; game: Record<string, unknown> }
+  | { kind: 'folder'; url: Url; meta?: string }
+  | { kind: 'github'; repo: string; path: string; ref?: string; url: Url; meta?: string }
+
+/**
+ * "This was scanned and found clean": a claim by the catalog (or the manifest's author).
+ * LaunchPlay shows it, but does not check it; the UI says so.
+ */
+export interface SecurityClaim {
+  /** Who scanned: "VirusTotal", "ClamAV", "Manual review", … */
+  scanner: string
+  result: 'clean' | 'warning' | 'malicious'
+  scannedAt?: ISODate
+  /** Link to the scan report. */
+  report?: Url
+  /** Hash of the file that was scanned; when no build has this hash, the claim does not apply. */
+  sha256?: string
+  note?: string
+}
+
+/** A catalog the user has connected (kept in the local index, index.db). */
 export interface CatalogSource {
   id: string
   url: Url
+  /** "file" for a local file (re-read when it changes), "remote" for http(s). */
+  kind: 'remote' | 'file'
   name: string
+  /** Cached icon of the catalog, when it has one. */
+  icon?: Url
   enabled: boolean
   lastSyncedAt?: ISODate
+  /** When the next background refresh is due. */
+  nextSyncAt?: ISODate
   gameCount: number
   status: 'ok' | 'syncing' | 'error'
   error?: string
@@ -76,6 +142,8 @@ export interface GameManifest {
   builds: GameBuild[]
   /** Where the game keeps its save files, so we can back them up and restore them. */
   saves?: SaveLocation[]
+  /** Security scan claims of the catalog or the manifest's author; shown, never trusted. */
+  security?: SecurityClaim[]
 }
 
 export interface GameMedia {
@@ -123,6 +191,8 @@ export interface GameBuild {
   /** Executable (or ROM / disc image for emulators) relative to the install folder. */
   executable: string
   args?: string[]
+  /** Security scan claims for this build's file. */
+  security?: SecurityClaim[]
 }
 
 /** How a build starts on one kind of host. Every field is optional. */

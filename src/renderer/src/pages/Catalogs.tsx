@@ -1,6 +1,8 @@
-import { Check, Compass, Link2, Loader2, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
+import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Send, Server, Trash2, User } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import type { Catalog, CatalogSource } from '../../../shared/types'
+import { summarizeSecurity } from '../../../shared/security'
+import type { Catalog, CatalogInfo, CatalogLink, CatalogSource } from '../../../shared/types'
+import { SecurityBadge } from '../components/SecurityBadge'
 import { api, DEMO_CATALOG_URL, errorText } from '../api'
 import { relativeTime } from '../format'
 import { useStore } from '../store'
@@ -74,7 +76,7 @@ export function Catalogs({ selected }: { selected?: string }) {
         <h1>{t('Catalogs')}</h1>
       </div>
       <p className="muted lead">
-        {t('A catalog is a JSON file at a URL that lists games. Each game is described by a manifest on GitHub or your own file server.')}
+        {t('A catalog is a file at a URL or on this computer that lists games. A game is described right in the catalog, by a manifest, or by a game folder on GitHub or your own file server.')}
       </p>
 
       <form
@@ -96,6 +98,18 @@ export function Catalogs({ selected }: { selected?: string }) {
         <button className="btn primary sm" disabled={adding || !url.trim()}>
           {adding ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} {adding ? t('Connecting…') : t('Connect')}
         </button>
+        <button
+          type="button"
+          className="btn sm"
+          disabled={adding}
+          title={t('Connect a catalog file from this computer. It is re-read when the file changes.')}
+          onClick={async () => {
+            const file = await api.pickFile(t('Choose a catalog file'), ['json', 'yaml', 'yml', 'toml'])
+            if (file) connect(file)
+          }}
+        >
+          <FileText size={15} /> {t('Choose file…')}
+        </button>
       </form>
       {addError && <div className="form-error">{t('Could not connect the catalog: {error}', { error: addError })}</div>}
 
@@ -114,7 +128,17 @@ export function Catalogs({ selected }: { selected?: string }) {
         <div className="catalog-sources">
           {sources.map((s) => (
             <button key={s.id} className={`source ${active === s.id ? 'active' : ''}`} onClick={() => setActive(s.id)}>
-              <div className="source-icon">{s.url.startsWith('https://raw.githubusercontent') ? <GitHubMark /> : <Server size={18} />}</div>
+              <div className="source-icon">
+                {s.icon ? (
+                  <img src={s.icon} alt="" />
+                ) : s.kind === 'file' ? (
+                  <FileText size={18} />
+                ) : s.url.startsWith('https://raw.githubusercontent') ? (
+                  <GitHubMark />
+                ) : (
+                  <Server size={18} />
+                )}
+              </div>
               <div className="source-main">
                 <div className="source-name">{s.name}</div>
                 <div className="source-sub" title={s.error}>
@@ -122,7 +146,7 @@ export function Catalogs({ selected }: { selected?: string }) {
                     ? t('updating…')
                     : s.status === 'error'
                       ? `${t('error')} · ${s.error ?? ''}`
-                      : `${t('{count} games', { count: s.gameCount })} · ${t('updated {when}', { when: relativeTime(s.lastSyncedAt) })}`}
+                      : `${t('{count} games', { count: s.gameCount })} · ${s.kind === 'file' ? `${t('local file')} · ` : ''}${t('updated {when}', { when: relativeTime(s.lastSyncedAt) })}`}
                 </div>
               </div>
               <span className={`dot ${s.status}`} />
@@ -134,10 +158,7 @@ export function Catalogs({ selected }: { selected?: string }) {
       {catalog && activeSource && (
         <>
           <div className="section-head">
-            <div>
-              <h2>{catalog.name}</h2>
-              <div className="muted small">{catalog.description}</div>
-            </div>
+            <CatalogHeader info={catalog.info} source={activeSource} />
             <div className="row-gap">
               <button
                 className="btn sm"
@@ -175,7 +196,12 @@ export function Catalogs({ selected }: { selected?: string }) {
                 const busy = pending.has(e.id)
                 return (
                   <div key={e.id} className="poster-card" onClick={() => has && navigate({ page: 'game', id: e.id })}>
-                    <div className="poster">{e.poster && <img src={e.poster} alt="" loading="lazy" />}</div>
+                    <div className="poster">
+                      {e.poster && <img src={e.poster} alt="" loading="lazy" />}
+                      <div className="poster-security">
+                        <SecurityBadge summary={summarizeSecurity(e.security, e.buildHashes)} />
+                      </div>
+                    </div>
                     <div className="card-title">{e.title}</div>
                     <div className="card-foot">
                       <span className="card-sub">{e.genres?.join(' · ')}</span>
@@ -207,9 +233,79 @@ export function Catalogs({ selected }: { selected?: string }) {
   )
 }
 
-function GitHubMark() {
+/** What the catalog says about itself: icon, description, links, maintainer and license. */
+function CatalogHeader({ info, source }: { info: CatalogInfo; source: CatalogSource }) {
+  const links: CatalogLink[] = [...(info.homepage ? [{ title: t('Catalog website'), url: info.homepage, kind: 'website' }] : []), ...(info.links ?? [])]
   return (
-    <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden>
+    <div className="catalog-head">
+      {info.icon && <img className="catalog-icon" src={info.icon} alt="" />}
+      <div className="catalog-head-main">
+        <h2>{info.name}</h2>
+        {info.description && <div className="muted small">{info.description}</div>}
+        <div className="catalog-links">
+          {links.map((l) => (
+            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="catalog-link">
+              <LinkIcon kind={l.kind} /> {l.title}
+            </a>
+          ))}
+          {info.maintainer && (
+            <span className="catalog-meta" title={t('Maintainer')}>
+              <User size={13} />
+              {info.maintainer.url ? (
+                <a href={info.maintainer.url} target="_blank" rel="noreferrer">
+                  {info.maintainer.name}
+                </a>
+              ) : (
+                info.maintainer.name
+              )}
+              {info.maintainer.email && (
+                <a href={`mailto:${info.maintainer.email}`} title={info.maintainer.email}>
+                  <Mail size={13} />
+                </a>
+              )}
+            </span>
+          )}
+          {info.license && (
+            <span className="catalog-meta" title={t('License')}>
+              <Scale size={13} /> {info.license}
+            </span>
+          )}
+          {source.nextSyncAt && source.status !== 'syncing' && (
+            <span className="catalog-meta" title={new Date(source.nextSyncAt).toLocaleString()}>
+              <RefreshCw size={12} /> {source.kind === 'file' ? t('re-read when the file changes') : t('next update {when}', { when: relativeTime(source.nextSyncAt) })}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function LinkIcon({ kind }: { kind?: string }) {
+  switch (kind) {
+    case 'github':
+      return <GitHubMark size={13} />
+    case 'discord':
+    case 'chat':
+      return <MessageCircle size={13} />
+    case 'telegram':
+      return <Send size={13} />
+    case 'donate':
+      return <Heart size={13} />
+    case 'rss':
+      return <Rss size={13} />
+    case 'docs':
+      return <BookOpen size={13} />
+    case 'website':
+      return <Globe size={13} />
+    default:
+      return <ExternalLink size={13} />
+  }
+}
+
+function GitHubMark({ size = 18 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 16 16" width={size} height={size} fill="currentColor" aria-hidden>
       <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
     </svg>
   )
