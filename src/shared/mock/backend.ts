@@ -221,6 +221,20 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         }
         return changed(s)
       }
+      // A game uninstalled with "keep in library" gets its files back instead of a second entry.
+      const kept = states.get(`local.${slugify(req.title)}`)
+      if (kept?.manifestUrl === 'local:' && kept.install.kind === 'not-installed') {
+        const now = new Date().toISOString()
+        kept.importedFrom = importRecord(req, now)
+        const b = manifests.get(kept.id)!
+        b.builds = [{ platform: currentPlatform(), version: req.version || '1.0', url: `file://${req.path}`, sizeBytes: 0, executable: req.executable }]
+        if (kept.importedFrom.mode === 'in-place') kept.install = { kind: 'installed', version: req.version || '1.0', path: req.path, sizeBytes: (await inspect(req.path)).sizeBytes, installedAt: now }
+        else {
+          kept.install = { kind: 'installing', progress: 0 }
+          runInstall(kept.id)
+        }
+        return changed(kept)
+      }
       const id = uniqueId(`local.${slugify(req.title)}`)
       const { style, seed: h } = styleForTitle(req.title)
       const platform = currentPlatform()

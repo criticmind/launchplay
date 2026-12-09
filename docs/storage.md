@@ -97,8 +97,7 @@ The result is stored exactly like a catalog game:
 Save backups, favorites and playtime then work the same as for any other game. Removing depends on how the game was added:
 
 - **Kept in place:** the files are the user's, so **Uninstall** is disabled and **Remove from library** is available while the game is installed. It deletes only `games/<id>/` (manifest, state, media); the game folder is never touched.
-- **Copied without installer files** (folder, executable, `.app`): there is nothing to install it again from, so **Uninstall** deletes the copy in the library folder and removes the game from the library too. Save backups stay, and are offered again when the game is added once more.
-- **Copied from an archive**, or matched to a catalog game: **Uninstall** deletes the files and the game stays in the library, ready to be installed again.
+- **Copied:** **Uninstall** deletes the files in the library folder. Its dialog has **Keep in the library**: on, only the files go and the entry (playtime, details) stays; off, the entry is removed too (`removeFromLibrary`). It is on by default for games that can be installed again (an archive import or a catalog game) and off for a plain copy without installer files (folder, executable, `.app`), which has nothing to install again from. A plain copy kept in the library gets its files back when the game is added from disk again under the same title (`local.<slug>` that is not installed): no second entry is made. Save backups always stay.
 
 A local manifest can later be linked to a catalog entry if one appears.
 
