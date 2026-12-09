@@ -12,6 +12,7 @@ import type { AppSettings, GameBuild, GameManifest, GameState, ImportCandidate, 
 import { Catalogs, type ResolvedManifest } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
 import { buildFormat, formatFor, installBuild } from './installer'
+import { canStayInPlace, importRecord, migrateImportedFrom } from '../../shared/library'
 import type { RunningGame } from './launcher'
 import { nativePlugin } from '../plugins/native'
 import { PluginRegistry } from '../plugins/registry'
@@ -151,6 +152,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       if (!manifest || !state) continue
       // An install interrupted by quitting the app starts over.
       if (state.install.kind === 'installing') state.install = { kind: 'not-installed' }
+      // Entries imported before the import mode was stored get it from where the files are.
+      if (migrateImportedFrom(state, insideLibrary)) await storage.writeJson(join(storage.path('games', dir), 'state.json'), state)
       loaded.push({ manifest, state })
     }
     loaded.sort((a, b) => (order.get(a.state.id) ?? 1e9) - (order.get(b.state.id) ?? 1e9) || a.state.addedAt.localeCompare(b.state.addedAt))
@@ -321,6 +324,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
         runner: pluginId,
         platform: build.platform
       }
+      // Installed into the library folder now: the folder it was registered from is no longer used.
+      if (g.state.importedFrom?.mode === 'in-place') g.state.importedFrom.mode = 'copy'
       await saveState(g)
       if (restoreSaves) await restoreLatest(id)
       emit({ type: 'install-finished', id })
@@ -456,7 +461,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       await host.openPath(req.path)
       throw new Error('Installers run outside LaunchPlay: finish the installer, then add the installed game folder')
     }
-    if (req.mode === 'in-place' && (req.kind === 'folder' || req.kind === 'app-bundle')) {
+    if (req.mode === 'in-place' && canStayInPlace(req.kind)) {
       const path = req.kind === 'app-bundle' ? dirname(req.path) : req.path
       const executable = req.kind === 'app-bundle' ? basename(req.path) : req.executable
       setLocalBuild(g, req, executable)
@@ -694,6 +699,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return saveState(g)
     },
     async removeFromLibrary(id) {
+      // Only the library entry (games/<id>/) goes: the game files are never touched here, so a
+      // game kept in place stays in the user's folder and a copied one stays in the library folder.
       const g = must(id)
       if (g.state.install.kind === 'installing') throw new Error(`${g.manifest.title} is being installed`)
       games.delete(id)
@@ -778,7 +785,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
         games.set(id, g)
       }
       g.state.favorite = req.favorite || g.state.favorite
-      g.state.importedFrom = { path: req.path, kind: req.kind, importedAt: now }
+      g.state.importedFrom = importRecord(req, now)
       if (req.metadata && !req.useCatalog) {
         const { candidate, fields, query } = req.metadata
         const pluginId = plugins.metadataPlugins()[0]?.id

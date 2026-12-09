@@ -26,6 +26,7 @@ import { MetadataModal } from '../components/MetadataModal'
 import type { MetadataCandidate } from '../../../shared/metadata'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
 import { buildOf } from '../platform'
+import { canInstallAgain, isKeptInPlace } from '../../../shared/library'
 import { isInstalled, useStore, type GameTab } from '../store'
 import { t } from '../i18n'
 
@@ -71,6 +72,18 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   const st = g.state
   const installed = isInstalled(g)
   const build = buildOf(g)
+  // Added from disk without copying: the files are the user's, so the game can only leave the library.
+  const keptInPlace = isKeptInPlace(st)
+
+  const removeFromLibrary = async () => {
+    try {
+      await api.removeFromLibrary(id)
+      toast(t(installed ? '«{title}» removed from the library, its files were not touched' : '«{title}» removed from the library', { title: m.title }))
+      navigate({ page: 'library' })
+    } catch (e) {
+      toast(t('Could not remove «{title}»: {error}', { title: m.title, error: errorText(e) }))
+    }
+  }
 
   const goTab = (t: GameTab) => {
     setTab(t)
@@ -113,13 +126,21 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
     { label: t('Back up saves'), icon: <Save size={16} />, onSelect: () => goTab('saves') },
     'sep' as const,
     { label: t('Hide from library'), icon: <EyeOff size={16} />, onSelect: () => api.setHidden(id, true).then(() => navigate({ page: 'library' })) },
-    { label: t('Uninstall…'), icon: <Trash2 size={16} />, danger: true, disabled: !installed, onSelect: () => setUninstallOpen(true) },
+    {
+      label: t('Uninstall…'),
+      icon: <Trash2 size={16} />,
+      danger: true,
+      disabled: !installed || keptInPlace,
+      hint: keptInPlace ? t('Added without copying: LaunchPlay does not delete the files in your folder') : undefined,
+      onSelect: () => setUninstallOpen(true)
+    },
     {
       label: t('Remove from library'),
       icon: <X size={16} />,
       danger: true,
-      disabled: installed,
-      onSelect: () => api.removeFromLibrary(id).then(() => navigate({ page: 'library' }))
+      disabled: installed && !keptInPlace,
+      hint: keptInPlace ? t('Removes only the library entry, the game files stay where they are') : undefined,
+      onSelect: removeFromLibrary
     }
   ]
 
@@ -499,7 +520,10 @@ function SavesTab({ game, backups, reload }: { game: LibraryGame; backups: SaveB
 }
 
 function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(): void; onDone(): void }) {
-  const { settings, toast } = useStore()
+  const { settings, toast, navigate } = useStore()
+  // A plain copy (folder, executable, .app added without installer files) has nothing to install
+  // again from, so uninstalling it also removes it from the library.
+  const plainCopy = !canInstallAgain(game.state)
   const [keep, setKeep] = useState(settings?.saves.backupBeforeUninstall ?? true)
   const [busy, setBusy] = useState(false)
   const size = (game.state.install as { sizeBytes?: number }).sizeBytes ?? 0
@@ -519,7 +543,9 @@ function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(
               setBusy(true)
               try {
                 await api.uninstall(game.manifest.id, { backupSaves: keep })
+                if (plainCopy) await api.removeFromLibrary(game.manifest.id)
                 toast(keep ? t('Game uninstalled, saves backed up') : t('Game uninstalled'))
+                if (plainCopy) return navigate({ page: 'library' })
                 onDone()
                 onClose()
               } catch (e) {
@@ -533,12 +559,16 @@ function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(
         </>
       }
     >
-      <p>{t('The game files are deleted from disk, freeing {size}. The game stays in the library and can be installed again.', { size: bytes(size) })}</p>
+      <p>
+        {plainCopy
+          ? t('The copy of the game in the library folder is deleted, freeing {size}. It was added without installer files, so it is removed from the library too. The files you added it from are not touched.', { size: bytes(size) })
+          : t('The game files are deleted from disk, freeing {size}. The game stays in the library and can be installed again.', { size: bytes(size) })}
+      </p>
       <label className="check-row">
         <Toggle checked={keep} onChange={setKeep} />
         <div>
           <b>{t('Back up the saves')}</b>
-          <div className="muted">{t('They can be restored when you install the game again.')}</div>
+          <div className="muted">{plainCopy ? t('They can be restored when you add the game again.') : t('They can be restored when you install the game again.')}</div>
         </div>
       </label>
     </Modal>
