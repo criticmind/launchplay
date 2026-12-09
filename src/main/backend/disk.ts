@@ -3,7 +3,6 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ApiEvent, LaunchPlayApi } from '../../shared/api'
 import { pickBuild, toPlatform } from '../../shared/builds'
-import { NATIVE_PLUGIN_ID } from '../../shared/builtin-plugins'
 import { applyMetadata as mergeMetadata, METADATA_FIELDS, type MetadataCandidate, type MetadataField, type MetadataLink, type MetadataResult } from '../../shared/metadata'
 import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
@@ -316,17 +315,34 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     const st = g.state.install
     if (st.kind !== 'installed' && st.kind !== 'update-available') throw new Error(`${g.manifest.title} is not installed`)
     if (running.has(id)) throw new Error(`${g.manifest.title} is already running`)
-    const build = buildOf(g) ?? g.manifest.builds[0]
-    if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
-    const runner = st.runner ?? NATIVE_PLUGIN_ID
-    const plugin = plugins.get(runner)
-    if (!plugin?.launch) throw new Error(`${g.manifest.title} needs the plugin ${runner}, which is not installed`)
-    const info = plugins.list().find((p) => p.id === runner)
-    if (info && !info.enabled) throw new Error(`${g.manifest.title} runs through ${info.name}, which is disabled`)
+    // The launch scenario is resolved again: the manifest may have changed since the install,
+    // or a required plugin may have been installed or removed. The installed platform stays.
+    await plugins.refresh()
+    const installedBuilds = st.platform ? g.manifest.builds.filter((b) => b.platform === st.platform) : g.manifest.builds
+    const plan = plugins.resolve({ builds: installedBuilds })
+    if (!plan.ok) throw new Error(noPlanMessage(g.manifest.title, plan))
+    const plugin = plugins.get(plan.pluginId)
+    if (!plugin?.launch) throw new Error(`${plan.pluginName} cannot start games`)
+    const L = plan.launch
     const vars = { ...dirs, installDir: st.path }
+    // Required plugins first (LP_WINE, WINEPREFIX…), then the scenario's own variables.
+    const env: Record<string, string> = {}
+    for (const rid of L.requires) {
+      const rp = plugins.get(rid)
+      if (rp?.environment) Object.assign(env, await rp.environment({ game: g.manifest, installDir: st.path }, plugins.context(rid, L.overrides[rid])))
+    }
+    for (const [k, v] of Object.entries(L.env)) env[k] = expandVars(v, vars)
     const proc = await plugin.launch(
-      { game: g.manifest, build, installDir: st.path, args: build.args?.map((a) => expandVars(a, vars)) ?? [] },
-      plugins.context(runner)
+      {
+        game: g.manifest,
+        build: plan.build,
+        installDir: st.path,
+        executable: L.executable,
+        args: L.args.map((a) => expandVars(a, vars)),
+        env,
+        ...(L.cwd ? { cwd: join(st.path, L.cwd) } : {})
+      },
+      plugins.context(plan.pluginId, L.overrides[plan.pluginId])
     )
     running.set(id, proc)
     runningChanged()
@@ -607,6 +623,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (plan.ok) return ''
     if (!plan.platforms.length) return `${title} has no builds to install`
     const blocked = plan.blocked[0]
+    if (plan.missing?.length) return `${title} needs ${plan.missing.map((alts) => alts.join(' or ')).join(', ')}: install a plugin that provides it`
     if (blocked?.reason === 'disabled') return `${title} needs the ${blocked.pluginName} plugin, which is disabled`
     if (blocked) return `${title} needs ${blocked.pluginName}: ${blocked.message ?? 'it is not available'}`
     return `${title} is made for ${plan.platforms.map(platformName).join(', ')}: install a plugin that runs it`

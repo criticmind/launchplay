@@ -94,6 +94,65 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
     expect((await again.getSettings()).plugins['launchplay.wine'].config).toMatchObject({ binary: wine, desktop: { enabled: true } })
   })
 
+  it('runs a game script directly with the environment of the plugins it requires', async () => {
+    const wine = await fakeProgram('wine64')
+    await api.updatePluginConfig('launchplay.wine', { binary: wine })
+    const os = process.platform === 'darwin' ? 'macos' : 'linux'
+    const root = join(tmp.path, 'remote', 'scripted')
+    await mkdir(root, { recursive: true })
+    // The game's own launcher script calls Wine itself; here it records what it was given.
+    await writeFile(join(root, 'run.sh'), '#!/bin/sh\nprintf "%s\\n" "$@" "LP_WINE=$LP_WINE" "WINEPREFIX=$WINEPREFIX" "DESKTOP=$LP_WINE_DESKTOP" "MODE=$MODE" "PWD=$(pwd)" > "$0.out"\n')
+    await writeFile(join(root, 'poster.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    await writeFile(
+      join(root, 'manifest.json'),
+      JSON.stringify({
+        id: 'test.scripted',
+        title: 'Scripted',
+        media: { poster: 'poster.svg' },
+        builds: [
+          {
+            platform: 'windows',
+            install: 'file',
+            version: '1.0',
+            url: 'run.sh',
+            // A single-file install keeps the file under the build's executable name.
+            executable: 'run.sh',
+            args: ['--super'],
+            launch: {
+              [os]: {
+                requires: [['wine', 'whisky']],
+                runner: 'direct',
+                executable: 'run.sh',
+                args: '--option=100 "{installDir}"',
+                env: { MODE: 'fast' },
+                cwd: '.',
+                plugins: { wine: { config: { 'desktop.enabled': true, 'desktop.size': '1280x720', binary: '/tmp/not-allowed' } } }
+              }
+            }
+          }
+        ]
+      })
+    )
+    await writeFile(join(root, 'catalog.json'), JSON.stringify({ id: 'cat-scripted', name: 'S', games: [{ id: 'test.scripted', manifest: 'manifest.json' }] }))
+    const src = await api.addCatalog(pathToFileURL(join(root, 'catalog.json')).href)
+    const g = await api.addFromCatalog(src.id, 'test.scripted')
+    expect(g.run).toMatchObject({ ok: true, pluginId: 'launchplay.native', launch: { direct: true, requires: ['launchplay.wine'] } })
+    await installAndRun('test.scripted')
+    const dir = join(tmp.path, 'Games', 'test.scripted')
+    const out = (await readFile(join(dir, 'run.sh.out'), 'utf8')).trim().split('\n')
+    expect(out).toEqual([
+      '--option=100',
+      dir,
+      `LP_WINE=${wine}`,
+      `WINEPREFIX=${join(tmp.path, 'data', 'plugin-data', 'launchplay.wine', 'prefixes', 'test.scripted')}`,
+      'DESKTOP=1280x720',
+      'MODE=fast',
+      `PWD=${dir}`
+    ])
+    // The per-game override applied to this game only.
+    expect((await api.getSettings()).plugins['launchplay.wine'].config).toMatchObject({ binary: wine, desktop: { enabled: false } })
+  })
+
   it('says which driver is missing, and installs an external emulator plugin', async () => {
     const g = await catalogWith('sega-genesis', 'sonic.md')
     expect(g.run).toEqual({ ok: false, platforms: ['sega-genesis'], blocked: [] })
@@ -110,7 +169,7 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
 
     await api.removePlugin(info.id)
     expect((await api.listPlugins()).map((p) => p.id)).not.toContain(info.id)
-    await expect(api.launch(g.manifest.id)).rejects.toThrow(/not installed/)
+    await expect(api.launch(g.manifest.id)).rejects.toThrow(/install a plugin that runs it/)
   })
 
   it('lists a broken external plugin with its error', async () => {

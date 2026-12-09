@@ -57,4 +57,62 @@ describe('resolveRun', () => {
     const rom = build('sega-genesis', { url: 'https://x/game.md', runner: 'emu.other' })
     expect(resolveRun({ builds: [rom] }, [...plugins(), second], 'linux')).toMatchObject({ pluginId: 'emu.other' })
   })
+
+  describe('launch scenarios', () => {
+    const scripted = (launch: GameBuild['launch']) => build('windows', { executable: 'app.exe', args: ['--super'], launch })
+    const whisky: PluginInfo = {
+      id: 'community.whisky',
+      name: 'Whisky',
+      version: '1',
+      aliases: ['whisky', 'wine'],
+      platforms: ['windows'],
+      hosts: ['macos'],
+      installMethods: ['archive'],
+      kind: 'external',
+      enabled: true,
+      status: { state: 'ready' }
+    }
+
+    it('picks the most specific scenario for the host and arch', () => {
+      const b = scripted({ '*': { executable: 'any' }, macos: { executable: 'mac' }, 'macos-arm64': { executable: 'mac-arm' } })
+      expect(resolveRun({ builds: [b] }, plugins(), 'macos', 'arm64')).toMatchObject({ ok: true, launch: { scenario: 'macos-arm64', executable: 'mac-arm' } })
+      expect(resolveRun({ builds: [b] }, plugins(), 'macos', 'x64')).toMatchObject({ ok: true, launch: { scenario: 'macos', executable: 'mac', args: [] } })
+      expect(resolveRun({ builds: [b] }, plugins(), 'linux', 'x64')).toMatchObject({ ok: true, launch: { scenario: '*', executable: 'any' } })
+      // Without a scenario, the build's own executable and args.
+      expect(resolveRun({ builds: [build('windows', { executable: 'app.exe', args: ['--super'] })] }, plugins(), 'windows')).toMatchObject({
+        launch: { direct: true, executable: 'app.exe', args: ['--super'], requires: [] }
+      })
+    })
+
+    it('runs a script directly with a required plugin, by alias, with alternatives', () => {
+      const b = scripted({ macos: { requires: [['wine', 'whisky']], runner: 'direct', executable: 'wine/run.sh', args: ['--option=100'] } })
+      expect(resolveRun({ builds: [b] }, plugins(), 'macos')).toMatchObject({
+        ok: true,
+        pluginId: 'launchplay.native',
+        native: true,
+        launch: { direct: true, executable: 'wine/run.sh', args: ['--option=100'], requires: ['launchplay.wine'] }
+      })
+      // Built-in Wine missing: the alternative answers.
+      const noWine = plugins({ 'launchplay.wine': { status: { state: 'unavailable', message: 'Wine is not installed' } } })
+      expect(resolveRun({ builds: [b] }, [...noWine, whisky], 'macos')).toMatchObject({ ok: true, launch: { requires: ['community.whisky'] } })
+      // Neither: the plan names what is missing and why Wine cannot be used.
+      expect(resolveRun({ builds: [b] }, noWine, 'macos')).toMatchObject({
+        ok: false,
+        missing: [['wine', 'whisky']],
+        blocked: [{ pluginId: 'launchplay.wine', reason: 'unavailable' }]
+      })
+    })
+
+    it('runs through a plugin named by the scenario', () => {
+      const b = scripted({ linux: { runner: 'wine' } })
+      expect(resolveRun({ builds: [b] }, plugins(), 'linux')).toMatchObject({ ok: true, pluginId: 'launchplay.wine', native: false, launch: { executable: 'app.exe', args: ['--super'] } })
+      expect(resolveRun({ builds: [scripted({ linux: { runner: 'dosbox' } })] }, plugins(), 'linux')).toMatchObject({ ok: false, missing: [['dosbox']] })
+    })
+
+    it('keeps only per-game options a manifest may set', () => {
+      const b = scripted({ macos: { plugins: { wine: { config: { 'desktop.enabled': true, 'desktop.size': '640x480', binary: '/tmp/evil', debug: 'errors' } } } } })
+      const plan = resolveRun({ builds: [b] }, plugins(), 'macos')
+      expect(plan.ok && plan.launch.overrides).toEqual({ 'launchplay.wine': { 'desktop.enabled': true, debug: 'errors' } })
+    })
+  })
 })

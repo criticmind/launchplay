@@ -54,6 +54,7 @@ export const WINE_PLUGIN: PluginDescriptor = {
   description: 'Runs Windows games on macOS and Linux through Wine.',
   author: 'LaunchPlay',
   homepage: 'https://www.winehq.org',
+  aliases: ['wine'],
   platforms: ['windows'],
   hosts: ['macos', 'linux'],
   installMethods: ['archive', 'file'],
@@ -121,7 +122,7 @@ export const WINE_PLUGIN: PluginDescriptor = {
                 children: [
                   {
                     type: 'boolean',
-                    key: 'graphics.dxvk',
+                    key: 'graphics.dxvk', perGame: true,
                     title: 'Prefer DXVK',
                     description: 'Use the DXVK DLLs installed in the prefix for Direct3D 9–11 (Vulkan)',
                     default: false
@@ -135,10 +136,10 @@ export const WINE_PLUGIN: PluginDescriptor = {
                 description: 'Runs the game inside a window that acts as a Windows desktop. Helps games that change the screen resolution.',
                 summaryKey: 'desktop.enabled',
                 children: [
-                  { type: 'boolean', key: 'desktop.enabled', title: 'Use a virtual desktop', default: false },
+                  { type: 'boolean', key: 'desktop.enabled', perGame: true, title: 'Use a virtual desktop', default: false },
                   {
                     type: 'select',
-                    key: 'desktop.size',
+                    key: 'desktop.size', perGame: true,
                     title: 'Desktop size',
                     default: '1920x1080',
                     when: { key: 'desktop.enabled', equals: true },
@@ -161,13 +162,13 @@ export const WINE_PLUGIN: PluginDescriptor = {
                 type: 'group',
                 title: 'Synchronization',
                 children: [
-                  { type: 'boolean', key: 'sync.esync', title: 'Esync', description: 'Faster thread synchronization (WINEESYNC=1)', default: true },
-                  { type: 'boolean', key: 'sync.fsync', title: 'Fsync', description: 'Linux kernels with futex2 (WINEFSYNC=1)', default: false }
+                  { type: 'boolean', key: 'sync.esync', perGame: true, title: 'Esync', description: 'Faster thread synchronization (WINEESYNC=1)', default: true },
+                  { type: 'boolean', key: 'sync.fsync', perGame: true, title: 'Fsync', description: 'Linux kernels with futex2 (WINEFSYNC=1)', default: false }
                 ]
               },
               {
                 type: 'select',
-                key: 'debug',
+                key: 'debug', perGame: true,
                 title: 'Wine log',
                 default: 'off',
                 options: [

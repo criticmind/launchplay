@@ -20,6 +20,11 @@ export interface LauncherPlugin {
   install?(job: InstallJob, ctx: PluginContext): Promise<void>
   /** Starts the installed game and resolves once its process is running. Required for runner plugins. */
   launch?(job: LaunchJob, ctx: PluginContext): Promise<RunningGame>
+  /**
+   * Environment this plugin gives a game that `requires` it, e.g. LP_WINE (the Wine binary) and
+   * WINEPREFIX, so a game's own script can call it. Optional; runner plugins apply theirs themselves.
+   */
+  environment?(job: { game: GameManifest; installDir: string }, ctx: PluginContext): Promise<Record<string, string>>
   /** Cleans up what the plugin keeps outside the install folder (e.g. a Wine prefix). Optional. */
   uninstall?(job: { game: GameManifest; installDir: string }, ctx: PluginContext): Promise<void>
   /** Metadata plugins: searches the plugin's sources for a game (docs/metadata.md). */
@@ -63,6 +68,12 @@ export interface LaunchJob {
   game: GameManifest
   build: GameBuild
   installDir: string
-  /** build.args with {home}, {appData}, {documents} and {installDir} substituted. */
+  /** What to start, relative to installDir: the launch scenario's executable or the build's. */
+  executable: string
+  /** Scenario (or build) args with {home}, {appData}, {documents} and {installDir} substituted. */
   args: string[]
+  /** Environment from the required plugins and the scenario, to add to the process environment. */
+  env: Record<string, string>
+  /** Absolute working folder, when the scenario sets one. */
+  cwd?: string
 }

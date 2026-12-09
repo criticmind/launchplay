@@ -1,5 +1,4 @@
 import { Download, Heart, Loader2, Play, Puzzle, RefreshCw } from 'lucide-react'
-import { NATIVE_PLUGIN_ID } from '../../../shared/builtin-plugins'
 import { platformName } from '../../../shared/plugins'
 import type { LibraryGame } from '../../../shared/types'
 import { bytes } from '../format'
@@ -102,36 +101,40 @@ export function FavoriteButton({ game, variant = 'glass' }: { game: LibraryGame;
  */
 export function RunNote({ game }: { game: LibraryGame }) {
   const { navigate, plugins } = useStore()
-  const st = game.state.install
   const run = game.run
   const open = (id?: string) => navigate(id ? { page: 'plugin', id } : { page: 'settings' })
-  const installedWith = st.kind === 'installed' || st.kind === 'update-available' ? st.runner : undefined
+  const nameOf = (id: string) => t(plugins.find((p) => p.id === id)?.name ?? id)
 
-  if (installedWith && installedWith !== NATIVE_PLUGIN_ID) {
-    const name = plugins.find((p) => p.id === installedWith)?.name ?? installedWith
-    return (
-      <button className="run-note" onClick={() => open(installedWith)}>
-        <Puzzle size={14} /> {t('Runs through {plugin}', { plugin: t(name) })}
-      </button>
-    )
-  }
-  if (!run || installedWith || st.kind === 'installing') return null
-  if (run.ok)
+  if (!run || game.state.install.kind === 'installing') return null
+  if (run.ok) {
+    // A game's own script that needs a plugin (e.g. calls Wine itself).
+    if (run.launch.requires.length)
+      return (
+        <button className="run-note" onClick={() => open(run.launch.requires[0])}>
+          <Puzzle size={14} /> {t('Starts with its own launcher, uses {plugin}', { plugin: run.launch.requires.map(nameOf).join(', ') })}
+        </button>
+      )
     return run.native ? null : (
       <button className="run-note" onClick={() => open(run.pluginId)}>
         <Puzzle size={14} /> {t('Made for {platform}, runs through {plugin}', { platform: platformName(run.build.platform), plugin: t(run.pluginName) })}
       </button>
     )
+  }
   if (!run.platforms.length) return null
   const blocked = run.blocked[0]
-  const text = !blocked
-    ? t('Made for {platform}. Install a plugin that runs games for it.', { platform: run.platforms.map(platformName).join(', ') })
-    : blocked.reason === 'disabled'
+  const needs = run.missing?.map((alts) => alts.map(capitalize).join(` ${t('or')} `)).join(', ')
+  const text = blocked
+    ? blocked.reason === 'disabled'
       ? t('Needs the {plugin} plugin, which is turned off.', { plugin: t(blocked.pluginName) })
       : `${t(blocked.pluginName)}: ${t(blocked.message ?? 'not available')}`
+    : needs
+      ? t('Needs {plugin}. Install a plugin that provides it.', { plugin: needs })
+      : t('Made for {platform}. Install a plugin that runs games for it.', { platform: run.platforms.map(platformName).join(', ') })
   return (
     <button className="run-note warn" onClick={() => open(blocked?.pluginId)}>
       <Puzzle size={14} /> {text} <span className="run-note-action">{blocked ? t('Set up') : t('Plugins')}</span>
     </button>
   )
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

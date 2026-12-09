@@ -49,9 +49,4 @@ export function parseEnv(lines: unknown): Record<string, string> {
   return out
 }
 
-/** Splits a command line into words; double and single quotes group words. */
-export function splitCommand(line: string): string[] {
-  const out: string[] = []
-  for (const m of line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) out.push(m[1] ?? m[2] ?? m[3])
-  return out
-}
+export { splitCommand } from '../../shared/command'
