@@ -15,7 +15,8 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import type { LibraryGame, SaveBackup } from '../../../shared/types'
 import { api, errorText } from '../api'
-import { FavoriteButton, PrimaryAction, UpdateButton } from '../components/GameActions'
+import { platformName } from '../../../shared/plugins'
+import { FavoriteButton, PrimaryAction, RunNote, UpdateButton } from '../components/GameActions'
 import { Menu, Modal, Segmented, Toggle } from '../components/ui'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
 import { buildOf } from '../platform'
@@ -155,6 +156,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
                 )}
               />
             </div>
+            <RunNote game={g} />
           </div>
           <div className="detail-stats">
             <div className="stat">
@@ -265,7 +267,8 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
                 value={<code className="wrap">{st.manifestUrl === 'local:' ? `games/${m.id}/manifest.json (${t('created on import')})` : st.manifestUrl}</code>}
               />
               {st.importedFrom && <Row label={t('Added from disk')} value={<code className="wrap">{st.importedFrom.path}</code>} />}
-              <Row label={t('Builds')} value={m.builds.length ? m.builds.map((b) => `${b.platform} ${b.version}`).join(' · ') : t('none')} />
+              <Row label={t('Builds')} value={m.builds.length ? m.builds.map((b) => `${platformName(b.platform)} ${b.version}`).join(' · ') : t('none')} />
+              {g.run?.ok && !installed && <Row label={t('Will run through')} value={t(g.run.pluginName)} />}
               <Row label={t('Added to library')} value={date(st.addedAt)} />
             </div>
           </div>

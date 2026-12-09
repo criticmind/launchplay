@@ -10,6 +10,7 @@ import { Friends } from './pages/Friends'
 import { GameDetail } from './pages/GameDetail'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
+import { PluginPage } from './pages/PluginPage'
 import { SettingsPage } from './pages/Settings'
 import { language, setLanguage, systemLanguage } from './i18n'
 import { useStore } from './store'
@@ -57,6 +58,7 @@ export function App() {
         {route.page === 'catalogs' && <Catalogs selected={route.id} />}
         {route.page === 'friends' && <Friends />}
         {route.page === 'settings' && <SettingsPage />}
+        {route.page === 'plugin' && <PluginPage key={`${route.id}/${route.sub ?? ''}`} id={route.id} sub={route.sub} />}
       </main>
       <DropZone />
       <ImportDialog />

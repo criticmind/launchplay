@@ -90,7 +90,7 @@ export function Sidebar() {
           ]}
           trigger={(open) => <Item icon={<Plus size={18} />} label={t('Add game')} active={false} onClick={open} />}
         />
-        <Item icon={<Settings size={18} />} label={t('Settings')} active={is('settings')} onClick={() => navigate({ page: 'settings' })} />
+        <Item icon={<Settings size={18} />} label={t('Settings')} active={is('settings') || is('plugin')} onClick={() => navigate({ page: 'settings' })} />
       </div>
     </aside>
   )

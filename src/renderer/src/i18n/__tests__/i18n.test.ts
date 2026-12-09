@@ -6,6 +6,7 @@ import { en } from '../en'
 import { ru } from '../ru'
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url))
+const PLUGIN_STRINGS = ['../../../../shared/builtin-plugins.ts', '../../../../main/plugins/wine.ts'].map((p) => fileURLToPath(new URL(p, import.meta.url)))
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -36,7 +37,8 @@ describe('translations', () => {
   })
 
   it('has no Russian strings that the UI no longer uses', () => {
-    const all = sources(SRC)
+    // Built-in plugins' option titles and status messages are translated by the UI too.
+    const all = [...sources(SRC), ...PLUGIN_STRINGS]
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n')
     expect(Object.keys(ru).filter((k) => !all.includes(`'${k}'`))).toEqual([])

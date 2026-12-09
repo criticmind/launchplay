@@ -1549,6 +1549,205 @@ input.native:focus {
   opacity: 0.4;
 }
 
+/* ───────── Plugins and schema-driven settings ───────── */
+
+:root {
+  --warn: #ff9f0a;
+}
+.settings-row.clickable {
+  cursor: pointer;
+}
+.settings-row.clickable:hover {
+  background: var(--hover);
+}
+.settings-row .chevron {
+  color: var(--text-3);
+  flex: none;
+}
+.settings-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.settings-row textarea.native {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--text);
+  font: 13px/1.45 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  resize: vertical;
+}
+.settings-row textarea.native:focus {
+  outline: 2px solid var(--accent);
+}
+input.native.wide {
+  width: 260px;
+}
+input.native[type='number'] {
+  width: 90px;
+}
+.settings-value .placeholder {
+  color: var(--text-3);
+}
+.settings-value .path-value {
+  max-width: 320px;
+}
+.settings-summary {
+  color: var(--text-2);
+}
+.settings-section.nested {
+  margin-bottom: 18px;
+}
+.settings-tabs {
+  margin-bottom: 30px;
+}
+.settings-tabbar {
+  margin-bottom: 18px;
+}
+.settings-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 8px 0 14px;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 18px -8px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.crumbs .crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.crumbs button:not(.icon-btn) {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.crumbs button:not(.icon-btn):hover {
+  color: var(--accent);
+}
+.crumbs > span,
+.crumbs .crumb > span {
+  color: var(--text);
+  font-weight: 600;
+}
+.page-sub {
+  color: var(--text-2);
+  margin: 0;
+}
+.plugin-page .page-head {
+  flex-direction: column;
+  gap: 6px;
+}
+.plugin-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.plugin-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #bf5af2));
+  flex: none;
+}
+.plugin-title {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-title h1 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.plugin-meta {
+  color: var(--text-2);
+  font-size: 13px;
+  margin-top: 2px;
+}
+.plugin-desc {
+  color: var(--text-2);
+  margin: 0 0 22px;
+  max-width: 640px;
+  line-height: 1.5;
+}
+.plugin-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.plugin-row-name svg {
+  color: var(--accent);
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-pill.ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.status-pill.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.status-pill.error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.status-pill.off {
+  color: var(--text-2);
+  background: var(--fill);
+}
+.status-note.unavailable {
+  color: var(--warn);
+}
+.status-note.error {
+  color: var(--danger);
+}
+.run-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(20px) saturate(1.6);
+  text-align: left;
+}
+.run-note:hover {
+  background: rgba(0, 0, 0, 0.45);
+}
+.run-note.warn svg {
+  color: var(--warn);
+}
+.run-note-action {
+  font-weight: 700;
+  color: var(--warn);
+  margin-left: 4px;
+}
+
 /* ───────── Catalogs ───────── */
 
 .add-catalog {
