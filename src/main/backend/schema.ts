@@ -83,6 +83,9 @@ export function parseCatalog(data: unknown, url: string): Catalog {
 }
 
 const PLATFORMS: Platform[] = ['macos', 'windows', 'linux']
+/** Any platform id: a desktop OS or another system ("dos", "sega-genesis", "ps1"). */
+const PLATFORM_ID = /^[a-z0-9][a-z0-9-]{0,39}$/
+const PLUGIN_ID = /^[a-z0-9][a-z0-9._-]{1,63}$/
 
 export function parseManifest(data: unknown, url: string): GameManifest {
   if (!isObj(data)) throw new SchemaError('Manifest: expected a JSON object')
@@ -97,12 +100,16 @@ export function parseManifest(data: unknown, url: string): GameManifest {
 
   const builds: GameBuild[] = []
   for (const b of Array.isArray(data.builds) ? data.builds : []) {
-    if (!isObj(b) || !PLATFORMS.includes(b.platform as Platform)) continue
+    if (!isObj(b) || typeof b.platform !== 'string' || !PLATFORM_ID.test(b.platform)) continue
     const bUrl = optStr(b, 'url')
     const executable = optStr(b, 'executable')
     if (!bUrl || !executable) continue
+    const install = optStr(b, 'install')
+    const runner = optStr(b, 'runner')
     builds.push({
-      platform: b.platform as Platform,
+      platform: b.platform,
+      ...(install && PLATFORM_ID.test(install) ? { install } : {}),
+      ...(runner && PLUGIN_ID.test(runner) ? { runner } : {}),
       arch: (['x64', 'arm64', 'universal'] as const).find((a) => a === b.arch),
       version: optStr(b, 'version') ?? '1.0',
       url: resolveUrl(bUrl, url),

@@ -11,7 +11,8 @@ macOS `~/Library/Application Support/LaunchPlay`, Windows `%APPDATA%\LaunchPlay`
 
 ```
 LaunchPlay/
-├── settings.json                  # AppSettings without catalogs: theme, paths, save policy, downloads
+├── settings.json                  # AppSettings without catalogs: theme, paths, save policy, downloads,
+│                                  #   plugins: { <id>: { enabled, config } } (only changed values)
 ├── library.json                   # index: [{ id, addedAt }] for ordering and fast startup
 ├── catalogs/
 │   └── <catalogId>/
@@ -34,6 +35,10 @@ LaunchPlay/
 │       └── <backupId>/            # backupId = ISO time, e.g. 2026-12-06T20-49-00-123Z
 │           ├── backup.json        # SaveBackup + roots: the save locations it was taken from
 │           └── files/<n>/         # files matched by the n-th save location, relative to its root
+├── plugins/
+│   └── <pluginId>/plugin.json     # installed external plugins (docs/plugins.md)
+├── plugin-data/
+│   └── <pluginId>/                # a plugin's own files, e.g. launchplay.wine/prefixes/<gameId>
 ├── downloads/                     # temporary archives, removed after extraction
 └── peers/                         # reserved for P2P (keys, friends), empty for now
 ```
@@ -49,7 +54,7 @@ Games themselves are installed separately, so they can live on another drive:
 
 ## Installing and launching
 
-- **Builds.** The launcher picks the manifest build for the current OS (exact `arch`, then `universal`, then any). Supported formats: `.zip`, `.tar`/`.tar.gz`/`.tgz`/`.tar.xz`/`.tar.bz2`, or a single executable file. `.7z`, `.rar` and installers (`.dmg`, `.msi`, `.pkg`, …) are rejected with a clear message.
+- **Builds and plugins.** Every build is installed and run by a plugin: builds for the current OS by the built-in native plugin, others (Windows games on macOS/Linux, ROMs) by a plugin for their platform, such as Wine or an emulator. The launcher prefers a build for the current OS (exact `arch`, then `universal`, then any), then builds that an installed plugin can run; see [plugins.md](plugins.md). `install.runner` and `install.platform` in `state.json` record which plugin installed the game. Supported formats: `.zip`, `.tar`/`.tar.gz`/`.tgz`/`.tar.xz`/`.tar.bz2`, or a single executable file. `.7z`, `.rar` and installers (`.dmg`, `.msi`, `.pkg`, …) are rejected with a clear message.
 - **Install.** The build is downloaded into `downloads/` (speed limit and number of parallel downloads come from `settings.downloads`), checked against `sha256` when the manifest has one, unpacked into `<libraryPath>/<id>.installing/` and only then moved to `<libraryPath>/<id>/`. When an archive wraps everything in one folder and `executable` is inside it, the folder is unwrapped. The executable gets `chmod +x` on macOS and Linux. An install interrupted by quitting starts over.
 - **Updates.** When a refreshed manifest has a different build version than the installed one, the game shows **Update**; updating reinstalls the new build in place.
 - **Launch.** `build.executable` is started from the install folder with `build.args`, where `{home}`, `{appData}`, `{documents}` and `{installDir}` are substituted. A macOS `.app` is started with `open -W`; `.bat`/`.cmd` on Windows through `cmd.exe`. The launcher tracks the process: `lastPlayedAt` is set on start and exit, and the session length is added to `playtimeMinutes`. With `launch.minimizeOnLaunch` the window is minimized while a game runs.
@@ -91,7 +96,7 @@ Uninstall, save backups, favorites and playtime then work the same as for any ot
 
 - Catalog: [`examples/catalog.example.json`](examples/catalog.example.json), a list of games with links to their manifests. `title`, `poster` and `genres` on an entry are optional; when they are missing, the launcher reads them from the game's manifest while syncing.
 - Links in a catalog are resolved against the catalog URL, and links in a manifest against the manifest URL, so relative paths work (`"manifest": "games/foo/manifest.json"`, `"poster": "poster.jpg"`). Supported links: `https://`, `http://` and `file://`; a catalog can also be added by a local path.
-- Documents are validated on fetch. A catalog needs `games[].id` and `games[].manifest`; a manifest needs `id`, `title` and `media.poster` (`hero` falls back to the poster). The manifest `id` must match the catalog entry. Builds without a known `platform`, `url` or `executable` are dropped.
+- Documents are validated on fetch. A catalog needs `games[].id` and `games[].manifest`; a manifest needs `id`, `title` and `media.poster` (`hero` falls back to the poster). The manifest `id` must match the catalog entry. Builds without a `platform` id, `url` or `executable` are dropped. `install` (`archive` | `file`) and `runner` (a plugin id) are optional; see [plugins.md](plugins.md).
 - A working example is the demo catalog in this repository: [`catalog/demo`](../catalog/demo) (`https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/demo/catalog.json`).
 - Game manifest: [`examples/manifest.example.json`](examples/manifest.example.json): description, genres, developer, media, per-platform builds and save paths.
 

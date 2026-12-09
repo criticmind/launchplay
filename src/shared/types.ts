@@ -10,6 +10,8 @@
  *     never game binaries through a server.
  */
 
+import type { InstallMethod, PluginSettings, RunPlan } from './plugins'
+
 export type ISODate = string
 export type Url = string
 /** Stable id, reverse-DNS style is recommended: "dev.studio.game-name". */
@@ -88,17 +90,30 @@ export interface GameMedia {
   accentColor?: string
 }
 
+/** Desktop OS: where the launcher runs, and the native platforms of games. */
 export type Platform = 'macos' | 'windows' | 'linux'
 
 export interface GameBuild {
-  platform: Platform
+  /**
+   * The system the build is made for: a desktop OS, or any other platform id such as
+   * "dos", "sega-genesis" or "ps1" (see PLATFORM_NAMES in plugins.ts). Builds for another
+   * system than the host run through a plugin that supports it (Wine, an emulator).
+   */
+  platform: Platform | (string & {})
+  /**
+   * How to install it: "archive" (unpack .zip/.tar), "file" (keep the single downloaded file:
+   * an executable, a ROM, a disc image) or a method a plugin adds. Default: guessed from the URL.
+   */
+  install?: InstallMethod
+  /** Id of the plugin preferred for this build, when several could run it. */
+  runner?: string
   arch?: 'x64' | 'arm64' | 'universal'
   version: string
   /** Archive or installer. Can be a GitHub release asset, HTTP URL, or later a magnet/P2P link. */
   url: Url
   sizeBytes: number
   sha256?: string
-  /** Executable path relative to the install folder. */
+  /** Executable (or ROM / disc image for emulators) relative to the install folder. */
   executable: string
   args?: string[]
 }
@@ -114,8 +129,14 @@ export interface SaveLocation {
 export type InstallState =
   | { kind: 'not-installed' }
   | { kind: 'installing'; progress: number; bytesPerSec?: number }
-  | { kind: 'installed'; version: string; path: string; sizeBytes: number; installedAt: ISODate }
-  | { kind: 'update-available'; version: string; latest: string; path: string; sizeBytes: number; installedAt: ISODate }
+  | ({ kind: 'installed'; version: string; path: string; sizeBytes: number; installedAt: ISODate } & InstalledWith)
+  | ({ kind: 'update-available'; version: string; latest: string; path: string; sizeBytes: number; installedAt: ISODate } & InstalledWith)
+
+/** Which plugin installed the game and for which platform, so it launches the same way. Absent: native. */
+export interface InstalledWith {
+  runner?: string
+  platform?: string
+}
 
 /** games/<id>/state.json — user-specific state for one game. */
 export interface GameState {
@@ -139,6 +160,8 @@ export interface GameState {
 export interface LibraryGame {
   manifest: GameManifest
   state: GameState
+  /** How the game installs and runs on this machine (which build, which plugin). Set by the backend. */
+  run?: RunPlan
 }
 
 /* ───────────────────────── Local: import from disk ───────────────────────── */
@@ -231,6 +254,12 @@ export interface AppSettings {
     displayName: string
     shareLibraryWithFriends: boolean
   }
+  /**
+   * Every installed plugin's state and options, keyed by plugin id. This is the global
+   * settings context that plugins read each other's configuration from. Changed through
+   * setPluginEnabled / updatePluginConfig, never through updateSettings.
+   */
+  plugins: Record<string, PluginSettings>
 }
 
 /* ───────────────────────── Future: P2P sharing (types only) ───────────────────────── */

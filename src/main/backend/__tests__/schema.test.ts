@@ -54,12 +54,24 @@ describe('parseManifest', () => {
         media: { poster: 'p.jpg' },
         builds: [
           { platform: 'linux', url: 'a.zip', executable: 'a', version: '1.0', sizeBytes: 10 },
-          { platform: 'amiga', url: 'b.zip', executable: 'b' },
+          { platform: 'Not a platform!', url: 'b.zip', executable: 'b' },
           { platform: 'windows', url: 'c.zip' }
         ]
       },
       base
     )
     expect(m.builds).toEqual([{ platform: 'linux', arch: undefined, version: '1.0', url: 'https://x.dev/games/a/a.zip', sizeBytes: 10, sha256: undefined, executable: 'a', args: undefined }])
+  })
+  it('accepts other platforms, install methods and preferred runners', () => {
+    const m = parseManifest(
+      {
+        id: 'a',
+        title: 'A',
+        media: { poster: 'p.jpg' },
+        builds: [{ platform: 'sega-genesis', install: 'file', runner: 'community.retroarch-genesis', url: 'rom.md', executable: 'rom.md' }]
+      },
+      base
+    )
+    expect(m.builds[0]).toMatchObject({ platform: 'sega-genesis', install: 'file', runner: 'community.retroarch-genesis' })
   })
 })

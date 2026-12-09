@@ -4,10 +4,11 @@ import { API_CHANNEL, API_EVENT_CHANNEL, type ApiEvent, type LaunchPlayApi } fro
 const methods = [
   'listGames', 'getGame', 'setFavorite', 'setHidden', 'removeFromLibrary',
   'install', 'uninstall', 'launch', 'revealInFolder',
-  'inspectImport', 'importGame', 'pickImportPath', 'pickFolder', 'revealPath',
+  'inspectImport', 'importGame', 'pickImportPath', 'pickFolder', 'pickFile', 'revealPath',
   'saveLocations', 'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
   'listCatalogs', 'addCatalog', 'syncCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
   'getSettings', 'updateSettings', 'setTheme',
+  'listPlugins', 'setPluginEnabled', 'updatePluginConfig', 'installPlugin', 'removePlugin', 'refreshPlugins',
   'listFriends', 'platform'
 ] as const satisfies readonly Exclude<keyof LaunchPlayApi, 'onEvent'>[]
 

@@ -10,6 +10,7 @@ import type {
   SaveBackup,
   ThemePreference
 } from './types'
+import type { PluginInfo } from './plugins'
 
 /**
  * Bridge between the renderer (UI) and the main process (disk, downloads, processes).
@@ -38,6 +39,8 @@ export interface LaunchPlayApi {
   pickImportPath(kind: 'file' | 'folder'): Promise<string | null>
   /** Native folder picker (Electron only), e.g. for the library folder. Returns null when cancelled. */
   pickFolder(title: string): Promise<string | null>
+  /** Native file picker (Electron only), e.g. for a path option of a plugin. Returns null when cancelled. */
+  pickFile(title: string, extensions?: string[]): Promise<string | null>
   /** Shows a file or folder in the system file manager. */
   revealPath(path: string): Promise<void>
 
@@ -64,6 +67,17 @@ export interface LaunchPlayApi {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   setTheme(theme: ThemePreference): Promise<void>
 
+  // Plugins: installers/runners for other platforms (docs/plugins.md)
+  listPlugins(): Promise<PluginInfo[]>
+  setPluginEnabled(id: string, enabled: boolean): Promise<PluginInfo>
+  /** Changes options by dotted key ({"desktop.enabled": true}); null resets one to its default. Checked against the plugin's schema. */
+  updatePluginConfig(id: string, patch: Record<string, unknown>): Promise<PluginInfo>
+  /** Installs an external plugin from a folder with plugin.json (or the file itself); replaces one with the same id. */
+  installPlugin(path: string): Promise<PluginInfo>
+  removePlugin(id: string): Promise<void>
+  /** Re-checks plugins (e.g. after installing Wine). */
+  refreshPlugins(): Promise<PluginInfo[]>
+
   // Friends (future P2P; mock only)
   listFriends(): Promise<Friend[]>
 
@@ -83,6 +97,8 @@ export type ApiEvent =
   | { type: 'running-changed'; running: GameId[] }
   /** Save backups of a game changed (backup made after a session, before uninstall, …). */
   | { type: 'saves-changed'; id: GameId }
+  /** Plugins were installed, removed, enabled, configured or re-checked. */
+  | { type: 'plugins-changed'; plugins: PluginInfo[] }
   /** A background install finished; `error` is set when it failed. */
   | { type: 'install-finished'; id: GameId; error?: string }
 

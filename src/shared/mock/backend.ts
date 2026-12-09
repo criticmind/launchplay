@@ -1,6 +1,9 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
 import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../types'
 import { detectKind, parseName, slugify } from '../naming'
+import { resolveRun, type PluginInfo } from '../plugins'
+import { applyPatch, resolveConfig } from '../settings-schema'
+import { mockPlugins } from './plugins'
 import { makeArt, styleForTitle } from './art'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor } from './fixtures'
 
@@ -22,7 +25,28 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const emit = (e: ApiEvent) => listeners.forEach((l) => l(e))
-  const toGame = (s: GameState): LibraryGame => ({ manifest: manifests.get(s.id)!, state: structuredClone(s) })
+  let plugins: PluginInfo[] = mockPlugins(currentPlatform())
+  const pluginSettings = () => {
+    const out: AppSettings['plugins'] = {}
+    for (const p of plugins) out[p.id] = { enabled: p.enabled, config: resolveConfig(p.settings, settings.plugins[p.id]?.config) }
+    return out
+  }
+  const fullSettings = (): AppSettings => structuredClone({ ...settings, catalogs, plugins: pluginSettings() })
+  const pluginsChanged = (id?: string) => {
+    emit({ type: 'plugins-changed', plugins: structuredClone(plugins) })
+    emit({ type: 'settings-changed', settings: fullSettings() })
+    emit({ type: 'library-changed' })
+    return structuredClone(plugins.find((p) => p.id === id)!)
+  }
+  const mustPlugin = (id: string) => {
+    const p = plugins.find((x) => x.id === id)
+    if (!p) throw new Error(`Plugin ${id} is not installed`)
+    return p
+  }
+  const toGame = (s: GameState): LibraryGame => {
+    const manifest = manifests.get(s.id)!
+    return { manifest, state: structuredClone(s), run: resolveRun(manifest, plugins, currentPlatform()) }
+  }
   const must = (id: string) => {
     const s = states.get(id)
     if (!s) throw new Error(`Game ${id} is not in the library`)
@@ -108,6 +132,10 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   }
 
   function currentPlatform(): 'macos' | 'windows' | 'linux' {
+    if (platform === 'web' && typeof navigator !== 'undefined') {
+      const ua = navigator.userAgent
+      return /Windows/i.test(ua) ? 'windows' : /Mac/i.test(ua) ? 'macos' : 'linux'
+    }
     const p = platform === 'web' ? (typeof navigator !== 'undefined' ? navigator.platform.toLowerCase() : '') : platform
     return p.startsWith('win') ? 'windows' : p.startsWith('darwin') || p.startsWith('mac') ? 'macos' : 'linux'
   }
@@ -141,6 +169,8 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
 
     async install(id) {
       const s = must(id)
+      const run = toGame(s).run
+      if (run && !run.ok) throw new Error('No plugin can run this game here')
       s.install = { kind: 'installing', progress: 0 }
       runInstall(id)
       return changed(s)
@@ -235,6 +265,10 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       await delay(200)
       return '~/Games/LaunchPlay'
     },
+    async pickFile() {
+      await delay(200)
+      return '/usr/local/bin/wine64'
+    },
     async revealPath() {},
 
     async saveLocations(id) {
@@ -320,15 +354,43 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     },
 
     async getSettings() {
-      return structuredClone({ ...settings, catalogs })
+      return fullSettings()
     },
     async updateSettings(patch) {
-      settings = { ...settings, ...patch }
-      emit({ type: 'settings-changed', settings })
-      return structuredClone(settings)
+      const { plugins: _own, ...rest } = patch
+      settings = { ...settings, ...rest }
+      emit({ type: 'settings-changed', settings: fullSettings() })
+      return fullSettings()
     },
     async setTheme(theme) {
       settings = { ...settings, theme }
+    },
+
+    async listPlugins() {
+      return structuredClone(plugins)
+    },
+    async setPluginEnabled(id, enabled) {
+      const p = mustPlugin(id)
+      if (p.required && !enabled) throw new Error('The native plugin cannot be disabled')
+      p.enabled = enabled
+      return pluginsChanged(id)
+    },
+    async updatePluginConfig(id, patch) {
+      const p = mustPlugin(id)
+      const cur = settings.plugins[id] ?? { enabled: p.enabled, config: {} }
+      settings = { ...settings, plugins: { ...settings.plugins, [id]: { ...cur, config: applyPatch(p.settings, cur.config, patch) } } }
+      return pluginsChanged(id)
+    },
+    async installPlugin() {
+      throw new Error('Installing plugins needs the desktop app')
+    },
+    async removePlugin(id) {
+      if (mustPlugin(id).kind === 'builtin') throw new Error('Built-in plugins cannot be removed; disable them instead')
+      plugins = plugins.filter((p) => p.id !== id)
+      pluginsChanged()
+    },
+    async refreshPlugins() {
+      return structuredClone(plugins)
     },
 
     async listFriends() {

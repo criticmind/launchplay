@@ -1,0 +1,80 @@
+{
+  "schema": "launchplay.plugin/v1",
+  "id": "community.retroarch-genesis",
+  "name": "Sega Genesis (RetroArch)",
+  "version": "1.0.0",
+  "description": "Runs Sega Genesis / Mega Drive and Master System ROMs with RetroArch and the Genesis Plus GX core.",
+  "author": "LaunchPlay examples",
+  "homepage": "https://www.retroarch.com",
+  "platforms": ["sega-genesis", "sega-master-system"],
+  "hosts": ["macos", "linux", "windows"],
+  "install": ["file", "archive"],
+  "run": {
+    "command": [
+      "{config.retroarch}",
+      "retroarch",
+      "/Applications/RetroArch.app/Contents/MacOS/RetroArch",
+      "C:\\RetroArch-Win64\\retroarch.exe"
+    ],
+    "args": [
+      { "if": "core", "args": ["-L", "{config.core}"] },
+      { "if": "fullscreen", "args": ["--fullscreen"] },
+      { "if": "config", "args": ["--appendconfig", "{config.config}"] },
+      "{config.extraArgs}",
+      "{game}"
+    ]
+  },
+  "settings": {
+    "version": 1,
+    "children": [
+      {
+        "type": "group",
+        "title": "RetroArch",
+        "children": [
+          {
+            "type": "path",
+            "key": "retroarch",
+            "title": "RetroArch executable",
+            "description": "Leave empty to find it in PATH or the default install folder",
+            "pick": "file"
+          },
+          {
+            "type": "path",
+            "key": "core",
+            "title": "Genesis Plus GX core",
+            "description": "The genesis_plus_gx_libretro file from RetroArch's cores folder",
+            "pick": "file"
+          }
+        ]
+      },
+      {
+        "type": "group",
+        "title": "Video",
+        "children": [
+          { "type": "boolean", "key": "fullscreen", "title": "Fullscreen", "default": true },
+          {
+            "type": "page",
+            "id": "advanced",
+            "title": "Advanced",
+            "children": [
+              {
+                "type": "path",
+                "key": "config",
+                "title": "Extra config file",
+                "description": "Appended to RetroArch's config (--appendconfig)",
+                "pick": "file"
+              },
+              {
+                "type": "list",
+                "key": "extraArgs",
+                "title": "Extra arguments",
+                "description": "One argument per line",
+                "placeholder": "--verbose"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

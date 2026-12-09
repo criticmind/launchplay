@@ -418,5 +418,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   social: {
     displayName: 'Дмитрий',
     shareLibraryWithFriends: false
-  }
+  },
+  plugins: {}
 }

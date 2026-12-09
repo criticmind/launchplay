@@ -1,9 +1,13 @@
 import { join } from 'node:path'
 import type { AppSettings } from '../../shared/types'
+import type { StoredPluginSettings } from '../plugins/registry'
 import type { Storage } from './storage'
 
-/** Persisted part of AppSettings; catalogs are stored per catalog in catalogs/<id>/source.json. */
-export type StoredSettings = Omit<AppSettings, 'catalogs'>
+/**
+ * Persisted part of AppSettings; catalogs are stored per catalog in catalogs/<id>/source.json.
+ * Plugins keep only what the user changed; defaults come from their schemas.
+ */
+export type StoredSettings = Omit<AppSettings, 'catalogs' | 'plugins'> & { plugins: StoredPluginSettings }
 
 export function defaultSettings(storage: Storage, home: string, language: AppSettings['language'] = 'en'): StoredSettings {
   return {
@@ -14,7 +18,8 @@ export function defaultSettings(storage: Storage, home: string, language: AppSet
     saves: { backupBeforeUninstall: true, autoBackupAfterSession: true, restoreOnInstall: 'ask', keepBackups: 10 },
     launch: { minimizeOnLaunch: true, closeToTray: false, startAtLogin: false },
     downloads: { maxConcurrent: 2, limitKbps: null },
-    social: { displayName: '', shareLibraryWithFriends: false }
+    social: { displayName: '', shareLibraryWithFriends: false },
+    plugins: {}
   }
 }
 
@@ -30,7 +35,8 @@ export async function loadSettings(storage: Storage, home: string, language?: Ap
     saves: { ...d.saves, ...s.saves },
     launch: { ...d.launch, ...s.launch },
     downloads: { ...d.downloads, ...s.downloads },
-    social: { ...d.social, ...s.social }
+    social: { ...d.social, ...s.social },
+    plugins: s.plugins && typeof s.plugins === 'object' ? s.plugins : {}
   }
 }
 

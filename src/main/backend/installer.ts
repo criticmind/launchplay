@@ -20,6 +20,15 @@ export function buildFormat(name: string): BuildFormat {
   return 'file'
 }
 
+/** Format to install a build with: its install method, or a guess from the file name. */
+export function formatFor(build: Pick<GameBuild, 'install'>, name: string): BuildFormat {
+  if (build.install === 'file') return 'file'
+  const guess = buildFormat(name)
+  if (build.install === 'archive' && guess === 'file') throw new Error(`Not a supported archive: ${name}. Use .zip or .tar.gz.`)
+  if (build.install && build.install !== 'archive') throw new Error(`Unknown install method "${build.install}"`)
+  return guess
+}
+
 export interface InstallProgress {
   /** 0..1 over download + unpack. */
   progress: number
@@ -37,11 +46,13 @@ export async function installBuild(opts: {
   installDir: string
   signal?: AbortSignal
   limitBps?: number | null
+  /** Check build.sha256 when the manifest has it. Default: true. */
+  verify?: boolean
   onProgress?: (p: InstallProgress) => void
 }): Promise<void> {
   const { build, installDir } = opts
   const name = decodeURIComponent(basename(new URL(build.url).pathname)) || 'build'
-  const format = buildFormat(name)
+  const format = formatFor(build, name)
   const archive = join(opts.downloadsDir, `${Date.now()}-${name}`)
   const staging = `${installDir}.installing`
   let lastTick = { t: Date.now(), bytes: 0 }
@@ -61,7 +72,7 @@ export async function installBuild(opts: {
         opts.onProgress?.({ progress: size ? Math.min(0.9, (received / size) * 0.9) : 0, bytesPerSec: speed })
       }
     })
-    if (build.sha256 && /^[a-f0-9]{64}$/i.test(build.sha256)) {
+    if (opts.verify !== false && build.sha256 && /^[a-f0-9]{64}$/i.test(build.sha256)) {
       const actual = await sha256File(archive)
       if (actual.toLowerCase() !== build.sha256.toLowerCase()) throw new Error(`Checksum mismatch for ${name}`)
     }

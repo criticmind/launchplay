@@ -3,14 +3,19 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ApiEvent, LaunchPlayApi } from '../../shared/api'
 import { pickBuild, toPlatform } from '../../shared/builds'
+import { NATIVE_PLUGIN_ID } from '../../shared/builtin-plugins'
+import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { FRIENDS } from '../../shared/mock/fixtures'
 import { detectKind, parseName, slugify } from '../../shared/naming'
 import type { AppSettings, GameBuild, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../../shared/types'
 import { Catalogs } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
-import { buildFormat, installBuild } from './installer'
-import { launchGame, type RunningGame } from './launcher'
+import { buildFormat, formatFor, installBuild } from './installer'
+import type { RunningGame } from './launcher'
+import { nativePlugin } from '../plugins/native'
+import { PluginRegistry } from '../plugins/registry'
+import { winePlugin } from '../plugins/wine'
 import { cacheManifestMedia, mediaUrl } from './media'
 import { fetchJson, type Fetcher } from './net'
 import { defaultDirs, expandVars, type KnownDirs } from './paths'
@@ -68,21 +73,40 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const pendingAdds = new Map<string, Promise<LibraryGame>>()
   const running = new Map<string, RunningGame>()
   const installQueue: string[] = []
-  const queued = new Map<string, { build: GameBuild; previous: GameState['install']; restoreSaves: boolean }>()
+  const queued = new Map<string, { build: GameBuild; pluginId: string; previous: GameState['install']; restoreSaves: boolean }>()
   const activeInstalls = new Set<string>()
   const listeners = new Set<(e: ApiEvent) => void>()
   let settings: StoredSettings
 
+  const plugins = new PluginRegistry({
+    storage,
+    builtins: [nativePlugin, winePlugin],
+    host: { platform: opts.platform, os: platform, arch: opts.arch ?? process.arch, dirs },
+    stored: () => settings.plugins,
+    async save(next) {
+      settings = { ...settings, plugins: next }
+      await saveSettings(storage, settings)
+    },
+    appSettings: () => fullSettings()
+  })
+
   const emit = (e: ApiEvent) => listeners.forEach((l) => l(e))
-  const clone = (g: LibraryGame): LibraryGame => structuredClone(g)
-  const fullSettings = (): AppSettings => structuredClone({ ...settings, catalogs: catalogs.list() })
+  const clone = (g: LibraryGame): LibraryGame => ({ ...structuredClone(g), run: plugins.resolve(g.manifest) })
+  const fullSettings = (): AppSettings => structuredClone({ ...settings, catalogs: catalogs.list(), plugins: plugins.settingsObject() })
   const must = (id: string) => {
     const g = games.get(id)
     if (!g) throw new Error(`Game ${id} is not in the library`)
     return g
   }
   const statePath = (id: string) => join(storage.gameDir(id), 'state.json')
-  const buildOf = (g: LibraryGame): GameBuild | undefined => pickBuild(g.manifest, platform, opts.arch)
+  /** The build an installed game came from (same platform), or the one that would be installed now. */
+  const buildOf = (g: LibraryGame): GameBuild | undefined => {
+    const st = g.state.install
+    if ((st.kind === 'installed' || st.kind === 'update-available') && st.platform)
+      return orderBuilds(g.manifest.builds.filter((b) => b.platform === st.platform), platform, opts.arch)[0]
+    const plan = plugins.resolve(g.manifest)
+    return plan.ok ? plan.build : pickBuild(g.manifest, platform, opts.arch)
+  }
   const insideLibrary = (p: string) => resolve(p).startsWith(resolve(settings.libraryPath) + sep)
 
   async function saveIndex() {
@@ -111,6 +135,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   async function load() {
     settings = await loadSettings(storage, dirs.home, await opts.language?.())
     await catalogs.load()
+    await plugins.load()
     // Directories are the source of truth; library.json only keeps the order.
     const index = (await storage.readJson<LibraryIndex>(storage.path('library.json'))) ?? []
     const order = new Map(index.map((e, i) => [e.id, i]))
@@ -206,13 +231,13 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /* ───────────── Install queue ───────────── */
 
-  function queueInstall(id: string, build: GameBuild, restoreSaves: boolean) {
+  function queueInstall(id: string, build: GameBuild, pluginId: string, restoreSaves: boolean) {
     const g = must(id)
     if (g.state.install.kind === 'installing') return
     const previous = g.state.install
     g.state.install = { kind: 'installing', progress: 0 }
     void saveState(g)
-    queued.set(id, { build, previous, restoreSaves })
+    queued.set(id, { build, pluginId, previous, restoreSaves })
     installQueue.push(id)
     pumpInstalls()
   }
@@ -224,20 +249,23 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       queued.delete(id)
       if (!job || !games.has(id)) continue
       activeInstalls.add(id)
-      void runInstall(id, job.build, job.previous, job.restoreSaves).finally(() => {
+      void runInstall(id, job.build, job.pluginId, job.previous, job.restoreSaves).finally(() => {
         activeInstalls.delete(id)
         pumpInstalls()
       })
     }
   }
 
-  async function runInstall(id: string, build: GameBuild, previous: GameState['install'], restoreSaves: boolean) {
+  async function runInstall(id: string, build: GameBuild, pluginId: string, previous: GameState['install'], restoreSaves: boolean) {
     const g = must(id)
     const installDir = join(settings.libraryPath, safeSegment(id))
     let lastEmit = 0
     try {
+      const plugin = plugins.get(pluginId)
+      if (!plugin) throw new Error(`Plugin ${pluginId} is not installed`)
       await mkdir(settings.libraryPath, { recursive: true })
-      await installBuild({
+      await plugin.install({
+        game: g.manifest,
         fetcher: opts.fetch,
         build,
         downloadsDir: storage.path('downloads'),
@@ -251,8 +279,16 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
             emit({ type: 'game-updated', game: clone(g) })
           }
         }
-      })
-      g.state.install = { kind: 'installed', version: build.version, path: installDir, sizeBytes: await pathSize(installDir), installedAt: new Date().toISOString() }
+      }, plugins.context(pluginId))
+      g.state.install = {
+        kind: 'installed',
+        version: build.version,
+        path: installDir,
+        sizeBytes: await pathSize(installDir),
+        installedAt: new Date().toISOString(),
+        runner: pluginId,
+        platform: build.platform
+      }
       await saveState(g)
       if (restoreSaves) await restoreLatest(id)
       emit({ type: 'install-finished', id })
@@ -278,13 +314,16 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (running.has(id)) throw new Error(`${g.manifest.title} is already running`)
     const build = buildOf(g) ?? g.manifest.builds[0]
     if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
+    const runner = st.runner ?? NATIVE_PLUGIN_ID
+    const plugin = plugins.get(runner)
+    if (!plugin) throw new Error(`${g.manifest.title} needs the plugin ${runner}, which is not installed`)
+    const info = plugins.list().find((p) => p.id === runner)
+    if (info && !info.enabled) throw new Error(`${g.manifest.title} runs through ${info.name}, which is disabled`)
     const vars = { ...dirs, installDir: st.path }
-    const proc = await launchGame({
-      installDir: st.path,
-      executable: build.executable,
-      args: build.args?.map((a) => expandVars(a, vars)),
-      platform: opts.platform
-    })
+    const proc = await plugin.launch(
+      { game: g.manifest, build, installDir: st.path, args: build.args?.map((a) => expandVars(a, vars)) ?? [] },
+      plugins.context(runner)
+    )
     running.set(id, proc)
     runningChanged()
     g.state.lastPlayedAt = new Date(proc.startedAt).toISOString()
@@ -481,6 +520,26 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (latest) await restore(id, latest.id).catch((e) => console.warn(`[saves] restore ${id}: ${(e as Error).message}`))
   }
 
+  /* ───────────── Plugins ───────────── */
+
+  /** Tells the UI: the plugin list, the global settings (plugin options) and run plans all changed. */
+  function pluginsChanged(id?: string) {
+    const list = plugins.list()
+    emit({ type: 'plugins-changed', plugins: list })
+    emit({ type: 'settings-changed', settings: fullSettings() })
+    emit({ type: 'library-changed' })
+    return list.find((p) => p.id === id)!
+  }
+
+  function noPlanMessage(title: string, plan: RunPlan): string {
+    if (plan.ok) return ''
+    if (!plan.platforms.length) return `${title} has no builds to install`
+    const blocked = plan.blocked[0]
+    if (blocked?.reason === 'disabled') return `${title} needs the ${blocked.pluginName} plugin, which is disabled`
+    if (blocked) return `${title} needs ${blocked.pluginName}: ${blocked.message ?? 'it is not available'}`
+    return `${title} is made for ${plan.platforms.map(platformName).join(', ')}: install a plugin that runs it`
+  }
+
   /* ───────────── API ───────────── */
 
   const ready = load().then(() => {
@@ -523,10 +582,26 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     async install(id, installOpts) {
       const g = must(id)
       if (g.state.install.kind === 'installing') return clone(g)
-      const build = buildOf(g)
+      // Re-check plugins first: Wine may have been installed since the last check.
+      await plugins.refresh()
+      const st = g.state.install
+      let build: GameBuild | undefined
+      let pluginId: string | undefined
+      if ((st.kind === 'installed' || st.kind === 'update-available') && st.runner) {
+        // An update keeps the platform and plugin the game was installed with.
+        const info = plugins.list().find((p) => p.id === st.runner)
+        if (!info?.enabled) throw new Error(`${g.manifest.title} was installed with ${info?.name ?? st.runner}, which is ${info ? 'disabled' : 'not installed'}`)
+        build = buildOf(g)
+        pluginId = st.runner
+      } else {
+        const plan = plugins.resolve(g.manifest)
+        if (!plan.ok) throw new Error(noPlanMessage(g.manifest.title, plan))
+        build = plan.build
+        pluginId = plan.pluginId
+      }
       if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
-      buildFormat(new URL(build.url).pathname)
-      queueInstall(id, build, Boolean(installOpts?.restoreSaves))
+      formatFor(build, new URL(build.url).pathname)
+      queueInstall(id, build, pluginId, Boolean(installOpts?.restoreSaves))
       return clone(g)
     },
     async uninstall(id, { backupSaves }) {
@@ -538,6 +613,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       if (st.kind === 'installed' || st.kind === 'update-available') {
         // Never delete files outside the library folder (games registered in place).
         if (insideLibrary(st.path)) await storage.remove(st.path)
+        const runner = st.runner ? plugins.get(st.runner) : undefined
+        await runner?.uninstall?.({ game: g.manifest, installDir: st.path }, plugins.context(st.runner!)).catch((e) => console.warn(`[plugins] uninstall ${id}: ${(e as Error).message}`))
       }
       g.state.install = { kind: 'not-installed' }
       return saveState(g)
@@ -648,7 +725,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return fullSettings()
     },
     async updateSettings(patch) {
-      const { catalogs: _ignored, dataPath: _fixed, ...rest } = patch
+      const { catalogs: _ignored, dataPath: _fixed, plugins: _own, ...rest } = patch
       settings = { ...settings, ...rest }
       await saveSettings(storage, settings)
       const s = fullSettings()
@@ -658,6 +735,35 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     },
     async setTheme(theme) {
       await api.updateSettings({ theme })
+    },
+
+    async pickFile() {
+      return null // handled by the Electron main process
+    },
+
+    async listPlugins() {
+      return plugins.list()
+    },
+    async setPluginEnabled(id, enabled) {
+      await plugins.setEnabled(id, enabled)
+      return pluginsChanged(id)
+    },
+    async updatePluginConfig(id, patch) {
+      await plugins.updateConfig(id, patch)
+      return pluginsChanged(id)
+    },
+    async installPlugin(path) {
+      const info = await plugins.installFrom(path)
+      return pluginsChanged(info.id)
+    },
+    async removePlugin(id) {
+      await plugins.remove(id)
+      pluginsChanged()
+    },
+    async refreshPlugins() {
+      await plugins.refresh()
+      pluginsChanged()
+      return plugins.list()
     },
 
     async listFriends() {
