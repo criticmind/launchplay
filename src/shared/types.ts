@@ -47,6 +47,16 @@ export interface CatalogPreview {
   connectedId?: string
 }
 
+/** A catalog game looked at before adding it (previewCatalogGame): its metadata and how it would run here. */
+export interface CatalogGamePreview {
+  catalogId: string
+  manifest: GameManifest
+  /** Build and plugin that would install and run it on this machine. */
+  run: RunPlan
+  /** Whether that build runs a setup step (installer, script) after downloading. */
+  setup: boolean
+}
+
 /** A catalog listed by another catalog (the `catalogs` array of the document). */
 export interface CatalogRef {
   url: Url
@@ -93,6 +103,8 @@ export interface CatalogEntry {
   genres?: string[]
   /** Security scan claims made by the catalog. Never verified by LaunchPlay. */
   security?: SecurityClaim[]
+  /** Why the game's metadata could not be read on the last sync; it is tried again on the next one. */
+  unresolved?: string
   /** sha256 of the game's builds, read while syncing, so claims can be matched before the game is added. */
   buildHashes?: string[]
 }
@@ -207,6 +219,12 @@ export interface GameBuild {
    * See docs/plugins.md, "Launch scenarios".
    */
   launch?: Record<string, LaunchScenario>
+  /**
+   * Setup that runs once after the build is downloaded and unpacked, by host like `launch`:
+   * an installer (setup.exe /S), a script (scripts/install.sh) or anything else that must run
+   * before the first start. Same fields as a launch scenario; the setup must exit with code 0.
+   */
+  setup?: Record<string, LaunchScenario>
   arch?: 'x64' | 'arm64' | 'universal'
   version: string
   /** Archive or installer. Can be a GitHub release asset, HTTP URL, or later a magnet/P2P link. */
@@ -254,7 +272,7 @@ export interface SaveLocation {
 
 export type InstallState =
   | { kind: 'not-installed' }
-  | { kind: 'installing'; progress: number; bytesPerSec?: number }
+  | { kind: 'installing'; progress: number; bytesPerSec?: number; /** "setup" while the build's setup runs. */ step?: 'download' | 'setup' }
   | ({ kind: 'installed'; version: string; path: string; sizeBytes: number; installedAt: ISODate } & InstalledWith)
   | ({ kind: 'update-available'; version: string; latest: string; path: string; sizeBytes: number; installedAt: ISODate } & InstalledWith)
 

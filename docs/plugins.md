@@ -88,6 +88,27 @@ A run script can then be as simple as `"$LP_WINE" ../app.exe "$@"`.
 
 **Aliases.** A plugin lists the names it answers to in `aliases` (built-in Wine: `wine`). A Whisky or CrossOver plugin would declare `"aliases": ["whisky", "wine"]`, so manifests that ask for `wine` accept it.
 
+## Setup after install
+
+Some games need something to run once after their files are downloaded: an installer (`setup.exe /S`), a script that unpacks data or registers runtimes, `winetricks`. A build lists it in `setup`, by host, with the same keys and fields as `launch`:
+
+```yaml
+builds:
+  - platform: windows
+    url: setup-files.zip
+    executable: Game/game.exe
+    setup:
+      windows: { executable: setup.exe, args: "/S /D={installDir}\\Game" }
+      linux:   { runner: wine, executable: setup.exe, args: "/S" }
+      macos:   { requires: [wine], runner: direct, executable: scripts/install-mac.sh, args: ["{installDir}"] }
+```
+
+- The setup runs from the install folder once the build is downloaded and unpacked, before the game counts as installed (the game shows **Running setup…**). It is resolved like a launch scenario: `requires`, `runner` (`direct`, a plugin, or chosen by the build's platform), `env`, `cwd` and `plugins` all work.
+- It must exit with code 0. Otherwise the install fails with "Setup … exited with code N" and the game stays not installed. A setup script is made executable first on macOS and Linux.
+- An installer should put the game inside `{installDir}` (as above), so `executable` can find it and uninstall removes it.
+- A build with no `setup` entry for this host just installs as before. Updates run the setup again.
+- The game preview in a catalog says "runs its setup after downloading" when the chosen build has one.
+
 ## The plugin interface
 
 ```ts
@@ -200,6 +221,6 @@ When read, stored values are checked against the schema and missing ones get the
 - Plugins with code (a JavaScript entry point) and plugins from catalogs.
 - Per-game option overrides set by the user in the UI (manifests can already set `perGame` options).
 - Launch options: several ways to start one game (editor, safe mode, server) behind the Play button.
-- Setup steps after install (vcredist, .NET, `winetricks` into the prefix).
+- Ready-made setup recipes (vcredist, .NET, `winetricks` into the prefix) instead of a script per game.
 - Save backups inside a Wine prefix: `{appData}` in a Windows save path still means the host folder.
-- The `installer` method (running a setup program inside a prefix).
+- The `installer` method as an install format of its own (today an installer runs as a `setup` step).

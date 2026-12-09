@@ -65,8 +65,7 @@ export async function cacheImage(storage: Storage, fetcher: Fetcher, url: string
  * Caches all images of a manifest into games/<id>/media/ and returns a copy whose
  * links point to the local files. Images that fail to download keep their remote URL.
  */
-export async function cacheManifestMedia(storage: Storage, fetcher: Fetcher, manifest: GameManifest): Promise<GameManifest> {
-  const dir = join(storage.gameDir(manifest.id), 'media')
+export async function cacheManifestMedia(storage: Storage, fetcher: Fetcher, manifest: GameManifest, dir = join(storage.gameDir(manifest.id), 'media')): Promise<GameManifest> {
   const m = manifest.media
   const [poster, hero, logo, screenshots, videos] = await Promise.all([
     cacheImage(storage, fetcher, m.poster, dir, 'poster'),

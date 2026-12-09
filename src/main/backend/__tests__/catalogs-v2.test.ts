@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { summarizeSecurity } from '../../../shared/security'
+import type { ApiEvent } from '../../../shared/api'
 import { Catalogs } from '../catalogs'
 import { createDiskBackend, type DiskBackend } from '../disk'
 import { Storage } from '../storage'
@@ -128,7 +129,10 @@ describe('catalog index', () => {
 
     const folder = await api.addFromCatalog(src.id, 'io.parcelpunk.neon-courier')
     expect(folder.state.manifestUrl).toMatch(/catalog\/test\/games\/neon-courier\/meta\.yaml$/)
-    expect(folder.manifest.builds.find((b) => b.platform === 'linux')?.url).toMatch(/games\/neon-courier\/demo-game\.sh$/)
+    expect(folder.manifest.builds.find((b) => b.platform === 'linux')).toMatchObject({
+      url: expect.stringMatching(/games\/neon-courier\/game\.zip$/),
+      setup: { '*': { executable: 'setup.sh', args: ['{installDir}'] } }
+    })
     expect(folder.manifest.security?.[0].result).toBe('warning')
 
     const gh = await api.addFromCatalog(src.id, 'com.emberfall.ashen-crown')
@@ -206,4 +210,79 @@ describe('catalog index', () => {
     expect(cat?.games[0]).toEqual({ id: 'x.y', ref: { kind: 'manifest', url: 'https://x/m.json' }, title: 'XY' })
     await expect(readFile(join(data, 'catalogs', 'old', 'source.json'))).rejects.toThrow(/ENOENT/)
   })
+
+  it('previews a catalog game without adding it', async () => {
+    const api = make()
+    await api.ready
+    const src = await api.addCatalog(TEST_CATALOG)
+    const p = await api.previewCatalogGame(src.id, 'io.parcelpunk.neon-courier')
+    expect(p.manifest.title).toBe('Neon Courier')
+    expect(p.manifest.media.poster).toMatch(/^lp-media:\/\/local\/cache\/previews\/games\/io\.parcelpunk\.neon-courier\//)
+    expect(p.run).toMatchObject({ ok: true, build: { platform: 'linux' } })
+    expect(p.setup).toBe(true)
+    expect(await api.listGames()).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('runs the setup step after unpacking, and fails the install when it fails', async () => {
+    const api = createDiskBackend({ dataDir: join(tmp.path, 'data'), platform: process.platform, arch: process.arch, fetch: repoFetch, syncAfterMs: Infinity, refreshTickMs: 0, dirs: { home: tmp.path, appData: join(tmp.path, 'appdata'), documents: tmp.path } })
+    backends.push(api)
+    await api.ready
+    await api.updateSettings({ libraryPath: join(tmp.path, 'Games') })
+    const events: ApiEvent[] = []
+    api.onEvent((e) => events.push(e))
+    const src = await api.addCatalog(TEST_CATALOG)
+    await api.addFromCatalog(src.id, 'io.parcelpunk.neon-courier')
+    await api.install('io.parcelpunk.neon-courier')
+    await waitFor(() => events.some((e) => e.type === 'install-finished'))
+    expect(events.find((e) => e.type === 'install-finished')).toEqual({ type: 'install-finished', id: 'io.parcelpunk.neon-courier' })
+    expect(events.some((e) => e.type === 'game-updated' && e.game.state.install.kind === 'installing' && e.game.state.install.step === 'setup')).toBe(true)
+    const dir = join(tmp.path, 'Games', 'io.parcelpunk.neon-courier')
+    expect(await readFile(join(dir, 'setup-done.txt'), 'utf8')).toMatch(/Neon Courier set up/)
+
+    // A setup that exits with an error fails the install and leaves the game not installed.
+    const root = join(tmp.path, 'remote')
+    await mkdir(root, { recursive: true })
+    await writeFile(join(root, 'fail.sh'), '#!/bin/sh\nexit 3\n')
+    await writeFile(join(root, 'poster.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    const platform = process.platform === 'darwin' ? 'macos' : 'linux'
+    await writeFile(
+      join(root, 'catalog.json'),
+      JSON.stringify({
+        source: { id: 'failing', name: 'Failing' },
+        games: [{ id: 'test.failing', game: { title: 'Failing', media: { poster: 'poster.svg' }, builds: [{ platform, version: '1', url: 'fail.sh', install: 'file', executable: 'fail.sh', setup: { '*': { executable: 'fail.sh' } } }] } }]
+      })
+    )
+    const failing = await api.addCatalog(join(root, 'catalog.json'))
+    await api.addFromCatalog(failing.id, 'test.failing')
+    events.length = 0
+    await api.install('test.failing')
+    await waitFor(() => events.some((e) => e.type === 'install-finished'))
+    expect(events.find((e) => e.type === 'install-finished')).toMatchObject({ id: 'test.failing', error: expect.stringMatching(/exited with code 3/) })
+    expect((await api.getGame('test.failing'))?.state.install.kind).toBe('not-installed')
+  })
+
+  it('reads games again whose metadata could not be read', async () => {
+    const root = join(tmp.path, 'remote')
+    await mkdir(join(root, 'game'), { recursive: true })
+    await writeFile(join(root, 'catalog.yaml'), 'source: { name: Later }\ngames:\n  - { id: x.later, folder: game }\n')
+    const catalogs = new Catalogs(new Storage(join(tmp.path, 'data')), fileFetch)
+    await catalogs.load()
+    const src = await catalogs.add(join(root, 'catalog.yaml'))
+    expect(catalogs.get(src.id)?.games[0]).toMatchObject({ title: 'x.later', unresolved: expect.stringMatching(/No meta\.json/) })
+    await writeFile(join(root, 'game', 'meta.yaml'), 'title: Later Game\nmedia: { poster: p.png }\n')
+    // A background refresh: the catalog file did not change, but the game is read again.
+    await catalogs.sync(src.id)
+    const [entry] = catalogs.get(src.id)!.games
+    expect(entry.title).toBe('Later Game')
+    expect(entry.unresolved).toBeUndefined()
+    catalogs.close()
+  })
 })
+
+async function waitFor(check: () => boolean, ms = 10_000) {
+  const start = Date.now()
+  while (!check()) {
+    if (Date.now() - start > ms) throw new Error('Timed out')
+    await new Promise((r) => setTimeout(r, 20))
+  }
+}

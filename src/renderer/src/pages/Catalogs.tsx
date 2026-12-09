@@ -1,7 +1,9 @@
 import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Send, Server, Trash2, User, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { summarizeSecurity } from '../../../shared/security'
-import type { Catalog, CatalogInfo, CatalogLink, CatalogPreview, CatalogRef, CatalogSource } from '../../../shared/types'
+import type { Catalog, CatalogEntry, CatalogInfo, CatalogLink, CatalogPreview, CatalogRef, CatalogSource } from '../../../shared/types'
+import { CatalogGameModal } from '../components/CatalogGameModal'
+import { Cover } from '../components/Cover'
 import { SecurityBadge } from '../components/SecurityBadge'
 import { api, DEMO_CATALOG_URL, errorText } from '../api'
 import { relativeTime } from '../format'
@@ -9,7 +11,7 @@ import { useStore } from '../store'
 import { t } from '../i18n'
 
 export function Catalogs({ selected }: { selected?: string }) {
-  const { games, navigate, toast } = useStore()
+  const { games, toast } = useStore()
   const [sources, setSources] = useState<CatalogSource[] | null>(null)
   const [active, setActive] = useState<string | undefined>(selected)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
@@ -19,6 +21,9 @@ export function Catalogs({ selected }: { selected?: string }) {
   const [syncing, setSyncing] = useState(false)
   const [pending, setPending] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<CatalogRef | null>(null)
+  const [gamePreview, setGamePreview] = useState<CatalogEntry | null>(null)
+  const closeGamePreview = useCallback(() => setGamePreview(null), [])
+  const closePreview = useCallback(() => setPreview(null), [])
 
   const reload = useCallback(async () => {
     const s = await api.listCatalogs()
@@ -196,9 +201,9 @@ export function Catalogs({ selected }: { selected?: string }) {
                 const has = inLibrary.has(e.id)
                 const busy = pending.has(e.id)
                 return (
-                  <div key={e.id} className="poster-card" onClick={() => has && navigate({ page: 'game', id: e.id })}>
+                  <div key={e.id} className="poster-card" tabIndex={0} onClick={() => setGamePreview(e)} onKeyDown={(ev) => ev.key === 'Enter' && setGamePreview(e)}>
                     <div className="poster">
-                      {e.poster && <img src={e.poster} alt="" loading="lazy" />}
+                      <Cover src={e.poster} title={e.title ?? e.id} />
                       <div className="poster-security">
                         <SecurityBadge summary={summarizeSecurity(e.security, e.buildHashes)} />
                       </div>
@@ -250,11 +255,12 @@ export function Catalogs({ selected }: { selected?: string }) {
           )}
         </>
       )}
+      {gamePreview && catalog && <CatalogGameModal catalogId={catalog.id} entry={gamePreview} onClose={closeGamePreview} />}
       {preview && (
         <CatalogPreviewModal
           catalogRef={preview}
           sources={sources ?? []}
-          onClose={() => setPreview(null)}
+          onClose={closePreview}
           onConnect={async (link) => {
             await connect(link)
             setPreview(null)
@@ -421,7 +427,7 @@ function CatalogPreviewModal({
               {data.catalog.games.map((g) => (
                 <div key={g.id} className="mini-game">
                   <div className="mini-poster">
-                    {g.poster && <img src={g.poster} alt="" loading="lazy" />}
+                    <Cover src={g.poster} title={g.title ?? g.id} />
                     <div className="poster-security">
                       <SecurityBadge summary={summarizeSecurity(g.security, g.buildHashes)} />
                     </div>
