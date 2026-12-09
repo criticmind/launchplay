@@ -70,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
 
   it('lists the built-in plugins and puts their options into the global settings', async () => {
     const list = await api.listPlugins()
-    expect(list.map((p) => p.id)).toEqual(['launchplay.native', 'launchplay.wine'])
+    expect(list.map((p) => p.id)).toEqual(['launchplay.native', 'launchplay.wine', 'launchplay.metadata'])
     const settings = await api.getSettings()
     expect(settings.plugins['launchplay.wine'].config).toMatchObject({ prefix: { mode: 'per-game' }, desktop: { enabled: false, size: '1920x1080' } })
     await expect(api.setPluginEnabled('launchplay.native', false)).rejects.toThrow(/cannot be disabled/)

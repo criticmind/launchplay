@@ -9,6 +9,7 @@ const methods = [
   'listCatalogs', 'addCatalog', 'syncCatalog', 'removeCatalog', 'getCatalog', 'addFromCatalog',
   'getSettings', 'updateSettings', 'setTheme',
   'listPlugins', 'setPluginEnabled', 'updatePluginConfig', 'installPlugin', 'removePlugin', 'refreshPlugins',
+  'searchMetadata', 'applyMetadata', 'refreshMetadata', 'unlinkMetadata',
   'listFriends', 'platform'
 ] as const satisfies readonly Exclude<keyof LaunchPlayApi, 'onEvent'>[]
 

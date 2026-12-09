@@ -5,6 +5,8 @@ import { resolveRun, type PluginInfo } from '../plugins'
 import { applyPatch, resolveConfig } from '../settings-schema'
 import { mockPlugins } from './plugins'
 import { makeArt, styleForTitle } from './art'
+import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } from '../metadata'
+import { METADATA_PLUGIN_ID } from '../builtin-plugins'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor } from './fixtures'
 
 /**
@@ -20,6 +22,8 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   const manifests = new Map<string, GameManifest>(MANIFESTS.map((m) => [m.id, m]))
   let backups: SaveBackup[] = structuredClone(SAVE_BACKUPS)
   let settings: AppSettings = structuredClone(DEFAULT_SETTINGS)
+  // The mock answers metadata searches itself (mockMetadata); give the plugin a source to show.
+  settings.plugins[METADATA_PLUGIN_ID] = { enabled: true, config: { sources: [MOCK_METADATA_SOURCE] } }
   let catalogs: CatalogSource[] = structuredClone(CATALOG_SOURCES)
   const listeners = new Set<(e: ApiEvent) => void>()
   const timers = new Map<string, ReturnType<typeof setInterval>>()
@@ -235,6 +239,13 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         },
         builds: [{ platform, version: req.version || '1.0', url: `file://${req.path}`, sizeBytes: size, executable: req.executable }]
       }
+      let picked: GameState['metadata']
+      if (req.metadata) {
+        const { candidate: c, fields, query } = req.metadata
+        Object.assign(manifest, applyMetadata(manifest, c, fields), { title: req.title, developer: manifest.developer, genres: req.genres.length ? req.genres : c.genres ?? [] })
+        if (req.poster) manifest.media.poster = req.poster
+        picked = metadataLink(c, fields, query)
+      }
       manifests.set(id, manifest)
       const now = new Date().toISOString()
       const s: GameState = {
@@ -245,6 +256,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         addedAt: now,
         favorite: req.favorite,
         playtimeMinutes: 0,
+        ...(picked ? { metadata: picked } : {}),
         install:
           req.mode === 'in-place'
             ? { kind: 'installed', version: manifest.builds[0].version, path: req.path, sizeBytes: size, installedAt: now }
@@ -393,6 +405,32 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       return structuredClone(plugins)
     },
 
+    async searchMetadata(q) {
+      await delay(450)
+      const p = mustPlugin(METADATA_PLUGIN_ID)
+      if (!p.enabled) throw new Error('No game details plugin is enabled')
+      return mockMetadata(q.query.trim() || q.gameName || '')
+    },
+    async applyMetadata(id, c, { fields, query }) {
+      await delay(300)
+      const s = must(id)
+      manifests.set(id, applyMetadata(manifests.get(id)!, c, fields))
+      s.metadata = metadataLink(c, fields, query)
+      emit({ type: 'library-changed' })
+      return changed(s)
+    },
+    async refreshMetadata(id) {
+      await delay(400)
+      const link = must(id).metadata
+      if (!link) throw new Error('The game has no linked details source')
+      return mockMetadata(link.query).results.find((r) => r.id === link.resultId) ?? null
+    },
+    async unlinkMetadata(id) {
+      const s = must(id)
+      delete s.metadata
+      return changed(s)
+    },
+
     async listFriends() {
       return structuredClone(FRIENDS)
     },
@@ -413,4 +451,64 @@ function hashStr(s: string) {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
   return h >>> 0
+}
+
+const MOCK_METADATA_SOURCE = 'https://metadata.example.com/v1/search?q={{query}}'
+
+function metadataLink(c: MetadataCandidate, fields: NonNullable<GameState['metadata']>['fields'], query: string): NonNullable<GameState['metadata']> {
+  return {
+    pluginId: METADATA_PLUGIN_ID,
+    template: c.source.template,
+    sourceName: c.source.name,
+    query,
+    resultId: c.id,
+    url: c.url,
+    title: c.title,
+    fields,
+    fetchedAt: new Date().toISOString()
+  }
+}
+
+/** Fake search results: the query's own game plus a remaster and a sequel, with generated art. */
+function mockMetadata(query: string) {
+  const title = query
+    .trim()
+    .split(/\s+/)
+    .map((w) => w[0]?.toUpperCase() + w.slice(1))
+    .join(' ')
+  const source = { template: MOCK_METADATA_SOURCE, name: 'Open Games DB', requestUrl: MOCK_METADATA_SOURCE.replace('{{query}}', encodeURIComponent(query)) }
+  const variants = [
+    { title, year: 2019, score: 0.95 },
+    { title: `${title}: Definitive Edition`, year: 2023, score: 0.7 },
+    { title: `${title} II`, year: 2025, score: 0.6 }
+  ]
+  const results: MetadataCandidate[] = title
+    ? variants.map((v, i) => {
+        const { style, seed } = styleForTitle(v.title)
+        return {
+          id: `ogdb-${metadataSlug(v.title)}`,
+          title: v.title,
+          tagline: i === 0 ? 'A hand-crafted adventure about finding your way home.' : undefined,
+          description: `${v.title} is a ${['story-driven adventure', 'remastered classic', 'sequel'][i]} released in ${v.year}. Explore, solve puzzles and uncover the secrets of a world that remembers you.`,
+          developer: ['Lantern Works', 'Lantern Works', 'Northbound Studio'][i],
+          publisher: 'Open Games',
+          releaseDate: `${v.year}-05-14`,
+          genres: [['Adventure', 'Puzzle'], ['Adventure', 'Puzzle'], ['Action', 'Adventure']][i],
+          tags: ['Singleplayer', 'Atmospheric', 'Story rich'],
+          ageRating: '12+',
+          players: { min: 1, max: 1 },
+          url: `https://metadata.example.com/games/${metadataSlug(v.title)}`,
+          media: {
+            poster: makeArt(style, 'poster', seed, v.title),
+            hero: makeArt(style, 'hero', seed),
+            screenshots: [1, 2, 3].map((n) => makeArt({ ...style, hue: style.hue + n * 14 }, 'shot', seed + n)),
+            videos: [{ title: 'Trailer', url: 'https://metadata.example.com/media/trailer.mp4', thumbnail: makeArt(style, 'shot', seed + 9) }],
+            accentColor: `hsl(${style.hue}, 70%, 50%)`
+          },
+          score: v.score,
+          source
+        }
+      })
+    : []
+  return { results: rankCandidates([results], query), sources: [{ template: MOCK_METADATA_SOURCE, name: source.name, count: results.length }] }
 }

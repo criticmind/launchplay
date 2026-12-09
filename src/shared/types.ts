@@ -10,6 +10,7 @@
  *     never game binaries through a server.
  */
 
+import type { MetadataCandidate, MetadataField, MetadataLink } from './metadata'
 import type { InstallMethod, PluginSettings, RunPlan } from './plugins'
 
 export type ISODate = string
@@ -154,6 +155,8 @@ export interface GameState {
   install: InstallState
   /** Hidden from Home and Library, but kept on disk. */
   hidden?: boolean
+  /** Where the game's details came from when they were looked up (docs/metadata.md), to refresh them. */
+  metadata?: MetadataLink
 }
 
 /** What the UI works with: manifest + local state + resolved local media paths. */
@@ -205,6 +208,12 @@ export interface ImportRequest {
   mode: 'copy' | 'in-place'
   restoreSaves: boolean
   favorite: boolean
+  /**
+   * A metadata search result the user picked: its description, art and videos are added to
+   * the game. title, developer, genres and poster of the request still win (the user saw and
+   * could edit them).
+   */
+  metadata?: { candidate: MetadataCandidate; fields: MetadataField[]; query: string }
 }
 
 /* ───────────────────────── Local: save backups ───────────────────────── */

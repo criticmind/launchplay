@@ -1,0 +1,43 @@
+{
+  "schema": "launchplay.metadata/v1",
+  "provider": {
+    "name": "LaunchPlay demo metadata",
+    "homepage": "https://github.com/criticmind/launchplay/tree/main/catalog/metadata"
+  },
+  "results": [
+    {
+      "id": "io.crumbs.pixel-kitchen",
+      "title": "Pixel Kitchen",
+      "tagline": "Chaotic co-op cooking for up to four chefs",
+      "description": "Run a tiny restaurant with friends: chop, fry and plate dishes while the kitchen falls apart around you. Local and online co-op, dozens of recipes and a campaign across food trucks, ships and space stations.",
+      "developer": "Crumbs",
+      "releaseDate": "2025-11-21",
+      "genres": [
+        "Party",
+        "Simulation"
+      ],
+      "tags": [
+        "Co-op",
+        "Online",
+        "Family"
+      ],
+      "ageRating": "3+",
+      "players": {
+        "min": 1,
+        "max": 4,
+        "online": true
+      },
+      "media": {
+        "poster": "../demo/games/pixel-kitchen/poster.jpg",
+        "hero": "../demo/games/pixel-kitchen/hero.jpg",
+        "screenshots": [
+          "../demo/games/pixel-kitchen/shot-01.jpg",
+          "../demo/games/pixel-kitchen/shot-02.jpg",
+          "../demo/games/pixel-kitchen/shot-03.jpg"
+        ],
+        "accentColor": "hsl(45, 70%, 50%)"
+      },
+      "ref": "pixel-kitchen.json"
+    }
+  ]
+}

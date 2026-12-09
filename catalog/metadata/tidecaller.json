@@ -1,0 +1,41 @@
+{
+  "schema": "launchplay.metadata/v1",
+  "provider": {
+    "name": "LaunchPlay demo metadata",
+    "homepage": "https://github.com/criticmind/launchplay/tree/main/catalog/metadata"
+  },
+  "results": [
+    {
+      "id": "dev.saltwind.tidecaller",
+      "title": "Tidecaller",
+      "tagline": "Command the tides to guide your island home",
+      "description": "A calm puzzle adventure about a lighthouse keeper who can raise and lower the sea. Reshape the coastline, rescue stranded ships and uncover the story of a sunken archipelago.",
+      "developer": "Saltwind",
+      "releaseDate": "2025-07-02",
+      "genres": [
+        "Puzzle",
+        "Adventure"
+      ],
+      "tags": [
+        "Relaxing",
+        "Family"
+      ],
+      "ageRating": "3+",
+      "players": {
+        "min": 1,
+        "max": 1
+      },
+      "media": {
+        "poster": "../demo/games/tidecaller/poster.jpg",
+        "hero": "../demo/games/tidecaller/hero.jpg",
+        "screenshots": [
+          "../demo/games/tidecaller/shot-01.jpg",
+          "../demo/games/tidecaller/shot-02.jpg",
+          "../demo/games/tidecaller/shot-03.jpg"
+        ],
+        "accentColor": "hsl(185, 70%, 50%)"
+      },
+      "ref": "tidecaller.json"
+    }
+  ]
+}

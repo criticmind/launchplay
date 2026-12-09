@@ -8,6 +8,8 @@ LaunchPlay installs and runs every game through a **plugin** (a "driver"). A gam
 
 When nothing can run a game, the game page says which platform it needs and why the plugins that could run it are not usable (disabled, or their program is not installed).
 
+Plugins can also **find game details** (titles, descriptions, art, genres) instead of, or as well as, running games: the built-in *Game details lookup* plugin does that. See [metadata.md](metadata.md).
+
 Types: [`src/shared/plugins.ts`](../src/shared/plugins.ts) (descriptors, run plans), [`src/shared/settings-schema.ts`](../src/shared/settings-schema.ts) (options), [`src/main/plugins/types.ts`](../src/main/plugins/types.ts) (the interface plugins implement).
 
 ## In the game manifest
@@ -43,13 +45,19 @@ The library sends this result with every game (`LibraryGame.run`), so the UI can
 
 ```ts
 interface LauncherPlugin {
-  descriptor: PluginDescriptor   // id, name, version, platforms, hosts, installMethods, settings
+  descriptor: PluginDescriptor   // id, name, version, provides, platforms, hosts, installMethods, settings
   check(ctx): Promise<PluginStatus>   // ready | unavailable (with a message) | unsupported-host | error
-  install(job, ctx): Promise<void>    // put the build's files into job.installDir
-  launch(job, ctx): Promise<RunningGame>
+  // runner plugins
+  install?(job, ctx): Promise<void>    // put the build's files into job.installDir
+  launch?(job, ctx): Promise<RunningGame>
   uninstall?(job, ctx): Promise<void> // clean up outside the install folder
+  // metadata plugins (docs/metadata.md)
+  searchMetadata?(query, ctx): Promise<MetadataSearchResult>
+  lookupMetadata?(link, ctx): Promise<MetadataCandidate | null>
 }
 ```
+
+`descriptor.provides` says what the plugin does: `["runner"]` (the default), `["metadata"]`, or both. Only runner plugins are considered by `resolveRun`; a metadata-only plugin has empty `platforms` and `installMethods`.
 
 The backend owns the library state, the install queue, progress events, playtime and save backups; a plugin only installs and starts. `check()` runs on startup, after the plugin's settings change, and before every install (so installing Wine while the launcher runs is noticed).
 
@@ -59,6 +67,7 @@ Every call gets a `PluginContext`:
 - `config`: this plugin's options; `configOf(id)`: another plugin's.
 - `host`: OS, arch, and the `{home}`, `{appData}`, `{documents}` folders.
 - `dataDir`: `<data>/plugin-data/<id>/`, the plugin's own folder (Wine keeps its prefixes there).
+- `fetch`: the app's fetch (system proxy, `file:` URLs).
 
 The renderer sees the same object through `getSettings()` and the `settings-changed` event.
 
@@ -68,6 +77,7 @@ The renderer sees the same object through `getSettings()` and the `settings-chan
 | --- | --- | --- |
 | `launchplay.native` | builds for the host OS | flat: verify checksums, launch through a command (`gamemoderun`, `mangohud`), environment variables. Cannot be disabled. |
 | `launchplay.wine` | `windows` builds on macOS and Linux | tabs: **General** (Wine executable; a *Prefix* group: one prefix per game or shared, prefix folder, delete on uninstall), **Graphics** (*Direct3D* group: prefer DXVK; a nested **Virtual desktop** page: on/off and size), **Advanced** (esync, fsync, Wine log level, environment variables). |
+| `launchplay.metadata` | nothing: finds game details ([metadata.md](metadata.md)) | flat groups: **Sources** (source links, one per line, with `{{query}}` / `{{game_name}}`), **Search** (search when adding from disk, results per source, timeout). *Needs setup* until a source is added. |
 
 Wine is looked up in the configured path, then `wine64`/`wine` in `PATH`, then the usual macOS locations (Wine Stable/Staging apps, Homebrew). Each game gets its own prefix in `<data>/plugin-data/launchplay.wine/prefixes/<gameId>` unless prefixes are shared; Wine creates it on first launch. Prefixes are kept when a game is uninstalled unless that option is on, since games often keep saves inside the prefix.
 

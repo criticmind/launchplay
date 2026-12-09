@@ -16,6 +16,12 @@ export const HOST_PLATFORM = 'host'
 /** How a build is installed. Plugins may add their own methods; these two are built in. */
 export type InstallMethod = 'archive' | 'file' | (string & {})
 
+/**
+ * What a plugin does: `runner` installs and runs games (the default), `metadata` finds titles,
+ * descriptions and art for games (docs/metadata.md). A plugin may do both.
+ */
+export type PluginCapability = 'runner' | 'metadata'
+
 /** Static description of a plugin: plugin.json for external plugins, a constant for built-in ones. */
 export interface PluginDescriptor {
   id: string
@@ -32,6 +38,12 @@ export interface PluginDescriptor {
   installMethods: InstallMethod[]
   /** Optional options, in the unified settings format (settings-schema.ts). */
   settings?: SettingsSchema
+  /** Default: ["runner"]. A metadata-only plugin has no platforms and never runs games. */
+  provides?: PluginCapability[]
+}
+
+export function provides(p: Pick<PluginDescriptor, 'provides'>, capability: PluginCapability): boolean {
+  return (p.provides ?? ['runner']).includes(capability)
 }
 
 export type PluginStatus =
@@ -89,6 +101,7 @@ export function installMethodOf(build: Pick<GameBuild, 'install' | 'url'>): Inst
 
 /** Whether a plugin, by its description alone, can handle a build on the given host OS. */
 export function pluginFits(p: PluginDescriptor, build: GameBuild, host: Platform): boolean {
+  if (!provides(p, 'runner')) return false
   if (p.hosts && !p.hosts.includes(host)) return false
   const platformOk = p.platforms.includes(build.platform) || (build.platform === host && p.platforms.includes(HOST_PLATFORM))
   return platformOk && p.installMethods.includes(installMethodOf(build))
