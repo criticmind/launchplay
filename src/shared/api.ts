@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   Catalog,
+  CatalogPreview,
   CatalogSource,
   Friend,
   GameId,
@@ -61,6 +62,8 @@ export interface LaunchPlayApi {
   syncCatalog(id: string): Promise<CatalogSource>
   removeCatalog(id: string): Promise<void>
   getCatalog(id: string): Promise<Catalog | null>
+  /** Fetches a catalog without connecting it (e.g. one listed by another catalog), with its first games. */
+  previewCatalog(url: string): Promise<CatalogPreview>
   addFromCatalog(catalogId: string, gameId: GameId): Promise<LibraryGame>
 
   // Settings

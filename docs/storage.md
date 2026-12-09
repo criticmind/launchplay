@@ -17,7 +17,9 @@ LaunchPlay/
 ├── index.db                       # SQLite index of connected catalogs: sources, sync state, games (catalogs.md)
 ├── catalogs/
 │   └── <catalogId>/
-│       └── media/                 # cached posters, icon and banner of the catalog, so catalogs browse offline
+│       └── media/                 # cached posters, icon, cover and banner of the catalog, so catalogs browse offline
+├── cache/
+│   └── previews/<hash>/           # pictures of the last preview of a catalog that is not connected
 ├── games/
 │   └── <gameId>/                  # gameId is the stable id from the manifest, e.g. com.emberfall.ashen-crown
 │       ├── manifest.json          # GameManifest copy; media links rewritten to local files

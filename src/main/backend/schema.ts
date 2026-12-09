@@ -1,5 +1,5 @@
 import { splitCommand } from '../../shared/command'
-import type { CatalogEntry, CatalogInfo, CatalogLink, GameBuild, GameManifest, GameRef, LaunchScenario, Platform, SaveLocation, SecurityClaim } from '../../shared/types'
+import type { CatalogEntry, CatalogInfo, CatalogRef, CatalogLink, GameBuild, GameManifest, GameRef, LaunchScenario, Platform, SaveLocation, SecurityClaim } from '../../shared/types'
 
 /**
  * Validation of remote documents. Catalogs and manifests come from arbitrary servers,
@@ -58,6 +58,7 @@ export interface ParsedCatalog {
   info: CatalogInfo
   updatedAt: string
   games: CatalogEntry[]
+  catalogs: CatalogRef[]
 }
 
 const CATALOG_SCHEMAS = ['launchplay.catalog/v1', 'launchplay.catalog/v2']
@@ -106,6 +107,7 @@ export function parseCatalog(data: unknown, url: string): ParsedCatalog {
     name: optStr(src, 'name') ?? optStr(data, 'name') ?? hostName(url),
     description: optStr(src, 'description') ?? optStr(data, 'description'),
     icon: optUrl(optStr(src, 'icon'), url),
+    poster: optUrl(optStr(src, 'poster'), url),
     banner: optUrl(optStr(src, 'banner'), url),
     homepage: optUrl(optStr(src, 'homepage'), url),
     links: links.length ? links.map(clean) : undefined,
@@ -117,8 +119,29 @@ export function parseCatalog(data: unknown, url: string): ParsedCatalog {
     id: optStr(src, 'id') ?? optStr(data, 'id') ?? '',
     info,
     updatedAt: optStr(data, 'updatedAt') ?? optStr(src, 'updatedAt') ?? new Date().toISOString(),
-    games
+    games,
+    catalogs: catalogRefsOf(data.catalogs, url)
   }
+}
+
+/** catalogs: links to other catalogs, as strings or objects. Bad links are dropped, not fatal. */
+function catalogRefsOf(v: unknown, url: string): CatalogRef[] {
+  const out: CatalogRef[] = []
+  for (const c of Array.isArray(v) ? v : []) {
+    const o: Obj | null = typeof c === 'string' ? { url: c } : isObj(c) ? c : null
+    const link = o && optUrl(optStr(o, 'url'), url)
+    if (!o || !link || link === url || out.some((r) => r.url === link)) continue
+    out.push(
+      clean({
+        url: link,
+        name: optStr(o, 'name') ?? hostName(link),
+        description: optStr(o, 'description'),
+        icon: optUrl(optStr(o, 'icon'), url),
+        poster: optUrl(optStr(o, 'poster'), url)
+      })
+    )
+  }
+  return out
 }
 
 /** Drops undefined fields, so documents stored in the index stay small and compare equal. */

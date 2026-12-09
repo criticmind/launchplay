@@ -392,4 +392,12 @@ export const ru: Dict = {
   "License": "Лицензия",
   "re-read when the file changes": "перечитывается при изменении файла",
   "next update {when}": "следующее обновление {when}",
+  "Other catalogs": "Другие каталоги",
+  "Connected": "Подключён",
+  "Catalog": "Каталог",
+  "Connected: open": "Подключён — открыть",
+  "Add catalog": "Добавить каталог",
+  "Loading…": "Загрузка…",
+  "Could not open the catalog: {error}": "Не удалось открыть каталог: {error}",
+  "and {count} more after connecting": "и ещё {count} после подключения",
 }

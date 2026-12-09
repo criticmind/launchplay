@@ -390,6 +390,25 @@ const CATALOG_MEMBERS: Record<string, string[]> = {
   ]
 }
 
+export const RETRO_URL = 'https://retro-shelf.example/catalog.json'
+
+/** A catalog that is not connected, for previews: a few games from the fixtures. */
+export function retroCatalog(): Catalog {
+  const ids = ['dev.lantern.quiet-lighthouse', 'io.deepcore.rune-miners', 'com.cloudline.skyward']
+  return {
+    schema: 'launchplay.catalog/v2',
+    id: 'retro-shelf',
+    name: 'Retro Shelf',
+    description: 'Старые игры и демо из девяностых',
+    info: { name: 'Retro Shelf', description: 'Старые игры и демо из девяностых', maintainer: { name: 'Retro Shelf' } },
+    updatedAt: ago(60 * 24),
+    games: ids.map((id) => {
+      const m = MANIFESTS.find((g) => g.id === id)!
+      return { id, ref: { kind: 'manifest', url: `https://retro-shelf.example/${id}.json` }, title: m.title, poster: m.media.poster, genres: m.genres }
+    })
+  }
+}
+
 export function catalogFor(source: CatalogSource): Catalog {
   const ids = CATALOG_MEMBERS[source.id] ?? []
   const home = source.id === 'home'
@@ -413,6 +432,14 @@ export function catalogFor(source: CatalogSource): Catalog {
           license: 'CC BY 4.0',
           refresh: 3600
         },
+    ...(home
+      ? {}
+      : {
+          catalogs: [
+            { url: 'http://nas.local:8080/games/catalog.json', name: 'Домашний сервер', description: 'Игры с NAS в локальной сети' },
+            { url: RETRO_URL, name: 'Retro Shelf', description: 'Старые игры и демо из девяностых' }
+          ]
+        }),
     updatedAt: source.lastSyncedAt ?? ago(0),
     games: ids.map((id, i) => {
       const m = MANIFESTS.find((g) => g.id === id)!

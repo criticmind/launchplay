@@ -857,6 +857,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     async getCatalog(id) {
       return catalogs.get(id)
     },
+    previewCatalog: (url) => catalogs.preview(url),
     addFromCatalog,
 
     async getSettings() {

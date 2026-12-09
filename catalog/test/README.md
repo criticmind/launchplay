@@ -11,4 +11,6 @@ It shows every kind of game entry, reusing the demo catalog's art and builds:
 | Neon Courier | `folder` | [`games/neon-courier/meta.yaml`](games/neon-courier/meta.yaml) with the game script next to it |
 | Ashen Crown | `github` | [`games/ashen-crown/meta.toml`](games/ashen-crown/meta.toml), read from this repository on GitHub |
 
-And the source info (icon, links, maintainer, license, refresh interval) and security claims: a clean scan that matches the build (Starfall Drift), a build-level claim (Hollow Pines), a warning (Neon Courier) and a scan of a file that is not one of the builds (Ashen Crown).
+It also links to other catalogs (`catalogs`): [`classics/catalog.yaml`](classics/catalog.yaml), a second local catalog in YAML with its own cover and banner, and the demo catalog (by a relative link and by its GitHub URL). They appear under the games as catalog cards with a preview.
+
+And the source info (icon, cover, banner, links, maintainer, license, refresh interval) and security claims: a clean scan that matches the build (Starfall Drift), a build-level claim (Hollow Pines), a warning (Neon Courier) and a scan of a file that is not one of the builds (Ashen Crown).

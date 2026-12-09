@@ -1,0 +1,24 @@
+# A second local test catalog, in YAML. The test catalog links to it under "catalogs",
+# so it shows up there as a card that can be previewed and connected.
+schema: launchplay.catalog/v2
+source:
+  id: launchplay-classics
+  name: LaunchPlay Classics
+  description: Calm puzzle and party games for an evening at home. A YAML catalog linked from the test catalog.
+  icon: ../icon.svg
+  poster: ../../demo/games/tidecaller/poster.jpg
+  banner: ../../demo/games/tidecaller/hero.jpg
+  homepage: https://github.com/criticmind/launchplay/tree/main/catalog/test/classics
+  maintainer: { name: criticmind, url: https://github.com/criticmind }
+  license: CC0-1.0
+updatedAt: 2026-12-09T12:00:00Z
+games:
+  - id: dev.saltwind.tidecaller
+    manifest: ../../demo/games/tidecaller/manifest.json
+  - id: io.crumbs.pixel-kitchen
+    manifest: ../../demo/games/pixel-kitchen/manifest.json
+    security: { scanner: ClamAV, result: clean, scannedAt: 2026-12-08T09:00:00Z }
+catalogs:
+  # Links back: a catalog may list catalogs that list it.
+  - url: ../catalog.json
+    name: LaunchPlay Test Catalog

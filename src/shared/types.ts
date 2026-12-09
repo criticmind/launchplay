@@ -33,6 +33,29 @@ export interface Catalog {
   info: CatalogInfo
   updatedAt: ISODate
   games: CatalogEntry[]
+  /** Other catalogs this one recommends; the user can preview and connect them. */
+  catalogs?: CatalogRef[]
+}
+
+/** A catalog fetched for a look before connecting it (previewCatalog). */
+export interface CatalogPreview {
+  url: Url
+  catalog: Catalog
+  /** All games in the catalog; catalog.games holds only the first few. */
+  gameCount: number
+  /** Id of the connected source with this URL, when it is already connected. */
+  connectedId?: string
+}
+
+/** A catalog listed by another catalog (the `catalogs` array of the document). */
+export interface CatalogRef {
+  url: Url
+  name: string
+  description?: string
+  /** Square icon. */
+  icon?: Url
+  /** Cover for the catalog card (2:3 or square works; shown cropped). */
+  poster?: Url
 }
 
 /** What a catalog says about itself: the `source` object of the document. */
@@ -41,7 +64,9 @@ export interface CatalogInfo {
   description?: string
   /** Square icon, cached locally (lp-media:) once synced. */
   icon?: Url
-  /** Wide banner for the catalog page. */
+  /** Cover for catalog cards and the preview. */
+  poster?: Url
+  /** Wide background picture for the catalog page and the preview. */
   banner?: Url
   homepage?: Url
   links?: CatalogLink[]

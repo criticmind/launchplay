@@ -2720,3 +2720,200 @@ select.native.wide,
   font-size: 12px;
   color: var(--text-2);
 }
+
+/* ───────── Catalogs listed by a catalog, and the catalog preview ───────── */
+
+.catalog-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+.catalog-card {
+  display: flex;
+  gap: 14px;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--bg-elev);
+  border: 1px solid var(--sep);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  outline: none;
+}
+.catalog-card:hover,
+.catalog-card:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.catalog-card-cover {
+  width: 92px;
+  aspect-ratio: 2 / 3;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fill);
+}
+.catalog-card-cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.catalog-card-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 30%, transparent), transparent);
+}
+.catalog-card-fallback img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+.catalog-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.catalog-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.catalog-card-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}
+.catalog-card-desc {
+  font-size: 13px;
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.catalog-card-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.catalog-preview {
+  width: min(860px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--bg-elev);
+  border: 1px solid var(--sep);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  animation: pop 0.18s var(--ease);
+}
+.catalog-preview-hero {
+  position: relative;
+  min-height: 250px;
+  display: flex;
+  align-items: flex-end;
+  color: #fff;
+  background: linear-gradient(135deg, #3a2a6b, #14141a);
+  flex: none;
+}
+.catalog-preview-banner {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.catalog-preview-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0.85) 100%);
+}
+.catalog-preview-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+}
+.catalog-preview-head {
+  position: relative;
+  display: flex;
+  gap: 20px;
+  align-items: flex-end;
+  padding: 24px;
+}
+.catalog-preview-poster {
+  width: 120px;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.catalog-preview-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.catalog-preview-info h2 {
+  font-size: 28px;
+  margin: 2px 0 6px;
+}
+.catalog-preview-info p {
+  margin: 0 0 14px;
+  opacity: 0.85;
+  max-width: 520px;
+}
+.catalog-preview-count {
+  align-self: center;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.catalog-preview-body {
+  padding: 18px 24px 24px;
+  overflow-y: auto;
+  display: grid;
+  gap: 16px;
+}
+.catalog-preview-body .catalog-links {
+  margin-top: 0;
+}
+.catalog-preview-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 14px;
+}
+.mini-poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fill);
+}
+.mini-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mini-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

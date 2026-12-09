@@ -7,7 +7,7 @@ import { mockPlugins } from './plugins'
 import { makeArt, styleForTitle } from './art'
 import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } from '../metadata'
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
-import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl } from './fixtures'
+import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
 
 /**
  * In-memory backend with simulated installs. Implements the same API the real
@@ -343,6 +343,12 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     },
     async removeCatalog(id) {
       catalogs = catalogs.filter((c) => c.id !== id)
+    },
+    async previewCatalog(url) {
+      await delay(400)
+      const src = catalogs.find((c) => c.url === url)
+      const catalog = src ? catalogFor(src) : retroCatalog()
+      return { url, catalog, gameCount: catalog.games.length, ...(src ? { connectedId: src.id } : {}) }
     },
     async getCatalog(id) {
       const src = catalogs.find((c) => c.id === id)

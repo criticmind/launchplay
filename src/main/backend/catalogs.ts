@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import type { Catalog, CatalogEntry, CatalogSource, GameManifest, SecurityClaim } from '../../shared/types'
+import type { Catalog, CatalogEntry, CatalogInfo, CatalogPreview, CatalogRef, CatalogSource, GameManifest, SecurityClaim } from '../../shared/types'
 import { hashesOf } from '../../shared/security'
 import { CatalogIndex, type SourceRow } from './catalog-index'
 import { fetchDocument, fetchFirst } from './documents'
@@ -76,7 +76,39 @@ export class Catalogs {
       description: info.description,
       info,
       updatedAt: s.updatedAt ?? s.lastSyncedAt ?? s.addedAt,
-      games: this.index.entries(id)
+      games: this.index.entries(id),
+      ...(s.catalogs?.length ? { catalogs: s.catalogs } : {})
+    }
+  }
+
+  /**
+   * Fetches a catalog without connecting it, for a look first: its info, the first `limit`
+   * games (completed from their metadata where needed) and its links to other catalogs.
+   * Pictures are cached in cache/previews/, which is replaced on every preview.
+   */
+  async preview(input: string, limit = 12): Promise<CatalogPreview> {
+    const url = normalizeUrl(input)
+    const doc = (await fetchDocument(this.fetcher, url))!
+    const parsed = parseCatalog(doc.data, url)
+    const dir = this.storage.path('cache', 'previews', urlKey(url))
+    await this.storage.remove(dir)
+    const games = await this.completeEntries(parsed.games.slice(0, limit), dir, `preview ${url}`)
+    const connected = this.index.sources().find((s) => s.url === url)
+    const catalogs = await this.cacheRefs(parsed.catalogs, dir)
+    return {
+      url,
+      catalog: {
+        schema: 'launchplay.catalog/v2',
+        id: parsed.id,
+        name: parsed.info.name,
+        description: parsed.info.description,
+        info: await this.cacheInfo(parsed.info, dir),
+        updatedAt: parsed.updatedAt,
+        games,
+        ...(catalogs.length ? { catalogs } : {})
+      },
+      gameCount: parsed.games.length,
+      ...(connected ? { connectedId: connected.id } : {})
     }
   }
 
@@ -201,24 +233,9 @@ export class Catalogs {
     doc: { hash: string; etag?: string; lastModified?: string; fileMtime?: number }
   ): Promise<CatalogSource> {
     const dir = join(this.storage.catalogDir(src.id), 'media')
-    const games = await mapLimit(parsed.games, 4, async (e) => {
-      let entry = e
-      // Claims about a file hash can only be matched against the builds, which are in the metadata.
-      if (!e.title || !e.poster || !e.genres || e.security?.some((c) => c.sha256)) {
-        try {
-          const { manifest: m } = await this.resolve(e)
-          const hashes = hashesOf(m.builds)
-          entry = { ...e, title: e.title ?? m.title, poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres, ...(e.security ? { buildHashes: hashes } : {}) }
-        } catch (err) {
-          console.warn(`[catalog ${src.id}] ${e.id}: ${(err as Error).message}`)
-        }
-      }
-      if (entry.poster) entry = { ...entry, poster: await cacheImage(this.storage, this.fetcher, entry.poster, dir, urlKey(entry.poster)) }
-      return { ...entry, title: entry.title ?? e.id }
-    })
-    const info = { ...parsed.info }
-    if (info.icon) info.icon = await cacheImage(this.storage, this.fetcher, info.icon, dir, `icon-${urlKey(info.icon)}`)
-    if (info.banner) info.banner = await cacheImage(this.storage, this.fetcher, info.banner, dir, `banner-${urlKey(info.banner)}`)
+    const games = await this.completeEntries(parsed.games, dir, `catalog ${src.id}`)
+    const info = await this.cacheInfo(parsed.info, dir)
+    const catalogs = await this.cacheRefs(parsed.catalogs, dir)
     this.index.replaceEntries(src.id, games)
     const now = new Date().toISOString()
     const next: SourceRow = {
@@ -226,6 +243,7 @@ export class Catalogs {
       name: info.name,
       icon: info.icon,
       info,
+      catalogs,
       updatedAt: parsed.updatedAt,
       gameCount: games.length,
       status: 'ok',
@@ -241,6 +259,43 @@ export class Catalogs {
     next.nextSyncAt = this.nextSync(next, now)
     this.index.saveSource(next)
     return publicSource(next)
+  }
+
+  /** Completes entries from their metadata where the catalog omits title/poster, and caches posters. */
+  private completeEntries(entries: CatalogEntry[], dir: string, where: string): Promise<CatalogEntry[]> {
+    return mapLimit(entries, 4, async (e) => {
+      let entry = e
+      // Claims about a file hash can only be matched against the builds, which are in the metadata.
+      if (!e.title || !e.poster || !e.genres || e.security?.some((c) => c.sha256)) {
+        try {
+          const { manifest: m } = await this.resolve(e)
+          const hashes = hashesOf(m.builds)
+          entry = { ...e, title: e.title ?? m.title, poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres, ...(e.security ? { buildHashes: hashes } : {}) }
+        } catch (err) {
+          console.warn(`[${where}] ${e.id}: ${(err as Error).message}`)
+        }
+      }
+      if (entry.poster) entry = { ...entry, poster: await cacheImage(this.storage, this.fetcher, entry.poster, dir, urlKey(entry.poster)) }
+      return { ...entry, title: entry.title ?? e.id }
+    })
+  }
+
+  private async cacheInfo(info: CatalogInfo, dir: string): Promise<CatalogInfo> {
+    const out = { ...info }
+    for (const key of ['icon', 'poster', 'banner'] as const) {
+      const link = out[key]
+      if (link) out[key] = await cacheImage(this.storage, this.fetcher, link, dir, `${key}-${urlKey(link)}`)
+    }
+    return out
+  }
+
+  private cacheRefs(refs: CatalogRef[], dir: string): Promise<CatalogRef[]> {
+    return mapLimit(refs, 4, async (r) => {
+      const out = { ...r }
+      if (out.icon) out.icon = await cacheImage(this.storage, this.fetcher, out.icon, dir, `ref-icon-${urlKey(out.icon)}`)
+      if (out.poster) out.poster = await cacheImage(this.storage, this.fetcher, out.poster, dir, `ref-poster-${urlKey(out.poster)}`)
+      return out
+    })
   }
 
   private nextSync(s: SourceRow, from: string): string | undefined {
