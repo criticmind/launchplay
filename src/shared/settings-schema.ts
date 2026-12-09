@@ -26,6 +26,12 @@ interface FieldBase {
   when?: Condition
   /** The plugin reads it at startup only: the UI hints that a restart may be needed. */
   restart?: boolean
+  /**
+   * A game manifest's launch scenario may set this option for its game
+   * (build.launch.<host>.plugins.<plugin>.config). Off for paths, commands and anything
+   * a catalog should not control.
+   */
+  perGame?: boolean
 }
 
 export interface Condition {

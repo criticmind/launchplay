@@ -1,4 +1,5 @@
-import type { Catalog, CatalogEntry, GameBuild, GameManifest, Platform, SaveLocation } from '../../shared/types'
+import { splitCommand } from '../../shared/command'
+import type { Catalog, CatalogEntry, GameBuild, GameManifest, LaunchScenario, Platform, SaveLocation } from '../../shared/types'
 
 /**
  * Validation of remote documents. Catalogs and manifests come from arbitrary servers,
@@ -110,13 +111,14 @@ export function parseManifest(data: unknown, url: string): GameManifest {
       platform: b.platform,
       ...(install && PLATFORM_ID.test(install) ? { install } : {}),
       ...(runner && PLUGIN_ID.test(runner) ? { runner } : {}),
+      ...launchOf(b),
       arch: (['x64', 'arm64', 'universal'] as const).find((a) => a === b.arch),
       version: optStr(b, 'version') ?? '1.0',
       url: resolveUrl(bUrl, url),
       sizeBytes: typeof b.sizeBytes === 'number' && b.sizeBytes >= 0 ? b.sizeBytes : 0,
       sha256: optStr(b, 'sha256'),
       executable,
-      args: Array.isArray(b.args) ? strList(b, 'args') : undefined
+      args: argList(b.args)
     })
   }
 
@@ -163,6 +165,49 @@ export function parseManifest(data: unknown, url: string): GameManifest {
     builds,
     saves: saves.length ? saves : undefined
   }
+}
+
+const SCENARIO_KEY = /^(\*|(macos|windows|linux)(-(x64|arm64))?)$/
+
+/** Arguments as a list, or a command-line string split like a shell does. */
+function argList(v: unknown): string[] | undefined {
+  if (typeof v === 'string') return splitCommand(v)
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
+}
+
+/** build.launch: scenarios by host. Unknown keys and malformed fields are dropped, not fatal. */
+function launchOf(b: Obj): { launch?: Record<string, LaunchScenario> } {
+  if (!isObj(b.launch)) return {}
+  const out: Record<string, LaunchScenario> = {}
+  for (const [key, raw] of Object.entries(b.launch)) {
+    if (!SCENARIO_KEY.test(key) || !isObj(raw)) continue
+    const sc: LaunchScenario = {}
+    if (Array.isArray(raw.requires)) {
+      const req = raw.requires
+        .map((r) => (typeof r === 'string' ? r : Array.isArray(r) ? r.filter((x): x is string => typeof x === 'string' && PLUGIN_ID.test(x)) : null))
+        .filter((r): r is string | string[] => (typeof r === 'string' ? PLUGIN_ID.test(r) : !!r?.length))
+      if (req.length) sc.requires = req
+    }
+    const runner = optStr(raw, 'runner')
+    if (runner && PLUGIN_ID.test(runner)) sc.runner = runner
+    const executable = optStr(raw, 'executable')
+    if (executable) sc.executable = executable
+    const args = argList(raw.args)
+    if (args) sc.args = args
+    if (isObj(raw.env)) {
+      const env = Object.fromEntries(Object.entries(raw.env).filter(([k, v]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(k) && typeof v === 'string')) as Record<string, string>
+      if (Object.keys(env).length) sc.env = env
+    }
+    const cwd = optStr(raw, 'cwd')
+    if (cwd) sc.cwd = cwd
+    if (isObj(raw.plugins)) {
+      const plugins: NonNullable<LaunchScenario['plugins']> = {}
+      for (const [name, o] of Object.entries(raw.plugins)) if (PLUGIN_ID.test(name) && isObj(o) && isObj(o.config)) plugins[name] = { config: o.config }
+      if (Object.keys(plugins).length) sc.plugins = plugins
+    }
+    out[key] = sc
+  }
+  return Object.keys(out).length ? { launch: out } : {}
 }
 
 export function hostName(url: string): string {

@@ -41,6 +41,53 @@ Each entry of `builds` has:
 
 The library sends this result with every game (`LibraryGame.run`), so the UI can show "Runs through Wine" or "Needs a plugin for PlayStation". The installed state records the plugin and platform (`install.runner`, `install.platform`), so a game always launches, and updates, the way it was installed.
 
+## Launch scenarios
+
+A build can say how it starts on each kind of host, in `launch`. The files are the build's; a scenario only changes how they are started. The most specific key for the machine wins: `macos-arm64` (or `macos-x64`, `linux-arm64`, â€¦), then `macos` / `windows` / `linux`, then `*`. Without a matching scenario the build's own fields apply, as before.
+
+```json
+{
+  "platform": "windows",
+  "install": "archive",
+  "url": "game-win64.zip",
+  "executable": "app.exe",
+  "args": ["--super"],
+  "launch": {
+    "macos": {
+      "requires": [["wine", "whisky"]],
+      "runner": "direct",
+      "executable": "wine/run.sh",
+      "args": "--option=100",
+      "env": { "GAME_MODE": "fast" },
+      "cwd": ".",
+      "plugins": { "wine": { "config": { "desktop.enabled": true, "desktop.size": "1280x720" } } }
+    },
+    "linux": { "runner": "wine" }
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `requires` | Plugins that must be installed, enabled and ready, by id or **alias**. Every entry is required; an entry that is a list means one of them, in order of preference (`[["wine", "whisky"]]`). |
+| `runner` | Who starts the game. `"direct"`: LaunchPlay starts `executable` itself (a script or binary shipped with the game). A plugin id or alias (`"wine"`): that plugin starts it. Absent: chosen by the build's platform, like a build without a scenario. |
+| `executable` | Relative to the install folder. Default: the build's. |
+| `args` | A list, or a string split like a shell does (`"--a \"two words\""`). A scenario with its own `executable` does not inherit the build's `args`. `{installDir}`, `{home}`, `{appData}`, `{documents}` are substituted. |
+| `env` | Extra environment variables (values substituted like `args`). |
+| `cwd` | Working folder relative to the install folder. Default: the executable's folder. |
+| `plugins` | Per-game option values by plugin id or alias. Only options the plugin marks `perGame` apply (Wine: virtual desktop, DXVK, esync/fsync, log level); paths, commands and environment options are ignored, so a catalog cannot make a plugin run something else. They apply to this game's launches only and never change the user's settings. |
+
+**Direct scripts and required plugins.** With `"runner": "direct"` the script runs as is: `.sh`/`.command` are made executable, `.bat`/`.cmd` go through `cmd.exe`, `.ps1` through PowerShell. Each required plugin adds its environment so the script can call it:
+
+- Wine: `LP_WINE` (the Wine binary), `WINEPREFIX` (the game's prefix), `WINEDEBUG`, `WINEESYNC`/`WINEFSYNC`, `WINEDLLOVERRIDES` per its options, and `LP_WINE_DESKTOP` (`1280x720`) when the virtual desktop is on.
+- An external plugin: `LP_<ID>` and `LP_<ALIAS>` (upper case, other characters as `_`) with the path of the program it found, e.g. `LP_WHISKY`.
+
+A run script can then be as simple as `"$LP_WINE" ../app.exe "$@"`.
+
+**Choosing.** Builds are tried in the usual order; for each, its scenario for this host must be met: all `requires` found, and the runner usable. The first build that works is installed. If none works, the game page says what is missing ("Needs Wine or Whisky") or which plugin is turned off or not set up. At launch the scenario is resolved again for the installed build, so a manifest update or a newly installed plugin takes effect without reinstalling.
+
+**Aliases.** A plugin lists the names it answers to in `aliases` (built-in Wine: `wine`). A Whisky or CrossOver plugin would declare `"aliases": ["whisky", "wine"]`, so manifests that ask for `wine` accept it.
+
 ## The plugin interface
 
 ```ts
@@ -50,6 +97,7 @@ interface LauncherPlugin {
   // runner plugins
   install?(job, ctx): Promise<void>    // put the build's files into job.installDir
   launch?(job, ctx): Promise<RunningGame>
+  environment?(job, ctx): Promise<Record<string, string>> // for games whose scenario requires it
   uninstall?(job, ctx): Promise<void> // clean up outside the install folder
   // metadata plugins (docs/metadata.md)
   searchMetadata?(query, ctx): Promise<MetadataSearchResult>
@@ -108,6 +156,7 @@ An external plugin is a folder with a `plugin.json`, installed with **Settings â
 ```
 
 - `id`: lowercase letters, digits, `.`, `_`, `-`. `launchplay.*` is reserved.
+- `aliases`: optional names manifests can use for this plugin in `requires` and `runner`, e.g. `["whisky", "wine"]`.
 - `hosts`: optional, default all. `install`: `archive` and/or `file`, default both.
 - `run.command`: candidates; the first one that resolves (an existing absolute path, or a name found in `PATH`) is used. Empty results are skipped, so `{config.binary}` can come first and fall back to defaults when the setting is empty. When none resolves, the plugin is shown as unavailable with the name it looked for.
 - `run.args`: strings, or `{ "if": "<setting>", "equals"?: value, "args": [...] }` added only when the setting is set (true, a non-empty string or list) or equals the value. An argument that is exactly `{config.<list setting>}` becomes one argument per line; an argument that expands to an empty string is dropped. The manifest's `args` are appended.
@@ -124,6 +173,8 @@ Options are described by a **settings schema**: a tree of layout nodes and field
 | `group` | A titled section of fields on the same page. |
 | `tabs` | Tabs, each with its own nodes. |
 | `page` | A row that opens a nested settings page (with a back button and breadcrumbs). `summaryKey` shows a field's value on the row. Pages nest. |
+
+A field with `"perGame": true` may be set per game by a manifest's launch scenario (`plugins.<id>.config`); leave it off for paths, commands and anything a catalog should not control.
 
 Any node can have `when: { "key": "<field>", "equals": value | [values] }` to show it only for some values of another field (fields, groups and pages).
 
@@ -147,6 +198,8 @@ When read, stored values are checked against the schema and missing ones get the
 ## Not yet
 
 - Plugins with code (a JavaScript entry point) and plugins from catalogs.
-- Per-game overrides of plugin options (e.g. a different Wine version for one game).
+- Per-game option overrides set by the user in the UI (manifests can already set `perGame` options).
+- Launch options: several ways to start one game (editor, safe mode, server) behind the Play button.
+- Setup steps after install (vcredist, .NET, `winetricks` into the prefix).
 - Save backups inside a Wine prefix: `{appData}` in a Windows save path still means the host folder.
 - The `installer` method (running a setup program inside a prefix).

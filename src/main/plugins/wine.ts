@@ -70,7 +70,7 @@ export const winePlugin: LauncherPlugin = {
   async launch(job, ctx) {
     const wine = await wineBinary(ctx)
     if (!wine) throw new Error('Wine is not installed')
-    const exe = isAbsolute(job.build.executable) ? job.build.executable : join(job.installDir, job.build.executable)
+    const exe = isAbsolute(job.executable) ? job.executable : join(job.installDir, job.executable)
     try {
       await stat(exe)
     } catch {
@@ -79,7 +79,16 @@ export const winePlugin: LauncherPlugin = {
     const cmd = wineCommand(ctx, job.game.id, exe, job.args)
     // Wine creates the prefix on first run; only its parent must exist.
     await mkdir(join(cmd.env.WINEPREFIX, '..'), { recursive: true })
-    return spawnTracked(wine, cmd.args, { cwd: join(exe, '..'), env: { ...process.env, ...cmd.env } })
+    return spawnTracked(wine, cmd.args, { cwd: job.cwd ?? join(exe, '..'), env: { ...process.env, ...cmd.env, ...job.env } })
+  },
+  /** For a game's own script that `requires` Wine: LP_WINE (the binary), WINEPREFIX and the options' variables. */
+  async environment({ game }, ctx) {
+    const wine = await wineBinary(ctx)
+    if (!wine) throw new Error('Wine is not installed')
+    const { env } = wineCommand(ctx, game.id, '', [])
+    await mkdir(join(env.WINEPREFIX, '..'), { recursive: true })
+    const desktop: Record<string, string> = getPath(ctx.config, 'desktop.enabled') === true ? { LP_WINE_DESKTOP: str(ctx, 'desktop.size') || '1920x1080' } : {}
+    return { LP_WINE: wine, ...env, ...desktop }
   },
   async uninstall({ game }, ctx) {
     // Only on request: a prefix may hold the game's saves. A shared prefix always stays.

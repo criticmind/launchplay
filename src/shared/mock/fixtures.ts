@@ -3,6 +3,7 @@ import type {
   Catalog,
   CatalogSource,
   Friend,
+  GameBuild,
   GameManifest,
   GameState,
   SaveBackup
@@ -27,6 +28,8 @@ interface Seed {
   age?: string
   /** Platforms with builds. Default: macOS, Windows and Linux. Others show how plugins are chosen. */
   platforms?: string[]
+  /** Launch scenarios of the Windows build (see LaunchScenario). */
+  launch?: GameBuild['launch']
 }
 
 const SEEDS: Seed[] = [
@@ -49,6 +52,8 @@ const SEEDS: Seed[] = [
   {
     id: 'dev.mossbyte.hollow-pines',
     platforms: ['windows'],
+    // On a Mac the game's own script starts it through whichever Wine is installed.
+    launch: { macos: { requires: [['wine', 'whisky']], runner: 'direct', executable: 'wine/run.sh', args: ['--option=100'] } },
     title: 'Hollow Pines',
     tagline: 'Тихий хоррор в заснеженном лесу',
     description:
@@ -288,7 +293,8 @@ export function manifestFor(seed: Seed): GameManifest {
             version: seed.version,
             url: `https://github.com/example/${slug}/releases/download/v${seed.version}/${slug}-${platform}.zip`,
             sizeBytes: Math.round(seed.sizeGb * GB),
-            executable: platform === 'windows' ? `${slug}.exe` : platform === 'macos' ? `${seed.title}.app` : slug
+            executable: platform === 'windows' ? `${slug}.exe` : platform === 'macos' ? `${seed.title}.app` : slug,
+            ...(platform === 'windows' && seed.launch ? { launch: seed.launch } : {})
           }
     ),
     saves: [

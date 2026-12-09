@@ -2,7 +2,7 @@ import { cp, mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { NATIVE_PLUGIN_ID } from '../../shared/builtin-plugins'
 import { resolveRun, type PluginInfo, type PluginSettings, type PluginStatus, type RunPlan } from '../../shared/plugins'
-import { applyPatch, resolveConfig, type ConfigObject } from '../../shared/settings-schema'
+import { applyPatch, resolveConfig, type ConfigObject, type SettingsValue } from '../../shared/settings-schema'
 import type { AppSettings, GameManifest, Platform } from '../../shared/types'
 import type { Fetcher } from '../backend/net'
 import type { KnownDirs } from '../backend/paths'
@@ -96,9 +96,13 @@ export class PluginRegistry {
   }
 
   /** The effective options of a plugin: stored values checked against its schema, defaults for the rest. */
-  config(id: string): ConfigObject | undefined {
+  config(id: string, overrides?: Record<string, SettingsValue>): ConfigObject | undefined {
     const p = this.get(id)
-    return p ? resolveConfig(p.descriptor.settings, this.opts.stored()[id]?.config) : undefined
+    if (!p) return undefined
+    let stored = this.opts.stored()[id]?.config ?? {}
+    // Per-game values from a manifest's launch scenario, already limited to perGame fields.
+    if (overrides && Object.keys(overrides).length) stored = applyPatch(p.descriptor.settings, stored, overrides)
+    return resolveConfig(p.descriptor.settings, stored)
   }
 
   /** settings.plugins of the global settings object. */
@@ -144,9 +148,10 @@ export class PluginRegistry {
     return resolveRun(manifest, this.list(), this.opts.host.os, this.opts.host.arch)
   }
 
-  context(id: string): PluginContext {
+  /** Context for a plugin; `overrides` are per-game option values for one launch. */
+  context(id: string, overrides?: Record<string, SettingsValue>): PluginContext {
     const settings = () => this.opts.appSettings()
-    const config = () => this.config(id) ?? {}
+    const config = () => this.config(id, overrides) ?? {}
     return {
       get settings() {
         return settings()

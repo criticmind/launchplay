@@ -74,4 +74,30 @@ describe('parseManifest', () => {
     )
     expect(m.builds[0]).toMatchObject({ platform: 'sega-genesis', install: 'file', runner: 'community.retroarch-genesis' })
   })
+  it('reads launch scenarios and splits string arguments', () => {
+    const m = parseManifest(
+      {
+        id: 'a',
+        title: 'A',
+        media: { poster: 'p.jpg' },
+        builds: [
+          {
+            platform: 'windows',
+            url: 'a.zip',
+            executable: 'app.exe',
+            args: '--super "two words"',
+            launch: {
+              macos: { requires: [['wine', 'whisky'], 'Bad Name'], runner: 'direct', executable: 'wine/run.sh', args: ' --option=100', env: { OK: '1', 'BAD-NAME': 'x' } },
+              amiga: { executable: 'x' }
+            }
+          }
+        ]
+      },
+      base
+    )
+    expect(m.builds[0].args).toEqual(['--super', 'two words'])
+    expect(m.builds[0].launch).toEqual({
+      macos: { requires: [['wine', 'whisky']], runner: 'direct', executable: 'wine/run.sh', args: ['--option=100'], env: { OK: '1' } }
+    })
+  })
 })

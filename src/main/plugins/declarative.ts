@@ -80,6 +80,8 @@ export function parsePluginFile(data: unknown): PluginFile {
     if (problems.length) fail(problems[0])
     settings = data.settings as SettingsSchema
   }
+  const aliases = data.aliases === undefined ? undefined : strs(data.aliases, 'aliases')
+  if (aliases?.some((a) => !ID.test(a))) fail('"aliases" must be lowercase names like "wine"')
   const opt = (k: string) => (typeof data[k] === 'string' && data[k] ? (data[k] as string) : undefined)
   return {
     schema: 'launchplay.plugin/v1',
@@ -93,6 +95,7 @@ export function parsePluginFile(data: unknown): PluginFile {
     hosts: hosts as Platform[] | undefined,
     installMethods: install,
     settings,
+    ...(aliases?.length ? { aliases } : {}),
     run: { command, args, env }
   }
 }
@@ -132,6 +135,11 @@ export function expandArgs(specs: ArgSpec[], vars: Vars, ctx: Pick<PluginContext
   return out
 }
 
+/** LP_ plus a name in upper case with non-alphanumerics as "_": "wine" → LP_WINE. */
+export function envName(name: string): string {
+  return `LP_${name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`
+}
+
 /** Makes a LauncherPlugin out of a parsed plugin.json found in `dir`. */
 export function declarativePlugin(file: PluginFile, dir: string): LauncherPlugin {
   const { schema: _schema, run, ...descriptor } = file
@@ -152,7 +160,7 @@ export function declarativePlugin(file: PluginFile, dir: string): LauncherPlugin
     async launch(job, ctx) {
       const cmd = await command(ctx)
       if (!cmd) throw new Error(`${descriptor.name}: the program to run games with is not found`)
-      const game = isAbsolute(job.build.executable) ? job.build.executable : join(job.installDir, job.build.executable)
+      const game = isAbsolute(job.executable) ? job.executable : join(job.installDir, job.executable)
       try {
         await stat(game)
       } catch {
@@ -161,7 +169,13 @@ export function declarativePlugin(file: PluginFile, dir: string): LauncherPlugin
       const vars: Vars = { ...baseVars(ctx), game, installDir: job.installDir, gameId: job.game.id }
       const args = [...expandArgs(run.args, vars, ctx), ...job.args]
       const env = Object.fromEntries(Object.entries(run.env ?? {}).map(([k, v]) => [k, expandTemplate(v, vars, ctx)]))
-      return spawnTracked(cmd, args, { cwd: dirname(game), env: { ...process.env, ...env } })
+      return spawnTracked(cmd, args, { cwd: job.cwd ?? dirname(game), env: { ...process.env, ...job.env, ...env } })
+    },
+    /** For a game's script that `requires` this plugin: LP_<ALIAS> (and LP_<ID>) point to the program it found. */
+    async environment(_job, ctx) {
+      const cmd = await command(ctx)
+      if (!cmd) throw new Error(`${descriptor.name}: the program is not found`)
+      return Object.fromEntries([descriptor.id, ...(descriptor.aliases ?? [])].map((n) => [envName(n), cmd]))
     }
   }
 }

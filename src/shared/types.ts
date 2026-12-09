@@ -108,6 +108,12 @@ export interface GameBuild {
   install?: InstallMethod
   /** Id of the plugin preferred for this build, when several could run it. */
   runner?: string
+  /**
+   * Launch scenarios by host: "macos", "macos-arm64", "linux-x64", "windows", or "*" for any.
+   * The most specific key for the machine wins and overrides executable/args of the build.
+   * See docs/plugins.md, "Launch scenarios".
+   */
+  launch?: Record<string, LaunchScenario>
   arch?: 'x64' | 'arm64' | 'universal'
   version: string
   /** Archive or installer. Can be a GitHub release asset, HTTP URL, or later a magnet/P2P link. */
@@ -117,6 +123,30 @@ export interface GameBuild {
   /** Executable (or ROM / disc image for emulators) relative to the install folder. */
   executable: string
   args?: string[]
+}
+
+/** How a build starts on one kind of host. Every field is optional. */
+export interface LaunchScenario {
+  /**
+   * Plugins that must be installed and ready, by id or alias ("wine"). Each entry is required;
+   * an entry that is a list means "one of these", in order of preference: [["wine", "whisky"]].
+   */
+  requires?: (string | string[])[]
+  /**
+   * Who starts the game: "direct" (LaunchPlay runs the executable or script itself, with the
+   * required plugins' environment such as LP_WINE and WINEPREFIX), or a plugin id or alias that
+   * runs it ("wine"). Default: chosen by the build's platform, as without a scenario.
+   */
+  runner?: string
+  /** Relative to the install folder. Default: the build's executable. */
+  executable?: string
+  /** A list, or a command-line string split like a shell does. {installDir}, {home}, {appData}, {documents} are substituted. */
+  args?: string[]
+  env?: Record<string, string>
+  /** Working folder, relative to the install folder. Default: the executable's folder. */
+  cwd?: string
+  /** Per-game option values for plugins, by plugin id or alias; only options marked perGame apply. */
+  plugins?: Record<string, { config?: Record<string, unknown> }>
 }
 
 export interface SaveLocation {
