@@ -1950,10 +1950,11 @@ input.native[type='number'] {
 .menu-wrap {
   position: relative;
 }
+/* Rendered in a portal on <body>; left/top/bottom are set inline by <Menu>. */
 .menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  z-index: 60;
+  position: fixed;
+  z-index: 1000;
+  overflow-y: auto;
   min-width: 250px;
   padding: 6px;
   border-radius: 12px;
@@ -1963,12 +1964,6 @@ input.native[type='number'] {
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
   color: var(--text);
   animation: pop 0.15s var(--ease);
-}
-.menu.right {
-  right: 0;
-}
-.menu.left {
-  left: 0;
 }
 @keyframes pop {
   from {
@@ -2330,8 +2325,13 @@ input.native[type='number'] {
 }
 
 .menu.up {
-  top: auto;
-  bottom: calc(100% + 8px);
+  animation-name: pop-up;
+}
+@keyframes pop-up {
+  from {
+    transform: scale(0.96) translateY(4px);
+    opacity: 0;
+  }
 }
 .welcome-actions .btn {
   height: 40px;
