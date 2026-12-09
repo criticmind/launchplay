@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -147,7 +147,8 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
       `WINEPREFIX=${join(tmp.path, 'data', 'plugin-data', 'launchplay.wine', 'prefixes', 'test.scripted')}`,
       'DESKTOP=1280x720',
       'MODE=fast',
-      `PWD=${dir}`
+      // On macOS the temp folder is a symlink (/var -> /private/var) and pwd prints the real path.
+      `PWD=${await realpath(dir)}`
     ])
     // The per-game override applied to this game only.
     expect((await api.getSettings()).plugins['launchplay.wine'].config).toMatchObject({ binary: wine, desktop: { enabled: false } })
