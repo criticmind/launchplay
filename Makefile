@@ -5,7 +5,7 @@ NPM ?= npm
 NODE ?= node
 
 # Minimum Node.js version; keep in sync with .nvmrc and "engines" in package.json.
-NODE_MIN := 22.12.0
+NODE_MIN := 22.13.0
 # Exits non-zero when the running node is older than NODE_MIN.
 NODE_VERSION_JS := const v = (s) => s.split(".").map(Number); \
 	const [a, b, c] = v(process.versions.node), [x, y, z] = v("$(NODE_MIN)"); \

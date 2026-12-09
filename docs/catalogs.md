@@ -1,0 +1,107 @@
+# Catalogs
+
+A catalog is a document that lists games. The launcher connects it by URL (`https://`, `http://`) or as a file on this computer (`file://`, a plain path, or **Choose file…** on the Catalogs page). It can be JSON, YAML or TOML; the format is taken from the extension (`.json`, `.yaml`/`.yml`, `.toml`), and a link without one is read as JSON.
+
+A working example that uses every feature below is the local test catalog [`catalog/test/catalog.json`](../catalog/test/catalog.json). Types: `Catalog`, `CatalogInfo`, `CatalogEntry`, `GameRef` and `SecurityClaim` in [`src/shared/types.ts`](../src/shared/types.ts); parsing in [`src/main/backend/schema.ts`](../src/main/backend/schema.ts).
+
+## The document (`launchplay.catalog/v2`)
+
+```jsonc
+{
+  "schema": "launchplay.catalog/v2",
+  "source": {
+    "id": "nas-games",                 // suggested id; the launcher keeps it unique
+    "name": "Home NAS",
+    "description": "Games from the NAS in the living room",
+    "icon": "icon.png",                // square; cached locally
+    "banner": "banner.jpg",            // wide; optional
+    "homepage": "https://games.example",
+    "links": [
+      { "title": "Discord", "url": "https://discord.gg/…", "kind": "discord" }
+    ],
+    "maintainer": { "name": "Dima", "url": "https://…", "email": "…" },
+    "license": "CC BY 4.0",
+    "refresh": 3600                    // seconds between background refreshes
+  },
+  "updatedAt": "2026-12-09T10:00:00Z",
+  "games": [ … ]
+}
+```
+
+- Every field of `source` except `name` is optional; without `name` the host name is used.
+- `links[].kind` only picks an icon: `website`, `github`, `discord`, `chat`, `telegram`, `donate`, `rss`, `docs`; anything else gets a generic link icon. Only `http(s)` and `mailto` links are opened, in the system browser.
+- `refresh` is clamped to 5 minutes … 7 days. Without it a remote catalog is re-fetched every hour.
+- **v1 documents still work.** `launchplay.catalog/v1` had `id`, `name`, `description`, `maintainer` (a string) and `homepage` at the top level, and every game had a `manifest` link. Both shapes are read; a document without `schema` is read the same way.
+
+## Games
+
+Each entry has an `id` and exactly one of `manifest`, `game`, `folder` or `github`, which says where its metadata is:
+
+| Field | Value | Metadata is read from | Links in it are relative to |
+|---|---|---|---|
+| `manifest` | URL of a manifest file | that file (JSON, YAML or TOML) | the file |
+| `game` | the full manifest, inline | the catalog itself | the catalog |
+| `folder` | URL of a game folder | `meta.json`, `meta.yaml`, `meta.yml` or `meta.toml` in it, the first that exists | the folder |
+| `github` | `owner/repo[/path][@ref]` | the same files in that repository folder | the folder |
+
+```jsonc
+"games": [
+  { "id": "io.northlight.starfall-drift", "manifest": "games/starfall-drift/manifest.json" },
+  { "id": "dev.mossbyte.hollow-pines", "game": { "title": "Hollow Pines", "media": { … }, "builds": [ … ] } },
+  { "id": "io.parcelpunk.neon-courier", "folder": "https://mydomain.com/gamefolder" },
+  { "id": "com.emberfall.ashen-crown", "github": "criticmind/launchplay/catalog/test/games/ashen-crown@main" }
+]
+```
+
+- The metadata is a game manifest ([`examples/manifest.example.json`](examples/manifest.example.json); builds, launch scenarios and plugins in [plugins.md](plugins.md)). Inside a `game`, `folder` or `github` entry the manifest may leave out `id`: the entry names the game. When it has one, it must match.
+- **A game folder** holds the metadata file and the game's files next to it:
+
+  ```
+  https://mydomain.com/gamefolder/
+  ├── meta.yaml          # or meta.json / meta.yml / meta.toml
+  ├── setup.exe          # builds[].url: "setup.exe"
+  ├── scripts/…
+  └── art/poster.jpg     # media.poster: "art/poster.jpg"
+  ```
+
+  Plain HTTP has no directory listing, so the launcher tries the four names in order. `"meta": "game.toml"` on the entry names the file instead.
+- **GitHub:** `owner/repo`, `owner/repo/sub/folder`, `owner/repo/sub/folder@v1.2` (a branch, tag or commit), `github:owner/repo`, or a `https://github.com/owner/repo/tree/<ref>/sub/folder` link. Without a ref the repository's default branch is used. Files are read from `raw.githubusercontent.com`; large builds are better linked from a release (`builds[].url` can be any URL).
+- `title`, `poster` and `genres` on an entry are optional. When any is missing, the launcher reads the metadata while syncing to fill it in, so the catalog can be browsed before a game is added.
+
+## Security claims
+
+A catalog (or the manifest's author) can say that a game's files were scanned for viruses or other malicious content. Checking is the catalog's responsibility: **LaunchPlay does not scan anything and does not verify the claims.**
+
+```jsonc
+"security": [
+  {
+    "scanner": "VirusTotal",          // required: who scanned
+    "result": "clean",                // required: clean | warning | malicious
+    "scannedAt": "2026-12-08T10:00:00Z",
+    "report": "https://www.virustotal.com/gui/file/…",
+    "sha256": "b62bb6…",              // the file that was scanned
+    "note": "1 of 70 engines flags …"
+  }
+]
+```
+
+- `security` is a claim or a list of claims, on a catalog entry, at the top of a manifest, or on one build (`builds[].security`; then it is about that build's file). Claims with an unknown `result` or without `scanner` are dropped.
+- A claim with `sha256` applies only when one of the game's builds has that hash. If none does (for example an older build was scanned), the game shows a grey "scan does not match the files" shield instead of a check mark.
+- The UI shows a shield next to the game: green check for `clean`, orange for `warning`, red for `malicious` (the worst applying claim wins). Its tooltip lists the claims and always says that this is only the catalog's statement and not a guarantee.
+- When a game is added, the entry's claims are added to the game's manifest, so they stay on the game page.
+
+## Local index
+
+Connected catalogs are kept in an SQLite database, `index.db` in the data folder ([storage.md](storage.md)), through `node:sqlite`, which is built into Node 22.13+ and Electron. It is not a native module, so nothing has to be rebuilt for each Electron version or unpacked from the app archive, unlike `better-sqlite3`.
+
+- `sources`: one row per catalog: URL, kind (`remote` | `file`), what the catalog says about itself (`source`), sync status and error, `etag`/`Last-Modified`, a hash of the last document, the file's mtime for local files, and when the next refresh is due.
+- `entries`: the last good copy of every catalog's games, in order. Posters, icons and banners are cached as files in `catalogs/<id>/media/` and the index links to them (`lp-media:`), so catalogs browse offline.
+- Adding a catalog fetches and validates it first; a bad link is reported and nothing is saved. Removing one deletes its rows and its media folder. Games already in the library stay.
+- Catalogs kept by older versions as `catalogs/<id>/source.json` + `catalog.json` are moved into the index on first start and refreshed right away.
+
+### Refreshing
+
+- In the background the launcher checks once a minute which catalogs are due: a remote catalog `refresh` seconds after its last check (default one hour), a local file as soon as its modification time changes.
+- Remote catalogs are fetched with `If-None-Match` / `If-Modified-Since`; a `304 Not Modified` or an unchanged document only moves the next refresh. **Refresh** on the Catalogs page always re-reads the catalog.
+- A failed refresh keeps the previous copy and records the error, shown on the catalog's card.
+- After every successful refresh, the metadata of library games from that catalog is read again (through their entry: manifest, inline, folder or GitHub). When it changed, the game's manifest and media are updated and an **Update** appears if the build version changed.

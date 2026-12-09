@@ -1,124 +1,350 @@
-import { pathToFileURL } from 'node:url'
+import { createHash } from 'node:crypto'
+import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Catalog, CatalogEntry, CatalogSource } from '../../shared/types'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import type { Catalog, CatalogEntry, CatalogSource, GameManifest, SecurityClaim } from '../../shared/types'
+import { hashesOf } from '../../shared/security'
+import { CatalogIndex, type SourceRow } from './catalog-index'
+import { fetchDocument, fetchFirst } from './documents'
 import { cacheImage, urlKey } from './media'
-import { fetchJson, type Fetcher } from './net'
-import { hostName, parseCatalog, parseManifest } from './schema'
+import type { Fetcher } from './net'
+import { hostName, META_FILES, parseCatalog, parseManifest, type ParsedCatalog } from './schema'
 import { safeSegment, type Storage } from './storage'
 
+const MIN_REFRESH_MS = 5 * 60 * 1000
+const MAX_REFRESH_MS = 7 * 24 * 60 * 60 * 1000
+
+export interface CatalogsOptions {
+  /** How often a catalog is re-fetched when it does not say (source.refresh). Default: 1 hour. */
+  refreshMs?: number
+}
+
+/** A game's metadata document as fetched, before media caching. */
+export interface ResolvedManifest {
+  /** The document as written by the catalog or the game's author (stored as manifest.source.json). */
+  raw: unknown
+  /** URL the document was read from (links in it are relative to it); for inline games, catalog URL + #id. */
+  url: string
+  manifest: GameManifest
+}
+
 /**
- * Connected catalogs: catalogs/<id>/source.json (CatalogSource) and catalogs/<id>/catalog.json
- * (last fetched copy, posters rewritten to cached files, so catalogs browse offline).
+ * Connected catalogs. Sources and their games live in the local index (index.db); posters,
+ * icons and banners are cached in catalogs/<id>/media/. Catalogs are refreshed in the
+ * background: remote ones every `refresh` seconds (or refreshMs), local files when they change.
  */
 export class Catalogs {
-  private sources = new Map<string, CatalogSource>()
-  private catalogs = new Map<string, Catalog>()
+  private index!: CatalogIndex
+  private syncing = new Map<string, Promise<CatalogSource>>()
 
   constructor(
     private storage: Storage,
-    private fetcher: Fetcher
+    private fetcher: Fetcher,
+    private opts: CatalogsOptions = {}
   ) {}
 
   async load(): Promise<void> {
-    for (const dir of await this.storage.list(this.storage.path('catalogs'))) {
-      const src = await this.storage.readJson<CatalogSource>(join(this.storage.catalogDir(dir), 'source.json'))
-      if (!src) continue
-      // A sync interrupted by quitting the app must not stay "syncing" forever.
-      if (src.status === 'syncing') src.status = src.lastSyncedAt ? 'ok' : 'error'
-      this.sources.set(src.id, src)
-      const cat = await this.storage.readJson<Catalog>(join(this.storage.catalogDir(dir), 'catalog.json'))
-      if (cat) this.catalogs.set(src.id, cat)
-    }
+    await this.storage.ensureDir(this.storage.root)
+    this.index = new CatalogIndex(this.storage.path('index.db'))
+    await this.migrateLegacy()
+    // A sync interrupted by quitting the app must not stay "syncing" forever.
+    for (const s of this.index.sources())
+      if (s.status === 'syncing') this.index.saveSource({ ...s, status: s.lastSyncedAt ? 'ok' : 'error' })
+  }
+
+  close() {
+    this.index?.close()
   }
 
   list(): CatalogSource[] {
-    return [...this.sources.values()].map((s) => structuredClone(s))
+    return this.index.sources().map(publicSource)
   }
 
   source(id: string): CatalogSource | undefined {
-    return this.sources.get(id)
+    const s = this.index.source(id)
+    return s && publicSource(s)
   }
 
   get(id: string): Catalog | null {
-    const c = this.catalogs.get(id)
-    return c ? structuredClone(c) : null
+    const s = this.index.source(id)
+    if (!s) return null
+    const info = s.info ?? { name: s.name }
+    return {
+      schema: 'launchplay.catalog/v2',
+      id: s.id,
+      name: info.name,
+      description: info.description,
+      info,
+      updatedAt: s.updatedAt ?? s.lastSyncedAt ?? s.addedAt,
+      games: this.index.entries(id)
+    }
   }
 
   entry(catalogId: string, gameId: string): CatalogEntry | undefined {
-    return this.catalogs.get(catalogId)?.games.find((g) => g.id === gameId)
+    return this.index.entry(catalogId, gameId)
+  }
+
+  allEntries() {
+    return this.index.allEntries()
   }
 
   /** Fetches and validates the catalog first, so a bad link is reported without being saved. */
   async add(input: string): Promise<CatalogSource> {
     const url = normalizeUrl(input)
-    const existing = [...this.sources.values()].find((s) => s.url === url)
-    if (existing) return structuredClone(existing)
-    const raw = parseCatalog(await fetchJson(this.fetcher, url), url)
-    const id = this.uniqueId(raw.id || hostName(url))
-    const src: CatalogSource = { id, url, name: raw.name, enabled: true, gameCount: raw.games.length, status: 'syncing' }
-    this.sources.set(id, src)
-    await this.saveSource(src)
-    return this.store(src, raw)
+    const existing = this.index.sources().find((s) => s.url === url)
+    if (existing) return publicSource(existing)
+    const kind = url.startsWith('file:') ? 'file' : 'remote'
+    const mtime = kind === 'file' ? await fileMtime(url) : undefined
+    const doc = (await fetchDocument(this.fetcher, url))!
+    const parsed = parseCatalog(doc.data, url)
+    const src: SourceRow = {
+      id: this.uniqueId(parsed.id || (kind === 'file' ? fileStem(url) : hostName(url))),
+      url,
+      kind,
+      name: parsed.info.name,
+      enabled: true,
+      gameCount: parsed.games.length,
+      status: 'syncing',
+      addedAt: new Date().toISOString()
+    }
+    this.index.saveSource(src)
+    return this.store(src, parsed, { hash: sha(doc.text), etag: doc.etag, lastModified: doc.lastModified, fileMtime: mtime })
   }
 
   async remove(id: string): Promise<void> {
-    this.sources.delete(id)
-    this.catalogs.delete(id)
+    this.index.removeSource(id)
     await this.storage.remove(this.storage.catalogDir(id))
   }
 
-  /** Re-fetches a catalog. On failure the previous copy is kept and the error is recorded. */
-  async sync(id: string, onChange?: (src: CatalogSource) => void): Promise<CatalogSource> {
-    const src = this.sources.get(id)
+  /**
+   * Re-fetches a catalog. On failure the previous copy is kept and the error is recorded.
+   * Without `force`, an unchanged document (304, same content) only moves the next refresh.
+   */
+  sync(id: string, onChange?: (src: CatalogSource) => void, opts: { force?: boolean } = {}): Promise<CatalogSource> {
+    const running = this.syncing.get(id)
+    if (running) return running
+    const p = this.doSync(id, onChange, opts).finally(() => this.syncing.delete(id))
+    this.syncing.set(id, p)
+    return p
+  }
+
+  private async doSync(id: string, onChange: ((src: CatalogSource) => void) | undefined, opts: { force?: boolean }): Promise<CatalogSource> {
+    const src = this.index.source(id)
     if (!src) throw new Error(`Unknown catalog ${id}`)
-    src.status = 'syncing'
-    onChange?.(structuredClone(src))
+    this.index.saveSource({ ...src, status: 'syncing' })
+    onChange?.(publicSource({ ...src, status: 'syncing' }))
+    const now = new Date().toISOString()
     try {
-      const raw = parseCatalog(await fetchJson(this.fetcher, src.url), src.url)
-      return await this.store(src, raw)
+      const mtime = src.kind === 'file' ? await fileMtime(src.url) : undefined
+      const doc = await fetchDocument(this.fetcher, src.url, opts.force ? undefined : { etag: src.etag, lastModified: src.lastModified })
+      const hash = doc && sha(doc.text)
+      if (!doc || (!opts.force && hash === src.contentHash && src.lastSyncedAt)) {
+        const next: SourceRow = { ...src, status: 'ok', lastCheckedAt: now, lastSyncedAt: now, fileMtime: mtime ?? src.fileMtime }
+        delete next.error
+        next.nextSyncAt = this.nextSync(next, now)
+        this.index.saveSource(next)
+        return publicSource(next)
+      }
+      return await this.store(src, parseCatalog(doc.data, src.url), { hash: hash!, etag: doc.etag, lastModified: doc.lastModified, fileMtime: mtime })
     } catch (e) {
-      src.status = 'error'
-      src.error = (e as Error).message
-      await this.saveSource(src)
-      return structuredClone(src)
+      const failed: SourceRow = { ...src, status: 'error', error: (e as Error).message, lastCheckedAt: now }
+      failed.nextSyncAt = this.nextSync(failed, now)
+      this.index.saveSource(failed)
+      return publicSource(failed)
     }
   }
 
-  /** Completes entries from their manifests where the catalog omits title/poster, caches posters, saves. */
-  private async store(src: CatalogSource, raw: Catalog): Promise<CatalogSource> {
-    const dir = this.storage.catalogDir(src.id)
-    const games = await mapLimit(raw.games, 4, async (e) => {
-      let entry = e
-      if (!e.title || !e.poster || !e.genres) {
-        try {
-          const m = parseManifest(await fetchJson(this.fetcher, e.manifest), e.manifest)
-          entry = { ...e, title: e.title ?? m.title, poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres }
-        } catch (err) {
-          console.warn(`[catalog ${src.id}] ${e.manifest}: ${(err as Error).message}`)
+  /** Sources whose refresh is due: remote ones by time, local files also when the file changed. */
+  async due(now = Date.now()): Promise<string[]> {
+    const out: string[] = []
+    for (const s of this.index.sources()) {
+      if (!s.enabled || this.syncing.has(s.id)) continue
+      if (s.kind === 'file') {
+        const m = await fileMtime(s.url)
+        if (m !== undefined && m !== s.fileMtime) {
+          out.push(s.id)
+          continue
         }
       }
-      if (entry.poster) entry = { ...entry, poster: await cacheImage(this.storage, this.fetcher, entry.poster, join(dir, 'media'), urlKey(entry.poster)) }
-      return { ...entry, title: entry.title ?? e.id }
-    })
-    const catalog: Catalog = { ...raw, id: src.id, games }
-    await this.storage.writeJson(join(dir, 'catalog.json'), catalog)
-    this.catalogs.set(src.id, catalog)
-    Object.assign(src, { name: raw.name, gameCount: games.length, status: 'ok', lastSyncedAt: new Date().toISOString() })
-    delete src.error
-    await this.saveSource(src)
-    return structuredClone(src)
+      if (s.nextSyncAt ? Date.parse(s.nextSyncAt) <= now : !s.lastSyncedAt) out.push(s.id)
+    }
+    return out
   }
 
-  private saveSource(src: CatalogSource) {
-    return this.storage.writeJson(join(this.storage.catalogDir(src.id), 'source.json'), src)
+  /** Reads an entry's metadata (manifest file, inline game, folder or GitHub folder) and validates it. */
+  async resolve(entry: CatalogEntry): Promise<ResolvedManifest> {
+    const ref = entry.ref
+    let raw: unknown
+    let url: string
+    if (ref.kind === 'inline') {
+      raw = ref.game
+      url = `${ref.base.split('#')[0]}#${encodeURIComponent(entry.id)}`
+    } else if (ref.kind === 'manifest') {
+      raw = (await fetchDocument(this.fetcher, ref.url))!.data
+      url = ref.url
+    } else {
+      const doc = await fetchFirst(this.fetcher, ref.url, ref.meta ? [ref.meta] : META_FILES)
+      raw = doc.data
+      url = doc.url
+    }
+    // Inside a game folder the id may be left out: the catalog entry names the game.
+    const data = raw && typeof raw === 'object' && !Array.isArray(raw) && !('id' in raw) ? { ...raw, id: entry.id } : raw
+    const manifest = parseManifest(data, url)
+    if (manifest.id !== entry.id) throw new Error(`Manifest id "${manifest.id}" does not match catalog entry "${entry.id}"`)
+    return { raw, url, manifest: withClaims(manifest, entry.security) }
+  }
+
+  /** Completes entries from their metadata where the catalog omits title/poster, caches art, saves. */
+  private async store(
+    src: SourceRow,
+    parsed: ParsedCatalog,
+    doc: { hash: string; etag?: string; lastModified?: string; fileMtime?: number }
+  ): Promise<CatalogSource> {
+    const dir = join(this.storage.catalogDir(src.id), 'media')
+    const games = await mapLimit(parsed.games, 4, async (e) => {
+      let entry = e
+      // Claims about a file hash can only be matched against the builds, which are in the metadata.
+      if (!e.title || !e.poster || !e.genres || e.security?.some((c) => c.sha256)) {
+        try {
+          const { manifest: m } = await this.resolve(e)
+          const hashes = hashesOf(m.builds)
+          entry = { ...e, title: e.title ?? m.title, poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres, ...(e.security ? { buildHashes: hashes } : {}) }
+        } catch (err) {
+          console.warn(`[catalog ${src.id}] ${e.id}: ${(err as Error).message}`)
+        }
+      }
+      if (entry.poster) entry = { ...entry, poster: await cacheImage(this.storage, this.fetcher, entry.poster, dir, urlKey(entry.poster)) }
+      return { ...entry, title: entry.title ?? e.id }
+    })
+    const info = { ...parsed.info }
+    if (info.icon) info.icon = await cacheImage(this.storage, this.fetcher, info.icon, dir, `icon-${urlKey(info.icon)}`)
+    if (info.banner) info.banner = await cacheImage(this.storage, this.fetcher, info.banner, dir, `banner-${urlKey(info.banner)}`)
+    this.index.replaceEntries(src.id, games)
+    const now = new Date().toISOString()
+    const next: SourceRow = {
+      ...src,
+      name: info.name,
+      icon: info.icon,
+      info,
+      updatedAt: parsed.updatedAt,
+      gameCount: games.length,
+      status: 'ok',
+      lastSyncedAt: now,
+      lastCheckedAt: now,
+      etag: doc.etag,
+      lastModified: doc.lastModified,
+      contentHash: doc.hash,
+      fileMtime: doc.fileMtime
+    }
+    delete next.error
+    if (!next.icon) delete next.icon
+    next.nextSyncAt = this.nextSync(next, now)
+    this.index.saveSource(next)
+    return publicSource(next)
+  }
+
+  private nextSync(s: SourceRow, from: string): string | undefined {
+    const wanted = s.info?.refresh ? s.info.refresh * 1000 : (this.opts.refreshMs ?? 60 * 60 * 1000)
+    if (!Number.isFinite(wanted)) return undefined
+    const ms = Math.min(MAX_REFRESH_MS, Math.max(MIN_REFRESH_MS, wanted))
+    return new Date(Date.parse(from) + ms).toISOString()
   }
 
   private uniqueId(base: string): string {
     const slug = safeSegment(base.toLowerCase())
     let id = slug
-    for (let i = 2; this.sources.has(id); i++) id = `${slug}-${i}`
+    for (let i = 2; this.index.source(id); i++) id = `${slug}-${i}`
     return id
   }
+
+  /**
+   * Before the index existed, catalogs were kept as catalogs/<id>/source.json + catalog.json.
+   * They are moved into the index once; their cached media stays where it is.
+   */
+  private async migrateLegacy() {
+    for (const dir of await this.storage.list(this.storage.path('catalogs'))) {
+      const base = this.storage.catalogDir(dir)
+      type Legacy = { id: string; url: string; name: string; enabled?: boolean; lastSyncedAt?: string; gameCount?: number; status?: string; error?: string }
+      const old = await this.storage.readJson<Legacy>(join(base, 'source.json'))
+      if (!old) continue
+      if (!this.index.source(old.id)) {
+        type LegacyCatalog = { description?: string; maintainer?: string; homepage?: string; updatedAt?: string; games?: { id: string; manifest: string; title?: string; poster?: string; genres?: string[] }[] }
+        const cat = await this.storage.readJson<LegacyCatalog>(join(base, 'catalog.json'))
+        const entries: CatalogEntry[] = (cat?.games ?? []).map((g) => ({
+          id: g.id,
+          ref: { kind: 'manifest', url: g.manifest },
+          ...(g.title ? { title: g.title } : {}),
+          ...(g.poster ? { poster: g.poster } : {}),
+          ...(g.genres ? { genres: g.genres } : {})
+        }))
+        const info = {
+          name: old.name,
+          ...(cat?.description ? { description: cat.description } : {}),
+          ...(cat?.homepage ? { homepage: cat.homepage } : {}),
+          ...(cat?.maintainer ? { maintainer: { name: cat.maintainer } } : {})
+        }
+        this.index.saveSource({
+          id: old.id,
+          url: old.url,
+          kind: old.url.startsWith('file:') ? 'file' : 'remote',
+          name: old.name,
+          enabled: old.enabled !== false,
+          status: old.status === 'error' ? 'error' : 'ok',
+          ...(old.error ? { error: old.error } : {}),
+          info,
+          ...(cat?.updatedAt ? { updatedAt: cat.updatedAt } : {}),
+          gameCount: entries.length,
+          ...(old.lastSyncedAt ? { lastSyncedAt: old.lastSyncedAt } : {}),
+          // Refreshed right away, which also fills in the new fields.
+          nextSyncAt: new Date(0).toISOString(),
+          addedAt: old.lastSyncedAt ?? new Date().toISOString()
+        })
+        this.index.replaceEntries(old.id, entries)
+      }
+      await this.storage.remove(join(base, 'source.json'))
+      await this.storage.remove(join(base, 'catalog.json'))
+    }
+  }
+}
+
+/** Adds the catalog's claims to the manifest's own; claims never replace each other. */
+export function withClaims(m: GameManifest, claims: SecurityClaim[] | undefined): GameManifest {
+  if (!claims?.length) return m
+  const all = [...(m.security ?? [])]
+  for (const c of claims) if (!all.some((x) => JSON.stringify(x) === JSON.stringify(c))) all.push(c)
+  return { ...m, security: all }
+}
+
+function publicSource(s: SourceRow): CatalogSource {
+  const out: CatalogSource = {
+    id: s.id,
+    url: s.url,
+    kind: s.kind,
+    name: s.name,
+    enabled: s.enabled,
+    gameCount: s.gameCount,
+    status: s.status
+  }
+  if (s.icon) out.icon = s.icon
+  if (s.lastSyncedAt) out.lastSyncedAt = s.lastSyncedAt
+  if (s.nextSyncAt) out.nextSyncAt = s.nextSyncAt
+  if (s.error) out.error = s.error
+  return out
+}
+
+const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+
+async function fileMtime(url: string): Promise<number | undefined> {
+  try {
+    return (await stat(fileURLToPath(url))).mtimeMs
+  } catch {
+    return undefined
+  }
+}
+
+function fileStem(url: string): string {
+  const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? 'catalog').replace(/\.[^.]+$/, '')
+  return name === 'catalog' ? 'local' : name
 }
 
 /** Accepts http(s)/file URLs and plain local paths (`/srv/games/catalog.json`, `C:\games\catalog.json`). */

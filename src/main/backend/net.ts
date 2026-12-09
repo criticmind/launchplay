@@ -5,20 +5,9 @@ import { once } from 'node:events'
 import { finished } from 'node:stream/promises'
 
 /** fetch() signature used by the backend. In Electron it is `net.fetch` (system proxy, file: URLs). */
-export type Fetcher = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
+export type Fetcher = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<Response>
 
 const TIMEOUT_MS = 30_000
-
-export async function fetchJson(fetcher: Fetcher, url: string): Promise<unknown> {
-  const res = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText || 'error'} — ${url}`)
-  const text = await res.text()
-  try {
-    return JSON.parse(text.replace(/^﻿/, ''))
-  } catch {
-    throw new Error(`Not a JSON document: ${url}`)
-  }
-}
 
 /** Streams `url` into `dest` via a temp file. Returns the response content type. */
 export async function download(

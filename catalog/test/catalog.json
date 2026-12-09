@@ -1,0 +1,177 @@
+{
+  "schema": "launchplay.catalog/v2",
+  "source": {
+    "id": "launchplay-test",
+    "name": "LaunchPlay Test Catalog",
+    "description": "A local test catalog: every kind of game entry, source info and security claims",
+    "icon": "icon.svg",
+    "homepage": "https://github.com/criticmind/launchplay/tree/main/catalog/test",
+    "links": [
+      {
+        "title": "GitHub",
+        "url": "https://github.com/criticmind/launchplay",
+        "kind": "github"
+      },
+      {
+        "title": "Catalog format",
+        "url": "https://github.com/criticmind/launchplay/blob/main/docs/catalogs.md",
+        "kind": "docs"
+      }
+    ],
+    "maintainer": {
+      "name": "criticmind",
+      "url": "https://github.com/criticmind"
+    },
+    "license": "CC0-1.0",
+    "refresh": 3600
+  },
+  "updatedAt": "2026-12-09T12:00:00Z",
+  "games": [
+    {
+      "id": "io.northlight.starfall-drift",
+      "manifest": "../demo/games/starfall-drift/manifest.json",
+      "security": {
+        "scanner": "VirusTotal",
+        "result": "clean",
+        "scannedAt": "2026-12-08T10:00:00Z",
+        "report": "https://www.virustotal.com/gui/file/b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747",
+        "sha256": "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747"
+      }
+    },
+    {
+      "id": "dev.mossbyte.hollow-pines",
+      "game": {
+        "schema": "launchplay.game/v1",
+        "id": "dev.mossbyte.hollow-pines",
+        "title": "Hollow Pines",
+        "tagline": "A quiet horror story in a snowbound forest",
+        "description": "You are the keeper of a forest station that has lost all contact with the outside world. Explore the woods, repair the equipment and find out what the lights between the trees are at night.",
+        "developer": "Mossbyte",
+        "releaseDate": "2024-10-31",
+        "genres": [
+          "Horror",
+          "Adventure"
+        ],
+        "tags": [
+          "Atmospheric",
+          "Story rich"
+        ],
+        "ageRating": "16+",
+        "players": {
+          "min": 1,
+          "max": 1
+        },
+        "media": {
+          "poster": "../demo/games/hollow-pines/poster.jpg",
+          "hero": "../demo/games/hollow-pines/hero.jpg",
+          "screenshots": [
+            "../demo/games/hollow-pines/shot-01.jpg",
+            "../demo/games/hollow-pines/shot-02.jpg",
+            "../demo/games/hollow-pines/shot-03.jpg"
+          ],
+          "accentColor": "hsl(200, 70%, 50%)"
+        },
+        "builds": [
+          {
+            "platform": "macos",
+            "arch": "universal",
+            "version": "2.0.1",
+            "url": "../demo/builds/demo-game-unix.zip",
+            "sizeBytes": 530,
+            "sha256": "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747",
+            "executable": "demo-game.sh",
+            "args": [
+              "Hollow Pines",
+              "{appData}/LaunchPlay Demo/hollow-pines"
+            ],
+            "launch": {
+              "*": {
+                "runner": "direct",
+                "env": {
+                  "HOLLOW_PINES_MODE": "test-catalog"
+                }
+              }
+            },
+            "security": [
+              {
+                "scanner": "ClamAV",
+                "result": "clean",
+                "scannedAt": "2026-12-08T09:00:00Z",
+                "sha256": "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747"
+              }
+            ]
+          },
+          {
+            "platform": "windows",
+            "arch": "x64",
+            "version": "2.0.1",
+            "url": "../demo/builds/demo-game-windows.zip",
+            "sizeBytes": 494,
+            "sha256": "dfd673527236bc18ca630e383737ec45ff32cbfa2a9256a4d7cc89e0113b274b",
+            "executable": "demo-game.cmd",
+            "args": [
+              "Hollow Pines",
+              "{appData}/LaunchPlay Demo/hollow-pines"
+            ]
+          },
+          {
+            "platform": "linux",
+            "arch": "x64",
+            "version": "2.0.1",
+            "url": "../demo/builds/demo-game-unix.zip",
+            "sizeBytes": 530,
+            "sha256": "b62bb66b43afae1dee283c1bc3ccf5216d7089d3164b605b6b1cafca7b03f747",
+            "executable": "demo-game.sh",
+            "args": [
+              "Hollow Pines",
+              "{appData}/LaunchPlay Demo/hollow-pines"
+            ],
+            "launch": {
+              "*": {
+                "runner": "direct",
+                "env": {
+                  "HOLLOW_PINES_MODE": "test-catalog"
+                }
+              }
+            }
+          }
+        ],
+        "saves": [
+          {
+            "platform": "all",
+            "path": "{appData}/LaunchPlay Demo/hollow-pines/*"
+          }
+        ]
+      }
+    },
+    {
+      "id": "io.parcelpunk.neon-courier",
+      "folder": "games/neon-courier",
+      "security": [
+        {
+          "scanner": "VirusTotal",
+          "result": "warning",
+          "scannedAt": "2026-12-07T18:30:00Z",
+          "note": "1 of 70 engines flags the launcher script as a generic shell dropper"
+        }
+      ]
+    },
+    {
+      "id": "com.emberfall.ashen-crown",
+      "github": "criticmind/launchplay/catalog/test/games/ashen-crown",
+      "title": "Ashen Crown",
+      "poster": "../demo/games/ashen-crown/poster.jpg",
+      "genres": [
+        "RPG",
+        "Action"
+      ],
+      "security": {
+        "scanner": "VirusTotal",
+        "result": "clean",
+        "scannedAt": "2026-11-30T08:00:00Z",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "note": "Scanned an older build: the hash matches none of the current builds"
+      }
+    }
+  ]
+}

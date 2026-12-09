@@ -43,6 +43,10 @@ export class Storage {
     await rename(tmp, file)
   }
 
+  async ensureDir(dir: string): Promise<void> {
+    await mkdir(dir, { recursive: true })
+  }
+
   async list(dir: string): Promise<string[]> {
     try {
       return (await readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name)

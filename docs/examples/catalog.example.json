@@ -1,10 +1,20 @@
 {
-  "schema": "launchplay.catalog/v1",
-  "id": "indie-collective",
-  "name": "Indie Collective",
-  "description": "Community-curated indie games",
-  "maintainer": "indie-collective",
-  "homepage": "https://github.com/indie-collective/catalog",
+  "schema": "launchplay.catalog/v2",
+  "source": {
+    "id": "indie-collective",
+    "name": "Indie Collective",
+    "description": "Community-curated indie games",
+    "icon": "https://raw.githubusercontent.com/indie-collective/catalog/main/icon.png",
+    "homepage": "https://github.com/indie-collective/catalog",
+    "links": [
+      { "title": "GitHub", "url": "https://github.com/indie-collective/catalog", "kind": "github" },
+      { "title": "Discord", "url": "https://discord.gg/indie-collective", "kind": "discord" },
+      { "title": "Support us", "url": "https://opencollective.com/indie-collective", "kind": "donate" }
+    ],
+    "maintainer": { "name": "Indie Collective", "url": "https://github.com/indie-collective" },
+    "license": "CC BY 4.0",
+    "refresh": 3600
+  },
   "updatedAt": "2026-12-07T18:00:00Z",
   "games": [
     {
@@ -12,14 +22,42 @@
       "manifest": "https://raw.githubusercontent.com/indie-collective/catalog/main/games/ashen-crown/manifest.json",
       "title": "Ashen Crown",
       "poster": "https://raw.githubusercontent.com/indie-collective/catalog/main/games/ashen-crown/poster.jpg",
-      "genres": [
-        "RPG",
-        "Action"
-      ]
+      "genres": ["RPG", "Action"],
+      "security": {
+        "scanner": "VirusTotal",
+        "result": "clean",
+        "scannedAt": "2026-12-06T09:12:00Z",
+        "report": "https://www.virustotal.com/gui/file/9f2c…",
+        "sha256": "9f2c4c1f0e7b4a8d6c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d"
+      }
     },
     {
       "id": "dev.saltwind.tidecaller",
-      "manifest": "http://nas.local:8080/games/tidecaller/manifest.json"
+      "folder": "http://nas.local:8080/games/tidecaller"
+    },
+    {
+      "id": "io.crumbs.pixel-kitchen",
+      "github": "crumbs-studio/pixel-kitchen/launchplay@v2.1.0"
+    },
+    {
+      "id": "dev.lantern.quiet-lighthouse",
+      "game": {
+        "title": "Quiet Lighthouse",
+        "description": "A short walking story about a lighthouse keeper.",
+        "developer": "Lantern",
+        "genres": ["Adventure"],
+        "media": { "poster": "https://nas.local/art/quiet-lighthouse.jpg" },
+        "builds": [
+          {
+            "platform": "windows",
+            "version": "1.0.0",
+            "url": "http://nas.local:8080/games/quiet-lighthouse/quiet-lighthouse-win64.zip",
+            "sizeBytes": 734003200,
+            "executable": "QuietLighthouse.exe",
+            "launch": { "linux": { "requires": ["wine"], "runner": "wine" } }
+          }
+        ]
+      }
     }
   ]
 }

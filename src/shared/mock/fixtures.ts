@@ -341,7 +341,7 @@ export const STATES: GameState[] = ([
   addedAt: ago(60 * 24 * (200 - i * 10))
 }))
 
-function catalogManifestUrl(catalogId: string | null, id: string) {
+export function catalogManifestUrl(catalogId: string | null, id: string) {
   const slug = id.split('.').pop()
   return catalogId === 'home'
     ? `http://nas.local:8080/games/${slug}/manifest.json`
@@ -353,6 +353,7 @@ export const CATALOG_SOURCES: CatalogSource[] = [
     id: 'indie',
     name: 'Indie Collective',
     url: 'https://raw.githubusercontent.com/indie-collective/catalog/main/catalog.json',
+    kind: 'remote',
     enabled: true,
     lastSyncedAt: ago(42),
     gameCount: 8,
@@ -362,6 +363,7 @@ export const CATALOG_SOURCES: CatalogSource[] = [
     id: 'home',
     name: 'Домашний сервер',
     url: 'http://nas.local:8080/games/catalog.json',
+    kind: 'remote',
     enabled: true,
     lastSyncedAt: ago(60 * 5),
     gameCount: 4,
@@ -390,15 +392,38 @@ const CATALOG_MEMBERS: Record<string, string[]> = {
 
 export function catalogFor(source: CatalogSource): Catalog {
   const ids = CATALOG_MEMBERS[source.id] ?? []
+  const home = source.id === 'home'
+  const description = home ? 'Игры с NAS в локальной сети' : 'Подборка инди-игр от сообщества'
   return {
-    schema: 'launchplay.catalog/v1',
+    schema: 'launchplay.catalog/v2',
     id: source.id,
     name: source.name,
-    description: source.id === 'home' ? 'Игры с NAS в локальной сети' : 'Подборка инди-игр от сообщества',
+    description,
+    info: home
+      ? { name: source.name, description, maintainer: { name: 'Дима' } }
+      : {
+          name: source.name,
+          description,
+          homepage: 'https://github.com/indie-collective/catalog',
+          links: [
+            { title: 'GitHub', url: 'https://github.com/indie-collective/catalog', kind: 'github' },
+            { title: 'Discord', url: 'https://discord.gg/indie-collective', kind: 'discord' }
+          ],
+          maintainer: { name: 'Indie Collective', url: 'https://github.com/indie-collective' },
+          license: 'CC BY 4.0',
+          refresh: 3600
+        },
     updatedAt: source.lastSyncedAt ?? ago(0),
-    games: ids.map((id) => {
+    games: ids.map((id, i) => {
       const m = MANIFESTS.find((g) => g.id === id)!
-      return { id, manifest: catalogManifestUrl(source.id, id), title: m.title, poster: m.media.poster, genres: m.genres }
+      return {
+        id,
+        ref: { kind: 'manifest', url: catalogManifestUrl(source.id, id) },
+        title: m.title,
+        poster: m.media.poster,
+        genres: m.genres,
+        ...(home ? {} : { security: [{ scanner: 'VirusTotal', result: i === 2 ? ('warning' as const) : ('clean' as const), scannedAt: ago(60 * 24 * (i + 1)) }] })
+      }
     })
   }
 }
