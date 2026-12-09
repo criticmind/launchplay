@@ -421,4 +421,11 @@ export const ru: Dict = {
   "The game, its playtime and details are removed from the library too.": "Игра, её время в игре и описание тоже уберутся из библиотеки.",
   "It was added without installer files: add the game files again to play, they go back to this entry.": "Игра добавлена без установочных файлов: чтобы играть, добавьте её файлы снова, они вернутся в эту запись.",
   "Only the game files are deleted: the game can be installed again.": "Удаляются только файлы игры, её можно будет установить снова.",
+  "Hidden#filter": "Скрытые",
+  "Hidden#status": "Скрыта",
+  "No hidden games.": "Скрытых игр нет.",
+  "Show in library": "Вернуть в библиотеку",
+  "Undo": "Отменить",
+  "«{title}» is back in the library": "«{title}» снова в библиотеке",
+  "«{title}» is hidden. Find it in Library → Hidden": "«{title}» скрыта. Найти её можно в Библиотеке → Скрытые",
 }

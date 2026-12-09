@@ -649,6 +649,13 @@ h3 {
   font-size: 12px;
   font-weight: 700;
 }
+/* "Hidden" note in the game's meta line: the game is left out of Home and Library. */
+.hidden-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
 .hero-actions {
   display: flex;
   align-items: center;
