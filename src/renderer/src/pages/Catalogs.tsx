@@ -1,7 +1,7 @@
-import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Send, Server, Trash2, User } from 'lucide-react'
+import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Send, Server, Trash2, User, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { summarizeSecurity } from '../../../shared/security'
-import type { Catalog, CatalogInfo, CatalogLink, CatalogSource } from '../../../shared/types'
+import type { Catalog, CatalogInfo, CatalogLink, CatalogPreview, CatalogRef, CatalogSource } from '../../../shared/types'
 import { SecurityBadge } from '../components/SecurityBadge'
 import { api, DEMO_CATALOG_URL, errorText } from '../api'
 import { relativeTime } from '../format'
@@ -18,6 +18,7 @@ export function Catalogs({ selected }: { selected?: string }) {
   const [addError, setAddError] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [pending, setPending] = useState<Set<string>>(new Set())
+  const [preview, setPreview] = useState<CatalogRef | null>(null)
 
   const reload = useCallback(async () => {
     const s = await api.listCatalogs()
@@ -227,56 +228,269 @@ export function Catalogs({ selected }: { selected?: string }) {
               })}
             </div>
           )}
+          {!!catalog.catalogs?.length && (
+            <>
+              <h3 className="section-title">{t('Other catalogs')}</h3>
+              <div className="catalog-cards">
+                {catalog.catalogs.map((r) => {
+                  const connected = sources?.find((s) => s.url === r.url)
+                  return (
+                    <CatalogCard
+                      key={r.url}
+                      catalogRef={r}
+                      connected={!!connected}
+                      busy={adding}
+                      onOpen={() => setPreview(r)}
+                      onAdd={() => (connected ? setActive(connected.id) : connect(r.url))}
+                    />
+                  )
+                })}
+              </div>
+            </>
+          )}
         </>
       )}
+      {preview && (
+        <CatalogPreviewModal
+          catalogRef={preview}
+          sources={sources ?? []}
+          onClose={() => setPreview(null)}
+          onConnect={async (link) => {
+            await connect(link)
+            setPreview(null)
+          }}
+          onOpenConnected={(id) => {
+            setActive(id)
+            setPreview(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** A catalog that another catalog links to: cover, name, description and an Add button. */
+function CatalogCard({
+  catalogRef: r,
+  connected,
+  busy,
+  onOpen,
+  onAdd
+}: {
+  catalogRef: CatalogRef
+  connected: boolean
+  busy: boolean
+  onOpen(): void
+  onAdd(): void
+}) {
+  return (
+    <div className="catalog-card" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+      <div className="catalog-card-cover">
+        {r.poster ? <img src={r.poster} alt="" loading="lazy" /> : <div className="catalog-card-fallback">{r.icon ? <img src={r.icon} alt="" /> : <Compass size={28} />}</div>}
+      </div>
+      <div className="catalog-card-body">
+        <div className="catalog-card-title">
+          {r.icon && r.poster && <img className="catalog-card-icon" src={r.icon} alt="" />}
+          <span>{r.name}</span>
+        </div>
+        {r.description && <div className="catalog-card-desc">{r.description}</div>}
+        <div className="catalog-card-foot">
+          <span className="card-sub">{hostOf(r.url)}</span>
+          {connected ? (
+            <span className="badge ok">
+              <Check size={12} /> {t('Connected')}
+            </span>
+          ) : (
+            <button
+              className="btn xs primary"
+              disabled={busy}
+              onClick={(ev) => {
+                ev.stopPropagation()
+                onAdd()
+              }}
+            >
+              <Plus size={13} /> {t('Add')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function hostOf(url: string): string {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'file:' ? t('local file') : u.host
+  } catch {
+    return url
+  }
+}
+
+/** A look at a catalog before connecting it: banner, cover, what it says about itself, its first games. */
+function CatalogPreviewModal({
+  catalogRef,
+  sources,
+  onClose,
+  onConnect,
+  onOpenConnected
+}: {
+  catalogRef: CatalogRef
+  sources: CatalogSource[]
+  onClose(): void
+  onConnect(url: string): Promise<void>
+  onOpenConnected(id: string): void
+}) {
+  const [data, setData] = useState<CatalogPreview | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    api.previewCatalog(catalogRef.url).then(
+      (p) => live && setData(p),
+      (e) => live && setError(errorText(e))
+    )
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => {
+      live = false
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [catalogRef.url, onClose])
+
+  const info = data?.catalog.info
+  const poster = info?.poster ?? catalogRef.poster
+  const banner = info?.banner ?? poster
+  const connected = sources.find((s) => s.url === (data?.url ?? catalogRef.url))
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="catalog-preview" role="dialog" aria-label={info?.name ?? catalogRef.name} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="catalog-preview-hero">
+          {banner && <img className="catalog-preview-banner" src={banner} alt="" />}
+          <div className="catalog-preview-shade" />
+          <button className="icon-btn glass catalog-preview-close" onClick={onClose} aria-label={t('Close')}>
+            <X size={18} />
+          </button>
+          <div className="catalog-preview-head">
+            <div className="catalog-preview-poster">
+              {poster ? <img src={poster} alt="" /> : (info?.icon ?? catalogRef.icon) ? <img src={info?.icon ?? catalogRef.icon} alt="" /> : <Compass size={36} />}
+            </div>
+            <div className="catalog-preview-info">
+              <div className="eyebrow">{t('Catalog')}</div>
+              <h2>{info?.name ?? catalogRef.name}</h2>
+              <p>{info?.description ?? catalogRef.description}</p>
+              <div className="row-gap">
+                {connected ? (
+                  <button className="btn primary sm" onClick={() => onOpenConnected(connected.id)}>
+                    <Check size={15} /> {t('Connected: open')}
+                  </button>
+                ) : (
+                  <button
+                    className="btn primary sm"
+                    disabled={busy || !!error}
+                    onClick={async () => {
+                      setBusy(true)
+                      try {
+                        await onConnect(data?.url ?? catalogRef.url)
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                  >
+                    {busy ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} {t('Add catalog')}
+                  </button>
+                )}
+                {data && <span className="catalog-preview-count">{t('{count} games', { count: data.gameCount })}</span>}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="catalog-preview-body">
+          {info && <CatalogLinks info={info} />}
+          {error ? (
+            <div className="form-error">{t('Could not open the catalog: {error}', { error })}</div>
+          ) : !data ? (
+            <div className="empty small">
+              <Loader2 size={18} className="spin" /> {t('Loading…')}
+            </div>
+          ) : data.catalog.games.length === 0 ? (
+            <div className="empty small">{t('No games in this catalog yet.')}</div>
+          ) : (
+            <div className="catalog-preview-games">
+              {data.catalog.games.map((g) => (
+                <div key={g.id} className="mini-game">
+                  <div className="mini-poster">
+                    {g.poster && <img src={g.poster} alt="" loading="lazy" />}
+                    <div className="poster-security">
+                      <SecurityBadge summary={summarizeSecurity(g.security, g.buildHashes)} />
+                    </div>
+                  </div>
+                  <div className="mini-title">{g.title}</div>
+                  <div className="card-sub">{g.genres?.join(' · ')}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {data && data.gameCount > data.catalog.games.length && (
+            <div className="muted small">{t('and {count} more after connecting', { count: data.gameCount - data.catalog.games.length })}</div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
 
 /** What the catalog says about itself: icon, description, links, maintainer and license. */
 function CatalogHeader({ info, source }: { info: CatalogInfo; source: CatalogSource }) {
-  const links: CatalogLink[] = [...(info.homepage ? [{ title: t('Catalog website'), url: info.homepage, kind: 'website' }] : []), ...(info.links ?? [])]
   return (
     <div className="catalog-head">
       {info.icon && <img className="catalog-icon" src={info.icon} alt="" />}
       <div className="catalog-head-main">
         <h2>{info.name}</h2>
         {info.description && <div className="muted small">{info.description}</div>}
-        <div className="catalog-links">
-          {links.map((l) => (
-            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="catalog-link">
-              <LinkIcon kind={l.kind} /> {l.title}
-            </a>
-          ))}
-          {info.maintainer && (
-            <span className="catalog-meta" title={t('Maintainer')}>
-              <User size={13} />
-              {info.maintainer.url ? (
-                <a href={info.maintainer.url} target="_blank" rel="noreferrer">
-                  {info.maintainer.name}
-                </a>
-              ) : (
-                info.maintainer.name
-              )}
-              {info.maintainer.email && (
-                <a href={`mailto:${info.maintainer.email}`} title={info.maintainer.email}>
-                  <Mail size={13} />
-                </a>
-              )}
-            </span>
-          )}
-          {info.license && (
-            <span className="catalog-meta" title={t('License')}>
-              <Scale size={13} /> {info.license}
-            </span>
-          )}
-          {source.nextSyncAt && source.status !== 'syncing' && (
-            <span className="catalog-meta" title={new Date(source.nextSyncAt).toLocaleString()}>
-              <RefreshCw size={12} /> {source.kind === 'file' ? t('re-read when the file changes') : t('next update {when}', { when: relativeTime(source.nextSyncAt) })}
-            </span>
-          )}
-        </div>
+        <CatalogLinks info={info} source={source} />
       </div>
+    </div>
+  )
+}
+
+function CatalogLinks({ info, source }: { info: CatalogInfo; source?: CatalogSource }) {
+  const links: CatalogLink[] = [...(info.homepage ? [{ title: t('Catalog website'), url: info.homepage, kind: 'website' }] : []), ...(info.links ?? [])]
+  return (
+    <div className="catalog-links">
+      {links.map((l) => (
+        <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="catalog-link">
+          <LinkIcon kind={l.kind} /> {l.title}
+        </a>
+      ))}
+      {info.maintainer && (
+        <span className="catalog-meta" title={t('Maintainer')}>
+          <User size={13} />
+          {info.maintainer.url ? (
+            <a href={info.maintainer.url} target="_blank" rel="noreferrer">
+              {info.maintainer.name}
+            </a>
+          ) : (
+            info.maintainer.name
+          )}
+          {info.maintainer.email && (
+            <a href={`mailto:${info.maintainer.email}`} title={info.maintainer.email}>
+              <Mail size={13} />
+            </a>
+          )}
+        </span>
+      )}
+      {info.license && (
+        <span className="catalog-meta" title={t('License')}>
+          <Scale size={13} /> {info.license}
+        </span>
+      )}
+      {source?.nextSyncAt && source.status !== 'syncing' && (
+        <span className="catalog-meta" title={new Date(source.nextSyncAt).toLocaleString()}>
+          <RefreshCw size={12} /> {source.kind === 'file' ? t('re-read when the file changes') : t('next update {when}', { when: relativeTime(source.nextSyncAt) })}
+        </span>
+      )}
     </div>
   )
 }

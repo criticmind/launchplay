@@ -67,6 +67,21 @@ describe('catalog format v2', () => {
     expect(() => parseCatalog({ games: [{ id: 'x', manifest: 'a', folder: 'b' }] }, url)).toThrow(/exactly one/)
   })
 
+  it('reads links to other catalogs', () => {
+    const url = 'https://games.example/c/catalog.json'
+    const c = parseCatalog(
+      {
+        games: [],
+        catalogs: ['other.json', { url: 'https://b.example/cat.yaml', name: 'B', poster: 'b.jpg' }, 'other.json', 'catalog.json', { name: 'no url' }, 'ftp://x/y']
+      },
+      url
+    )
+    expect(c.catalogs).toEqual([
+      { url: 'https://games.example/c/other.json', name: 'games.example' },
+      { url: 'https://b.example/cat.yaml', name: 'B', poster: 'https://games.example/c/b.jpg' }
+    ])
+  })
+
   it('reads the documented example', async () => {
     const file = join(repoRoot, 'docs', 'examples', 'catalog.example.json')
     const c = parseCatalog(JSON.parse(await readFile(file, 'utf8')), pathToFileURL(file).href)
@@ -121,10 +136,23 @@ describe('catalog index', () => {
     expect(gh.manifest.title).toBe('Ashen Crown')
     expect(gh.manifest.builds).toHaveLength(3)
 
+    // Linked catalogs are indexed with cached covers, and can be previewed before connecting.
+    expect(cat.catalogs?.map((c) => c.name)).toEqual(['LaunchPlay Classics', 'LaunchPlay Demo', 'LaunchPlay Demo on GitHub'])
+    expect(cat.catalogs?.[0].poster).toMatch(/^lp-media:/)
+    const classics = cat.catalogs![0].url
+    const preview = await api.previewCatalog(classics)
+    expect(preview).toMatchObject({ gameCount: 2, catalog: { name: 'LaunchPlay Classics', info: { license: 'CC0-1.0' } } })
+    expect(preview.connectedId).toBeUndefined()
+    expect(preview.catalog.info.banner).toMatch(/^lp-media:\/\/local\/cache\/previews\//)
+    expect(preview.catalog.games.map((g) => g.title)).toEqual(['Tidecaller', 'Pixel Kitchen'])
+    expect(await api.listCatalogs()).toHaveLength(1)
+    const added = await api.addCatalog(classics)
+    expect((await api.previewCatalog(classics)).connectedId).toBe(added.id)
+
     // The index survives a restart; the catalog is not fetched again.
     const again = make(() => Promise.reject(new Error('offline')))
     await again.ready
-    expect(await again.listCatalogs()).toEqual([expect.objectContaining({ id: 'launchplay-test', status: 'ok' })])
+    expect((await again.listCatalogs()).map((c) => c.id)).toEqual(['launchplay-test', 'launchplay-classics'])
     expect((await again.getCatalog('launchplay-test'))?.games).toHaveLength(4)
   })
 
@@ -146,6 +174,23 @@ describe('catalog index', () => {
     expect(catalogs.get('games')?.games.map((g) => g.title)).toEqual(['One', 'Two'])
     expect(await catalogs.due()).toEqual([])
     catalogs.close()
+  })
+
+  it('upgrades an index made before catalog links existed', async () => {
+    const { DatabaseSync } = await import('node:sqlite')
+    const { CatalogIndex } = await import('../catalog-index')
+    const file = join(tmp.path, 'index.db')
+    const old = new DatabaseSync(file)
+    old.exec(`CREATE TABLE sources (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, name TEXT NOT NULL, icon TEXT,
+      enabled INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL, error TEXT, info TEXT, updated_at TEXT, game_count INTEGER NOT NULL DEFAULT 0,
+      last_synced_at TEXT, last_checked_at TEXT, next_sync_at TEXT, etag TEXT, last_modified TEXT, content_hash TEXT, file_mtime REAL, added_at TEXT NOT NULL);
+      INSERT INTO sources (id, url, kind, name, status, added_at) VALUES ('a', 'https://a/c.json', 'remote', 'A', 'ok', '2026-01-01');
+      PRAGMA user_version = 1;`)
+    old.close()
+    const index = new CatalogIndex(file)
+    index.saveSource({ ...index.source('a')!, catalogs: [{ url: 'https://b/c.json', name: 'B' }] })
+    expect(index.source('a')?.catalogs).toEqual([{ url: 'https://b/c.json', name: 'B' }])
+    index.close()
   })
 
   it('moves catalogs from the old per-folder files into the index', async () => {

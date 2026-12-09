@@ -23,7 +23,9 @@
       "url": "https://github.com/criticmind"
     },
     "license": "CC0-1.0",
-    "refresh": 3600
+    "refresh": 3600,
+    "poster": "../demo/games/neon-courier/poster.jpg",
+    "banner": "../demo/games/neon-courier/hero.jpg"
   },
   "updatedAt": "2026-12-09T12:00:00Z",
   "games": [
@@ -172,6 +174,26 @@
         "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
         "note": "Scanned an older build: the hash matches none of the current builds"
       }
+    }
+  ],
+  "catalogs": [
+    {
+      "url": "classics/catalog.yaml",
+      "name": "LaunchPlay Classics",
+      "description": "Calm puzzle and party games for an evening at home",
+      "icon": "icon.svg",
+      "poster": "../demo/games/tidecaller/poster.jpg"
+    },
+    {
+      "url": "../demo/catalog.json",
+      "name": "LaunchPlay Demo",
+      "description": "The demo catalog: six fictional games with generated art",
+      "poster": "../demo/games/pixel-kitchen/poster.jpg"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/demo/catalog.json",
+      "name": "LaunchPlay Demo on GitHub",
+      "description": "The same demo catalog, read from GitHub"
     }
   ]
 }

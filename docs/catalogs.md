@@ -14,7 +14,8 @@ A working example that uses every feature below is the local test catalog [`cata
     "name": "Home NAS",
     "description": "Games from the NAS in the living room",
     "icon": "icon.png",                // square; cached locally
-    "banner": "banner.jpg",            // wide; optional
+    "poster": "poster.jpg",            // cover for catalog cards and the preview (2:3)
+    "banner": "banner.jpg",            // wide background for the preview
     "homepage": "https://games.example",
     "links": [
       { "title": "Discord", "url": "https://discord.gg/…", "kind": "discord" }
@@ -24,7 +25,8 @@ A working example that uses every feature below is the local test catalog [`cata
     "refresh": 3600                    // seconds between background refreshes
   },
   "updatedAt": "2026-12-09T10:00:00Z",
-  "games": [ … ]
+  "games": [ … ],
+  "catalogs": [ … ]                    // other catalogs worth connecting, see below
 }
 ```
 
@@ -68,6 +70,27 @@ Each entry has an `id` and exactly one of `manifest`, `game`, `folder` or `githu
 - **GitHub:** `owner/repo`, `owner/repo/sub/folder`, `owner/repo/sub/folder@v1.2` (a branch, tag or commit), `github:owner/repo`, or a `https://github.com/owner/repo/tree/<ref>/sub/folder` link. Without a ref the repository's default branch is used. Files are read from `raw.githubusercontent.com`; large builds are better linked from a release (`builds[].url` can be any URL).
 - `title`, `poster` and `genres` on an entry are optional. When any is missing, the launcher reads the metadata while syncing to fill it in, so the catalog can be browsed before a game is added.
 
+## Links to other catalogs
+
+A catalog can recommend other catalogs. They are shown below its games as catalog cards (cover, name, description and an **Add** button); clicking a card opens a preview with the catalog's banner and cover, what it says about itself and its first games, and **Add catalog**. Nothing is connected until the user presses one of the buttons.
+
+```jsonc
+"catalogs": [
+  {
+    "url": "https://games.example/retro/catalog.json",   // required; relative links work
+    "name": "Retro Shelf",
+    "description": "Old games and demos from the nineties",
+    "icon": "https://games.example/retro/icon.png",
+    "poster": "https://games.example/retro/poster.jpg"
+  },
+  "https://raw.githubusercontent.com/someone/catalog/main/catalog.json"
+]
+```
+
+- An entry is an object or just a URL. Only `url` is required; `name` falls back to the host name. These fields are what the listing catalog says, for the card; the preview reads the linked catalog itself (its `source.poster`, `source.banner`, …).
+- Links that are not `http(s)` or `file`, a link to the catalog itself and duplicates are dropped. A card shows **Connected** when a catalog with that URL is already connected.
+- The preview fetches the catalog without connecting it (`previewCatalog`): its first 12 games are completed from their metadata like on a sync, and its pictures are cached in `cache/previews/`, which is replaced on every preview.
+
 ## Security claims
 
 A catalog (or the manifest's author) can say that a game's files were scanned for viruses or other malicious content. Checking is the catalog's responsibility: **LaunchPlay does not scan anything and does not verify the claims.**
@@ -94,7 +117,7 @@ A catalog (or the manifest's author) can say that a game's files were scanned fo
 
 Connected catalogs are kept in an SQLite database, `index.db` in the data folder ([storage.md](storage.md)), through `node:sqlite`, which is built into Node 22.13+ and Electron. It is not a native module, so nothing has to be rebuilt for each Electron version or unpacked from the app archive, unlike `better-sqlite3`.
 
-- `sources`: one row per catalog: URL, kind (`remote` | `file`), what the catalog says about itself (`source`), sync status and error, `etag`/`Last-Modified`, a hash of the last document, the file's mtime for local files, and when the next refresh is due.
+- `sources`: one row per catalog: URL, kind (`remote` | `file`), what the catalog says about itself (`source`), the catalogs it links to, sync status and error, `etag`/`Last-Modified`, a hash of the last document, the file's mtime for local files, and when the next refresh is due.
 - `entries`: the last good copy of every catalog's games, in order. Posters, icons and banners are cached as files in `catalogs/<id>/media/` and the index links to them (`lp-media:`), so catalogs browse offline.
 - Adding a catalog fetches and validates it first; a bad link is reported and nothing is saved. Removing one deletes its rows and its media folder. Games already in the library stay.
 - Catalogs kept by older versions as `catalogs/<id>/source.json` + `catalog.json` are moved into the index on first start and refreshed right away.

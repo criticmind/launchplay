@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import type { CatalogEntry, CatalogInfo, CatalogSource } from '../../shared/types'
+import type { CatalogEntry, CatalogInfo, CatalogRef, CatalogSource } from '../../shared/types'
 
 /**
  * Local index of connected catalogs (data folder/index.db, SQLite through node:sqlite,
@@ -13,6 +13,8 @@ import type { CatalogEntry, CatalogInfo, CatalogSource } from '../../shared/type
 /** A source as stored: what the UI sees plus the fields used to schedule refreshes. */
 export interface SourceRow extends CatalogSource {
   info?: CatalogInfo
+  /** Other catalogs the catalog links to. */
+  catalogs?: CatalogRef[]
   /** updatedAt of the catalog document. */
   updatedAt?: string
   lastCheckedAt?: string
@@ -25,7 +27,7 @@ export interface SourceRow extends CatalogSource {
   addedAt: string
 }
 
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 type Row = Record<string, unknown>
 
@@ -41,6 +43,10 @@ export class CatalogIndex {
   private migrate() {
     const version = (this.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
     if (version >= SCHEMA_VERSION) return
+    if (version === 1) {
+      this.db.exec(`ALTER TABLE sources ADD COLUMN catalogs TEXT; PRAGMA user_version = ${SCHEMA_VERSION};`)
+      return
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS sources (
         id              TEXT PRIMARY KEY,
@@ -52,6 +58,7 @@ export class CatalogIndex {
         status          TEXT NOT NULL,
         error           TEXT,
         info            TEXT,
+        catalogs        TEXT,
         updated_at      TEXT,
         game_count      INTEGER NOT NULL DEFAULT 0,
         last_synced_at  TEXT,
@@ -93,11 +100,11 @@ export class CatalogIndex {
   saveSource(s: SourceRow) {
     this.db
       .prepare(
-        `INSERT INTO sources (id, url, kind, name, icon, enabled, status, error, info, updated_at, game_count, last_synced_at,
+        `INSERT INTO sources (id, url, kind, name, icon, enabled, status, error, info, catalogs, updated_at, game_count, last_synced_at,
            last_checked_at, next_sync_at, etag, last_modified, content_hash, file_mtime, added_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET url = excluded.url, kind = excluded.kind, name = excluded.name, icon = excluded.icon,
-           enabled = excluded.enabled, status = excluded.status, error = excluded.error, info = excluded.info,
+           enabled = excluded.enabled, status = excluded.status, error = excluded.error, info = excluded.info, catalogs = excluded.catalogs,
            updated_at = excluded.updated_at, game_count = excluded.game_count, last_synced_at = excluded.last_synced_at,
            last_checked_at = excluded.last_checked_at, next_sync_at = excluded.next_sync_at, etag = excluded.etag,
            last_modified = excluded.last_modified, content_hash = excluded.content_hash, file_mtime = excluded.file_mtime`
@@ -112,6 +119,7 @@ export class CatalogIndex {
         s.status,
         s.error ?? null,
         s.info ? JSON.stringify(s.info) : null,
+        s.catalogs?.length ? JSON.stringify(s.catalogs) : null,
         s.updatedAt ?? null,
         s.gameCount,
         s.lastSyncedAt ?? null,
@@ -176,6 +184,7 @@ function toSource(r: Row): SourceRow {
     status: r.status as SourceRow['status'],
     error: opt(r.error),
     info: r.info ? (JSON.parse(r.info as string) as CatalogInfo) : undefined,
+    catalogs: r.catalogs ? (JSON.parse(r.catalogs as string) as CatalogRef[]) : undefined,
     updatedAt: opt(r.updated_at),
     gameCount: Number(r.game_count),
     lastSyncedAt: opt(r.last_synced_at),
