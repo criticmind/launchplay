@@ -1,0 +1,42 @@
+{
+  "schema": "launchplay.metadata/v1",
+  "provider": {
+    "name": "LaunchPlay demo metadata",
+    "homepage": "https://github.com/criticmind/launchplay/tree/main/catalog/metadata"
+  },
+  "results": [
+    {
+      "id": "io.northlight.starfall-drift",
+      "title": "Starfall Drift",
+      "tagline": "Solar-sail racing through the asteroid belt",
+      "description": "An arcade racer in open space. Catch the solar wind, cut corners through the debris field and race friends in split screen. Every track is generated anew, and your ship is assembled from a hundred parts.",
+      "developer": "Northlight Games",
+      "releaseDate": "2025-03-14",
+      "genres": [
+        "Racing",
+        "Arcade"
+      ],
+      "tags": [
+        "Co-op",
+        "Split screen",
+        "Controller"
+      ],
+      "ageRating": "7+",
+      "players": {
+        "min": 1,
+        "max": 4
+      },
+      "media": {
+        "poster": "../demo/games/starfall-drift/poster.jpg",
+        "hero": "../demo/games/starfall-drift/hero.jpg",
+        "screenshots": [
+          "../demo/games/starfall-drift/shot-01.jpg",
+          "../demo/games/starfall-drift/shot-02.jpg",
+          "../demo/games/starfall-drift/shot-03.jpg"
+        ],
+        "accentColor": "hsl(28, 70%, 50%)"
+      },
+      "ref": "starfall-drift.json"
+    }
+  ]
+}

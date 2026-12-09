@@ -4,6 +4,7 @@ import { NATIVE_PLUGIN_ID } from '../../shared/builtin-plugins'
 import { resolveRun, type PluginInfo, type PluginSettings, type PluginStatus, type RunPlan } from '../../shared/plugins'
 import { applyPatch, resolveConfig, type ConfigObject } from '../../shared/settings-schema'
 import type { AppSettings, GameManifest, Platform } from '../../shared/types'
+import type { Fetcher } from '../backend/net'
 import type { KnownDirs } from '../backend/paths'
 import { safeSegment, type Storage } from '../backend/storage'
 import { declarativePlugin, parsePluginFile, PLUGIN_FILE } from './declarative'
@@ -31,6 +32,8 @@ export interface RegistryOptions {
   save(next: StoredPluginSettings): Promise<void>
   /** The global settings object handed to plugins. */
   appSettings(): AppSettings
+  /** Network access for plugins (metadata lookups). */
+  fetch?: Fetcher
 }
 
 /**
@@ -130,6 +133,13 @@ export class PluginRegistry {
     )
   }
 
+  /** Enabled plugins that look up game metadata, with their ids. */
+  metadataPlugins(): { id: string; plugin: LauncherPlugin }[] {
+    return [...this.entries.entries()].flatMap(([id, e]) =>
+      e.plugin?.searchMetadata && this.enabled(id) && e.status.state !== 'error' && e.status.state !== 'unsupported-host' ? [{ id, plugin: e.plugin }] : []
+    )
+  }
+
   resolve(manifest: Pick<GameManifest, 'builds'>): RunPlan {
     return resolveRun(manifest, this.list(), this.opts.host.os, this.opts.host.arch)
   }
@@ -147,6 +157,7 @@ export class PluginRegistry {
       configOf: (other) => this.config(other),
       host: this.opts.host,
       dataDir: this.opts.storage.path('plugin-data', safeSegment(id)),
+      fetch: this.opts.fetch ?? (() => Promise.reject(new Error('No network access'))),
       log: (m) => console.warn(`[plugin ${id}] ${m}`)
     }
   }

@@ -82,10 +82,12 @@ src/
 docs/
   storage.md   on-disk storage layout
   plugins.md   plugins: manifest fields, plugin interface, plugin.json, options format
+  metadata.md  game details lookup: source links, the launchplay.metadata/v1 response format
   examples/    sample catalog and game manifest
 plugins/       example external plugins (RetroArch for Sega Genesis, DuckStation for PlayStation)
 catalog/
   demo/        demo catalog served from GitHub: catalog.json, games/<slug>/manifest.json + art
+  metadata/    static game details source for the demo games (<slug>.json)
 ```
 
-Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md); plugins (Wine, emulators) and their options format in [docs/plugins.md](docs/plugins.md).
+Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md); plugins (Wine, emulators) and their options format in [docs/plugins.md](docs/plugins.md); the game details lookup and its source format in [docs/metadata.md](docs/metadata.md).

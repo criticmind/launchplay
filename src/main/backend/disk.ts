@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { ApiEvent, LaunchPlayApi } from '../../shared/api'
 import { pickBuild, toPlatform } from '../../shared/builds'
 import { NATIVE_PLUGIN_ID } from '../../shared/builtin-plugins'
+import { applyMetadata as mergeMetadata, METADATA_FIELDS, type MetadataCandidate, type MetadataField, type MetadataLink, type MetadataResult } from '../../shared/metadata'
 import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { FRIENDS } from '../../shared/mock/fixtures'
@@ -16,7 +17,8 @@ import type { RunningGame } from './launcher'
 import { nativePlugin } from '../plugins/native'
 import { PluginRegistry } from '../plugins/registry'
 import { winePlugin } from '../plugins/wine'
-import { cacheManifestMedia, mediaUrl } from './media'
+import { metadataPlugin } from '../plugins/metadata'
+import { cacheImage, cacheManifestMedia, mediaUrl, urlKey } from './media'
 import { fetchJson, type Fetcher } from './net'
 import { defaultDirs, expandVars, type KnownDirs } from './paths'
 import { parseManifest } from './schema'
@@ -80,7 +82,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   const plugins = new PluginRegistry({
     storage,
-    builtins: [nativePlugin, winePlugin],
+    builtins: [nativePlugin, winePlugin, metadataPlugin],
+    fetch: opts.fetch,
     host: { platform: opts.platform, os: platform, arch: opts.arch ?? process.arch, dirs },
     stored: () => settings.plugins,
     async save(next) {
@@ -178,6 +181,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
         const prev = await storage.readJson(join(storage.gameDir(g.state.id), 'manifest.source.json'))
         if (JSON.stringify(prev) === JSON.stringify(raw)) continue
         g.manifest = await fetchAndStoreManifest(g.state.manifestUrl, g.state.id)
+        await reapplyMetadata(g)
         reconcileUpdate(g)
         await saveState(g)
       } catch (e) {
@@ -262,7 +266,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     let lastEmit = 0
     try {
       const plugin = plugins.get(pluginId)
-      if (!plugin) throw new Error(`Plugin ${pluginId} is not installed`)
+      if (!plugin?.install) throw new Error(`Plugin ${pluginId} is not installed`)
       await mkdir(settings.libraryPath, { recursive: true })
       await plugin.install({
         game: g.manifest,
@@ -316,7 +320,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
     const runner = st.runner ?? NATIVE_PLUGIN_ID
     const plugin = plugins.get(runner)
-    if (!plugin) throw new Error(`${g.manifest.title} needs the plugin ${runner}, which is not installed`)
+    if (!plugin?.launch) throw new Error(`${g.manifest.title} needs the plugin ${runner}, which is not installed`)
     const info = plugins.list().find((p) => p.id === runner)
     if (info && !info.enabled) throw new Error(`${g.manifest.title} runs through ${info.name}, which is disabled`)
     const vars = { ...dirs, installDir: st.path }
@@ -520,6 +524,74 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (latest) await restore(id, latest.id).catch((e) => console.warn(`[saves] restore ${id}: ${(e as Error).message}`))
   }
 
+  /* ───────────── Game details (metadata plugins) ───────────── */
+
+  const metadataFile = (id: string) => join(storage.gameDir(id), 'metadata.json')
+
+  /** Downloads a result's images into games/<id>/media/ and points the result at the local copies. */
+  async function cacheResultMedia(gameId: string, r: MetadataResult, fields: MetadataField[]): Promise<MetadataResult> {
+    const m = r.media
+    if (!m) return r
+    const dir = join(storage.gameDir(gameId), 'media')
+    const img = (url: string | undefined, prefix: string) => (url ? cacheImage(storage, opts.fetch, url, dir, `${prefix}-${urlKey(url)}`) : undefined)
+    const media = { ...m }
+    if (fields.includes('images')) {
+      const [poster, hero, logo, screenshots] = await Promise.all([
+        img(m.poster, 'poster'),
+        img(m.hero, 'hero'),
+        img(m.logo, 'logo'),
+        m.screenshots ? Promise.all(m.screenshots.map((s) => img(s, 'shot') as Promise<string>)) : undefined
+      ])
+      Object.assign(media, { poster, hero, logo, screenshots })
+    }
+    if (fields.includes('videos') && m.videos)
+      media.videos = await Promise.all(m.videos.map(async (v) => (v.thumbnail ? { ...v, thumbnail: (await img(v.thumbnail, 'video'))! } : v)))
+    for (const k of Object.keys(media) as (keyof typeof media)[]) if (media[k] === undefined) delete media[k]
+    return { ...r, media }
+  }
+
+  /**
+   * Puts a result into the game's manifest and remembers it: games/<id>/metadata.json keeps the
+   * result (with cached media), so it is applied again after a catalog refreshes the manifest.
+   */
+  async function attachMetadata(g: LibraryGame, c: MetadataCandidate, fields: MetadataField[], query: string, pluginId: string) {
+    const chosen = METADATA_FIELDS.filter((f) => fields.includes(f))
+    const { source, ...result } = c
+    const cached = await cacheResultMedia(g.state.id, result, chosen)
+    g.manifest = mergeMetadata(g.manifest, cached, chosen)
+    const link: MetadataLink = {
+      pluginId,
+      template: source.template,
+      sourceName: source.name,
+      query,
+      ...(c.id ? { resultId: c.id } : {}),
+      ...(c.ref ? { ref: c.ref } : {}),
+      ...(c.url ? { url: c.url } : {}),
+      title: c.title,
+      fields: chosen,
+      fetchedAt: new Date().toISOString()
+    }
+    g.state.metadata = link
+    await storage.writeJson(metadataFile(g.state.id), { link, result: cached })
+  }
+
+  /** After a catalog replaced the manifest, the details the user picked are put back. */
+  async function reapplyMetadata(g: LibraryGame) {
+    if (!g.state.metadata) return
+    const saved = await storage.readJson<{ result: MetadataResult }>(metadataFile(g.state.id))
+    if (!saved) return
+    g.manifest = mergeMetadata(g.manifest, saved.result, g.state.metadata.fields)
+    await storage.writeJson(join(storage.gameDir(g.state.id), 'manifest.json'), g.manifest)
+  }
+
+  function metadataPluginFor(id?: string) {
+    const list = plugins.metadataPlugins()
+    const found = id ? list.find((p) => p.id === id) : list[0]
+    if (found) return found
+    if (id && plugins.get(id)) throw new Error('The game details plugin is disabled')
+    throw new Error(id ? `The plugin ${id} is not installed` : 'No game details plugin is enabled')
+  }
+
   /* ───────────── Plugins ───────────── */
 
   /** Tells the UI: the plugin list, the global settings (plugin options) and run plans all changed. */
@@ -655,6 +727,20 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       }
       g.state.favorite = req.favorite || g.state.favorite
       g.state.importedFrom = { path: req.path, kind: req.kind, importedAt: now }
+      if (req.metadata && !req.useCatalog) {
+        const { candidate, fields, query } = req.metadata
+        const pluginId = plugins.metadataPlugins()[0]?.id
+        try {
+          if (!pluginId) throw new Error('No game details plugin is enabled')
+          const poster = g.manifest.media.poster
+          await attachMetadata(g, candidate, fields, query, pluginId)
+          // What the user saw in the dialog wins over the result.
+          Object.assign(g.manifest, { title: req.title, developer: req.developer, genres: req.genres.length ? req.genres : g.manifest.genres })
+          if (req.poster) g.manifest.media.poster = poster
+        } catch (e) {
+          console.warn(`[metadata] import ${g.state.id}: ${(e as Error).message}`)
+        }
+      }
       try {
         await installFromDisk(g, req)
         if (req.restoreSaves) await restoreLatest(g.state.id)
@@ -764,6 +850,33 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       await plugins.refresh()
       pluginsChanged()
       return plugins.list()
+    },
+
+    async searchMetadata(query) {
+      const list = plugins.metadataPlugins()
+      if (!list.length) throw new Error('No game details plugin is enabled')
+      const answers = await Promise.all(list.map(({ id, plugin }) => plugin.searchMetadata!(query, plugins.context(id))))
+      return { results: answers.flatMap((a) => a.results), sources: answers.flatMap((a) => a.sources) }
+    },
+    async applyMetadata(id, candidate, { fields, query }) {
+      const g = must(id)
+      const pluginId = g.state.metadata?.template === candidate.source.template ? g.state.metadata.pluginId : metadataPluginFor().id
+      await attachMetadata(g, candidate, fields, query, pluginId)
+      await storage.writeJson(join(storage.gameDir(id), 'manifest.json'), g.manifest)
+      emit({ type: 'library-changed' })
+      return saveState(g)
+    },
+    async refreshMetadata(id) {
+      const link = must(id).state.metadata
+      if (!link) throw new Error('The game has no linked details source')
+      const { id: pluginId, plugin } = metadataPluginFor(link.pluginId)
+      return (await plugin.lookupMetadata?.(link, plugins.context(pluginId))) ?? null
+    },
+    async unlinkMetadata(id) {
+      const g = must(id)
+      delete g.state.metadata
+      await storage.remove(metadataFile(id))
+      return saveState(g)
     },
 
     async listFriends() {

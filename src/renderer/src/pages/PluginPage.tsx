@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Puzzle, RefreshCw, Trash2 } from 'lucide-react'
-import { platformName, type PluginInfo } from '../../../shared/plugins'
+import { platformName, provides, type PluginInfo } from '../../../shared/plugins'
 import { findPage, type SettingsValue } from '../../../shared/settings-schema'
 import { api, errorText } from '../api'
 import { Group, Row, SchemaForm } from '../components/SettingsForm'
@@ -16,7 +16,8 @@ export function pluginStatus(p: PluginInfo): { text: string; tone: 'ok' | 'warn'
   return { text: t('Ready'), tone: 'ok' }
 }
 
-export function platformsText(p: Pick<PluginInfo, 'platforms'>): string {
+export function platformsText(p: Pick<PluginInfo, 'platforms' | 'provides'>): string {
+  if (!p.platforms.length && provides(p, 'metadata')) return t('Game details: descriptions, art, genres')
   return p.platforms.map((x) => (x === 'host' ? t('This computer') : platformName(x))).join(', ')
 }
 
@@ -109,6 +110,7 @@ export function PluginPage({ id, sub }: { id: string; sub?: string }) {
             <Row label={t('Enabled')} hint={p.required ? t('LaunchPlay needs this plugin for games made for this computer') : undefined}>
               <Toggle checked={p.enabled} disabled={p.required || p.status.state === 'error'} onChange={setEnabled} />
             </Row>
+            {provides(p, 'metadata') && <Row label={t('Finds')}>{t('Game details: descriptions, art, genres')}</Row>}
             {p.platforms.length > 0 && <Row label={t('Runs games for')}>{platformsText(p)}</Row>}
             {p.installMethods.length > 0 && <Row label={t('Installs')}>{p.installMethods.map((m) => t(METHOD[m] ?? m)).join(', ')}</Row>}
             {p.path && (

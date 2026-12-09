@@ -23,7 +23,8 @@ LaunchPlay/
 │   └── <gameId>/                  # gameId is the stable id from the manifest, e.g. com.emberfall.ashen-crown
 │       ├── manifest.json          # GameManifest copy; media links rewritten to local files
 │       ├── manifest.source.json   # original manifest as fetched (for diffing on update)
-│       ├── state.json             # GameState: favorite, lastPlayedAt, playtime, install, hidden
+│       ├── state.json             # GameState: favorite, lastPlayedAt, playtime, install, hidden, metadata (details source)
+│       ├── metadata.json          # game details picked from a metadata source, re-applied after catalog updates (metadata.md)
 │       └── media/
 │           ├── poster.jpg         # 2:3
 │           ├── hero.jpg           # 16:9, backdrop for the game page and home
@@ -82,7 +83,7 @@ A game can also be added by dropping a file or folder onto the window, or with *
 The result is stored exactly like a catalog game:
 
 1. `inspectImport(path)` reads the input without copying anything and returns an `ImportCandidate`: kind, size, executables found, a title and version guessed from the name (`rune-miners-v0.4.1-win64.zip` → "Rune Miners", 0.4.1), a matching catalog entry if there is one, and the number of existing save backups for that id.
-2. The user confirms or edits the metadata in the import dialog (`ImportRequest`).
+2. The user confirms or edits the metadata in the import dialog (`ImportRequest`), optionally after picking a result of the game details lookup ([metadata.md](metadata.md)): its description, art and videos are added on import.
 3. `importGame(request)`:
    - **Catalog match accepted:** the catalog manifest is used (description, poster, screenshots), only the game files come from disk. The game keeps its catalog id, so existing `saves/<id>/` backups apply.
    - **No match:** a manifest is built locally and written to `games/<id>/manifest.json` with `id = local.<slug>`. The chosen poster (or a generated one) goes to `games/<id>/media/`. `state.json` gets `catalogId: null`, `manifestUrl: "local:"` and `importedFrom: { path, kind, importedAt }`.

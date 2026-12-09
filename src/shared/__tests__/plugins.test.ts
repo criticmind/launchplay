@@ -53,7 +53,7 @@ describe('resolveRun', () => {
   })
 
   it('honours the preferred runner of a build', () => {
-    const second: PluginInfo = { ...plugins()[2], id: 'emu.other', name: 'Other' }
+    const second: PluginInfo = { ...plugins().find((p) => p.id === 'emu.genesis')!, id: 'emu.other', name: 'Other' }
     const rom = build('sega-genesis', { url: 'https://x/game.md', runner: 'emu.other' })
     expect(resolveRun({ builds: [rom] }, [...plugins(), second], 'linux')).toMatchObject({ pluginId: 'emu.other' })
   })

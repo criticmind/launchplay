@@ -10,6 +10,7 @@ import type {
   SaveBackup,
   ThemePreference
 } from './types'
+import type { MetadataCandidate, MetadataField, MetadataQuery, MetadataSearchResult } from './metadata'
 import type { PluginInfo } from './plugins'
 
 /**
@@ -77,6 +78,16 @@ export interface LaunchPlayApi {
   removePlugin(id: string): Promise<void>
   /** Re-checks plugins (e.g. after installing Wine). */
   refreshPlugins(): Promise<PluginInfo[]>
+
+  // Game details lookup through metadata plugins (docs/metadata.md)
+  /** Searches every enabled metadata plugin's sources. Rejects when no metadata plugin is enabled. */
+  searchMetadata(query: MetadataQuery): Promise<MetadataSearchResult>
+  /** Puts the chosen parts of a result into the game and remembers the source, so it can be refreshed. */
+  applyMetadata(id: GameId, candidate: MetadataCandidate, opts: { fields: MetadataField[]; query: string }): Promise<LibraryGame>
+  /** Fetches the game's result again from the source it came from; null when the source no longer has it. */
+  refreshMetadata(id: GameId): Promise<MetadataCandidate | null>
+  /** Forgets where the details came from (the details stay). */
+  unlinkMetadata(id: GameId): Promise<LibraryGame>
 
   // Friends (future P2P; mock only)
   listFriends(): Promise<Friend[]>

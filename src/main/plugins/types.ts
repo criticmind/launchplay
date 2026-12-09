@@ -1,3 +1,4 @@
+import type { MetadataCandidate, MetadataLink, MetadataQuery, MetadataSearchResult } from '../../shared/metadata'
 import type { PluginDescriptor, PluginStatus } from '../../shared/plugins'
 import type { ConfigObject } from '../../shared/settings-schema'
 import type { AppSettings, GameBuild, GameManifest, Platform } from '../../shared/types'
@@ -15,12 +16,16 @@ export interface LauncherPlugin {
   descriptor: PluginDescriptor
   /** Whether the plugin can work right now (e.g. Wine is installed). Called on startup and after its settings change. */
   check(ctx: PluginContext): Promise<PluginStatus>
-  /** Puts the build's files into job.installDir. */
-  install(job: InstallJob, ctx: PluginContext): Promise<void>
-  /** Starts the installed game and resolves once its process is running. */
-  launch(job: LaunchJob, ctx: PluginContext): Promise<RunningGame>
+  /** Puts the build's files into job.installDir. Required for runner plugins. */
+  install?(job: InstallJob, ctx: PluginContext): Promise<void>
+  /** Starts the installed game and resolves once its process is running. Required for runner plugins. */
+  launch?(job: LaunchJob, ctx: PluginContext): Promise<RunningGame>
   /** Cleans up what the plugin keeps outside the install folder (e.g. a Wine prefix). Optional. */
   uninstall?(job: { game: GameManifest; installDir: string }, ctx: PluginContext): Promise<void>
+  /** Metadata plugins: searches the plugin's sources for a game (docs/metadata.md). */
+  searchMetadata?(query: MetadataQuery, ctx: PluginContext): Promise<MetadataSearchResult>
+  /** Metadata plugins: fetches the current version of a result picked earlier; null when it is gone. */
+  lookupMetadata?(link: MetadataLink, ctx: PluginContext): Promise<MetadataCandidate | null>
 }
 
 /**
@@ -38,6 +43,8 @@ export interface PluginContext {
   host: { platform: NodeJS.Platform; os: Platform; arch: string; dirs: KnownDirs }
   /** A folder of the plugin's own in the data folder (plugin-data/<id>), created on demand. */
   dataDir: string
+  /** HTTP(S) and file: fetch of the app (system proxy in Electron). */
+  fetch: Fetcher
   log(message: string): void
 }
 

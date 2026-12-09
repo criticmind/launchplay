@@ -1,6 +1,9 @@
 import { Archive, Check, FileCode2, Folder, ImagePlus, Loader2, Package, Sparkles, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { ImportCandidate, ImportKind } from '../../../shared/types'
+import { availableFields, type MetadataCandidate } from '../../../shared/metadata'
+import { METADATA_PLUGIN_ID } from '../../../shared/builtin-plugins'
+import { MetadataSearch } from './MetadataSearch'
 import { makeArt, styleForTitle } from '../../../shared/mock/art'
 import { api, errorText } from '../api'
 import { bytes } from '../format'
@@ -42,6 +45,8 @@ export function ImportDialog() {
 
 function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
   const { closeImport, navigate, toast, settings, game } = useStore()
+  const [details, setDetails] = useState<MetadataCandidate | null>(null)
+  const [detailsQuery, setDetailsQuery] = useState(c.suggested.title)
   const [useCatalog, setUseCatalog] = useState(Boolean(c.catalogMatch))
   const [title, setTitle] = useState(c.suggested.title)
   const [developer, setDeveloper] = useState(c.suggested.developer ?? '')
@@ -64,7 +69,18 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
     const { style, seed } = styleForTitle(title.trim() || c.suggested.title)
     return makeArt(style, 'poster', seed, title.trim() || c.suggested.title)
   }, [title, c.suggested.title])
-  const previewPoster = useCatalog && c.catalogMatch?.entry.poster ? c.catalogMatch.entry.poster : (poster ?? generated)
+  const previewPoster = useCatalog && c.catalogMatch?.entry.poster ? c.catalogMatch.entry.poster : (poster ?? details?.media?.poster ?? generated)
+  const searchOnImport = settings?.plugins[METADATA_PLUGIN_ID]?.config.searchOnImport !== false
+
+  /** Picking a result fills the form; the user can still edit everything. */
+  function pickDetails(d: MetadataCandidate | null) {
+    setDetails(d)
+    if (!d) return
+    setTitle(d.title)
+    if (d.developer) setDeveloper(d.developer)
+    // Known genres are shown (and stored) in the UI language, like the suggested ones.
+    if (d.genres?.length) setGenres([...new Set(d.genres.map((g) => t(g)))])
+  }
 
   const target = mode === 'in-place' && canStayInPlace ? c.path : `${settings?.libraryPath ?? '~/Games/LaunchPlay'}/${useCatalog && c.catalogMatch ? c.catalogMatch.entry.id : c.suggested.id}`
 
@@ -83,7 +99,8 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         poster,
         mode: canStayInPlace ? mode : 'copy',
         restoreSaves: restore,
-        favorite
+        favorite,
+        metadata: details && !(useCatalog && c.catalogMatch) ? { candidate: details, fields: availableFields(details), query: detailsQuery } : undefined
       })
       closeImport()
       navigate({ page: 'game', id: g.manifest.id })
@@ -132,6 +149,31 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         </label>
       )}
 
+      {!(useCatalog && c.catalogMatch) && (
+        <div className="import-details">
+          <MetadataSearch
+            initialQuery={c.suggested.title}
+            gameName={title}
+            auto={searchOnImport}
+            selected={details}
+            onSelect={(d, q) => {
+              pickDetails(d)
+              setDetailsQuery(q)
+            }}
+            onSetup={(id) => {
+              closeImport()
+              navigate({ page: 'plugin', id })
+            }}
+          />
+          {details && (
+            <div className="meta-note muted">
+              <Sparkles size={13} />
+              {t('Description, art and videos come from {source}.', { source: details.source.name })}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="import-body">
         <div className="import-poster">
           <img src={previewPoster} alt="" />
@@ -178,7 +220,7 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
               </div>
               <Field label={t('Genres')}>
                 <div className="chips tight">
-                  {GENRES.map((key) => t(key)).map((g) => (
+                  {[...new Set([...GENRES.map((key) => t(key)), ...genres])].map((g) => (
                     <button
                       key={g}
                       className={`chip sm ${genres.includes(g) ? 'active' : ''}`}

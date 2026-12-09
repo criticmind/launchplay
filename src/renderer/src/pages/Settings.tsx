@@ -126,7 +126,7 @@ export function SettingsPage() {
 
       <Group
         title={t('Plugins')}
-        note={t('Plugins install and run games made for other systems: Windows games through Wine, console games through emulators.')}
+        note={t('Plugins install and run games made for other systems (Windows games through Wine, console games through emulators) and find details of games.')}
       >
         {plugins.map((p) => {
           const status = pluginStatus(p)

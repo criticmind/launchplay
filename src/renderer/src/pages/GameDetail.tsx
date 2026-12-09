@@ -7,7 +7,9 @@ import {
   HardDrive,
   MoreHorizontal,
   Play,
+  RefreshCw,
   Save,
+  Sparkles,
   Trash2,
   Users,
   X
@@ -18,6 +20,8 @@ import { api, errorText } from '../api'
 import { platformName } from '../../../shared/plugins'
 import { FavoriteButton, PrimaryAction, RunNote, UpdateButton } from '../components/GameActions'
 import { Menu, Modal, Segmented, Toggle } from '../components/ui'
+import { MetadataModal } from '../components/MetadataModal'
+import type { MetadataCandidate } from '../../../shared/metadata'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
 import { buildOf } from '../platform'
 import { isInstalled, useStore, type GameTab } from '../store'
@@ -40,6 +44,8 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [video, setVideo] = useState<string | null>(null)
   const [compact, setCompact] = useState(false)
+  const [details, setDetails] = useState<{ refreshed?: MetadataCandidate } | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
   const actionsRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
 
@@ -84,7 +90,23 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
     else install(settings?.saves.restoreOnInstall === 'always')
   }
 
+  const refreshDetails = async () => {
+    setRefreshing(true)
+    try {
+      const fresh = await api.refreshMetadata(id)
+      if (fresh) setDetails({ refreshed: fresh })
+      else toast(t('{source} no longer has this game: search again', { source: st.metadata?.sourceName ?? '' }))
+    } catch (e) {
+      toast(t('Could not update the details: {error}', { error: errorText(e) }))
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
   const menu = [
+    { label: t('Find game details…'), icon: <Sparkles size={16} />, onSelect: () => setDetails({}) },
+    ...(st.metadata ? [{ label: t('Update details from {source}', { source: st.metadata.sourceName }), icon: <RefreshCw size={16} />, onSelect: refreshDetails }] : []),
+    'sep' as const,
     { label: t('Open game folder'), icon: <FolderOpen size={16} />, disabled: !installed, onSelect: () => api.revealInFolder(id) },
     { label: t('Back up saves'), icon: <Save size={16} />, onSelect: () => goTab('saves') },
     'sep' as const,
@@ -225,6 +247,23 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Info label={t('Version')} value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
               <Info label={t('Size')} value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
               <Info label={t('Source')} value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? t('From disk') : t('Manual'))} />
+              {st.metadata && (
+                <div className="info-row">
+                  <span>{t('Details from')}</span>
+                  <b className="meta-link">
+                    {st.metadata.url ? (
+                      <a href={st.metadata.url} target="_blank" rel="noreferrer">
+                        {st.metadata.sourceName}
+                      </a>
+                    ) : (
+                      st.metadata.sourceName
+                    )}
+                    <button className="icon-btn ghost xs" title={t('Update details from {source}', { source: st.metadata.sourceName })} disabled={refreshing} onClick={refreshDetails}>
+                      <RefreshCw size={13} className={refreshing ? 'spin' : ''} />
+                    </button>
+                  </b>
+                </div>
+              )}
               {m.website && (
                 <a className="link-row" href={m.website} target="_blank" rel="noreferrer">
                   <Globe size={14} /> {t('Website')}
@@ -270,6 +309,26 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Row label={t('Builds')} value={m.builds.length ? m.builds.map((b) => `${platformName(b.platform)} ${b.version}`).join(' · ') : t('none')} />
               {g.run?.ok && !installed && <Row label={t('Will run through')} value={t(g.run.pluginName)} />}
               <Row label={t('Added to library')} value={date(st.addedAt)} />
+              <Row
+                label={t('Game details')}
+                value={
+                  st.metadata ? (
+                    <span className="meta-files-row">
+                      {t('{source}, updated {date}', { source: st.metadata.sourceName, date: date(st.metadata.fetchedAt) })}
+                      <button className="link small" disabled={refreshing} onClick={refreshDetails}>
+                        {t('Refresh#details')}
+                      </button>
+                      <button className="link small" onClick={() => api.unlinkMetadata(id)}>
+                        {t('Unlink')}
+                      </button>
+                    </span>
+                  ) : (
+                    <button className="link small" onClick={() => setDetails({})}>
+                      {t('Find game details…')}
+                    </button>
+                  )
+                }
+              />
             </div>
           </div>
         )}
@@ -286,6 +345,8 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
           <video src={video} controls autoPlay onClick={(e) => e.stopPropagation()} />
         </div>
       )}
+
+      {details && <MetadataModal game={g} refreshed={details.refreshed} onClose={() => setDetails(null)} />}
 
       {uninstallOpen && <UninstallModal game={g} onClose={() => setUninstallOpen(false)} onDone={reloadBackups} />}
 

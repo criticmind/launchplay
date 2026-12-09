@@ -8,6 +8,7 @@ import { HOST_PLATFORM, type PluginDescriptor } from './plugins'
 
 export const NATIVE_PLUGIN_ID = 'launchplay.native'
 export const WINE_PLUGIN_ID = 'launchplay.wine'
+export const METADATA_PLUGIN_ID = 'launchplay.metadata'
 
 export const NATIVE_PLUGIN: PluginDescriptor = {
   id: NATIVE_PLUGIN_ID,
@@ -190,4 +191,43 @@ export const WINE_PLUGIN: PluginDescriptor = {
   }
 }
 
-export const BUILTIN_PLUGINS: PluginDescriptor[] = [NATIVE_PLUGIN, WINE_PLUGIN]
+export const METADATA_PLUGIN: PluginDescriptor = {
+  id: METADATA_PLUGIN_ID,
+  name: 'Game details lookup',
+  version: '1.0.0',
+  description: 'Finds titles, descriptions, posters, screenshots, videos and genres of games in sources you add.',
+  author: 'LaunchPlay',
+  provides: ['metadata'],
+  platforms: [],
+  installMethods: [],
+  settings: {
+    version: 1,
+    children: [
+      {
+        type: 'group',
+        title: 'Sources',
+        description: 'Each source is a link that answers in the LaunchPlay metadata format (launchplay.metadata/v1).',
+        children: [
+          {
+            type: 'list',
+            key: 'sources',
+            title: 'Source links',
+            description: 'One link per line. {{query}} is replaced with the search text, {{game_name}} with the game title, {{slug}} with the title as a-file-name. Lines starting with # are skipped.',
+            placeholder: 'https://example.com/api/games?search={{query}}'
+          }
+        ]
+      },
+      {
+        type: 'group',
+        title: 'Search',
+        children: [
+          { type: 'boolean', key: 'searchOnImport', title: 'Search when adding a game from disk', default: true },
+          { type: 'number', key: 'maxResults', title: 'Results per source', default: 10, min: 1, max: 50 },
+          { type: 'number', key: 'timeout', title: 'Wait for a source', default: 15, min: 2, max: 120, unit: 's' }
+        ]
+      }
+    ]
+  }
+}
+
+export const BUILTIN_PLUGINS: PluginDescriptor[] = [NATIVE_PLUGIN, WINE_PLUGIN, METADATA_PLUGIN]
