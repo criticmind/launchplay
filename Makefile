@@ -29,13 +29,24 @@ node_modules/.package-lock.json: package.json package-lock.json | check-node
 	$(NPM) ci
 	@touch $@
 
+# The electron package downloads its binary in a postinstall script. That step can be
+# skipped or fail (old Node, network, --ignore-scripts), and electron-vite then dies with
+# "Electron uninstall". Run the installer again whenever the binary is missing.
+ELECTRON_DIR := node_modules/electron
+.PHONY: electron
+electron: node_modules/.package-lock.json
+	@if [ ! -f $(ELECTRON_DIR)/path.txt ] || [ ! -d $(ELECTRON_DIR)/dist ]; then \
+		echo "Electron binary is missing, downloading it..."; \
+		$(NODE) $(ELECTRON_DIR)/install.js; \
+	fi
+
 .PHONY: help
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target>\n\nTargets:\n"} \
 		/^[a-zA-Z_-]+:.*## / {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: install
-install: check-node node_modules/.package-lock.json ## Install dependencies from the lockfile (npm ci)
+install: check-node node_modules/.package-lock.json electron ## Install dependencies from the lockfile (npm ci)
 
 .PHONY: reinstall
 reinstall: clean-deps install ## Remove node_modules and install from scratch
