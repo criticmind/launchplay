@@ -1,6 +1,7 @@
 # A game folder: this file plus the game's own files next to it.
 # The catalog points at the folder ("folder": "games/neon-courier"); the launcher finds
 # meta.json, meta.yaml, meta.yml or meta.toml here, and every link below is relative to it.
+# Files here: meta.yaml, game.zip (the game with its setup scripts), src/ (their sources).
 schema: launchplay.game/v1
 id: io.parcelpunk.neon-courier
 title: Neon Courier
@@ -23,34 +24,39 @@ media:
     - ../../../demo/games/neon-courier/shot-03.jpg
   accentColor: hsl(310, 70%, 50%)
 builds:
-  # The game is a single script that lives in this folder: no archive to unpack.
+  # game.zip sits next to this file (its sources are in src/). After unpacking, the setup
+  # step for the host runs once (here a script that writes setup-done.txt); a real game
+  # could run an installer instead, e.g. { runner: wine, executable: setup.exe, args: "/S" }.
   - platform: linux
     arch: x64
-    version: 1.1.0
-    install: file
-    url: demo-game.sh
-    sizeBytes: 700
-    sha256: ee599f58136f8f7e55fdde01e1096115cf358c6c6d2da40b9882c01b0380cba5
+    version: 1.2.0
+    url: game.zip
+    sizeBytes: 1537
+    sha256: 5f56551c9535e3eb398c62f263702ad31ab009011040996d4329e27f8ec3cd2c
     executable: demo-game.sh
     args: ["Neon Courier", "{appData}/LaunchPlay Demo/neon-courier"]
+    setup:
+      "*": { executable: setup.sh, args: ["{installDir}"] }
   - platform: macos
     arch: universal
-    version: 1.1.0
-    install: file
-    url: demo-game.sh
-    sizeBytes: 700
-    sha256: ee599f58136f8f7e55fdde01e1096115cf358c6c6d2da40b9882c01b0380cba5
+    version: 1.2.0
+    url: game.zip
+    sizeBytes: 1537
+    sha256: 5f56551c9535e3eb398c62f263702ad31ab009011040996d4329e27f8ec3cd2c
     executable: demo-game.sh
     args: ["Neon Courier", "{appData}/LaunchPlay Demo/neon-courier"]
+    setup:
+      "*": { executable: setup.sh, args: ["{installDir}"] }
   - platform: windows
     arch: x64
-    version: 1.1.0
-    install: file
-    url: demo-game.cmd
-    sizeBytes: 589
-    sha256: c540a14d08c5033d8a818c7bf9dbb323108ac174d5e5dc730c6172266ed5bf28
+    version: 1.2.0
+    url: game.zip
+    sizeBytes: 1537
+    sha256: 5f56551c9535e3eb398c62f263702ad31ab009011040996d4329e27f8ec3cd2c
     executable: demo-game.cmd
     args: ["Neon Courier", "{appData}/LaunchPlay Demo/neon-courier"]
+    setup:
+      windows: { executable: setup.cmd, args: ["{installDir}"] }
 saves:
   - platform: all
     path: "{appData}/LaunchPlay Demo/neon-courier/*"

@@ -170,14 +170,17 @@ export class Catalogs {
       const mtime = src.kind === 'file' ? await fileMtime(src.url) : undefined
       const doc = await fetchDocument(this.fetcher, src.url, opts.force ? undefined : { etag: src.etag, lastModified: src.lastModified })
       const hash = doc && sha(doc.text)
-      if (!doc || (!opts.force && hash === src.contentHash && src.lastSyncedAt)) {
+      // Games whose metadata could not be read last time are tried again even if the catalog did not change.
+      const retry = this.index.entries(id).some((e) => e.unresolved)
+      if (!retry && (!doc || (!opts.force && hash === src.contentHash && src.lastSyncedAt))) {
         const next: SourceRow = { ...src, status: 'ok', lastCheckedAt: now, lastSyncedAt: now, fileMtime: mtime ?? src.fileMtime }
         delete next.error
         next.nextSyncAt = this.nextSync(next, now)
         this.index.saveSource(next)
         return publicSource(next)
       }
-      return await this.store(src, parseCatalog(doc.data, src.url), { hash: hash!, etag: doc.etag, lastModified: doc.lastModified, fileMtime: mtime })
+      const fresh = doc ?? (await fetchDocument(this.fetcher, src.url))!
+      return await this.store(src, parseCatalog(fresh.data, src.url), { hash: sha(fresh.text), etag: fresh.etag, lastModified: fresh.lastModified, fileMtime: mtime })
     } catch (e) {
       const failed: SourceRow = { ...src, status: 'error', error: (e as Error).message, lastCheckedAt: now }
       failed.nextSyncAt = this.nextSync(failed, now)
@@ -273,6 +276,7 @@ export class Catalogs {
           entry = { ...e, title: e.title ?? m.title, poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres, ...(e.security ? { buildHashes: hashes } : {}) }
         } catch (err) {
           console.warn(`[${where}] ${e.id}: ${(err as Error).message}`)
+          entry = { ...e, unresolved: (err as Error).message }
         }
       }
       if (entry.poster) entry = { ...entry, poster: await cacheImage(this.storage, this.fetcher, entry.poster, dir, urlKey(entry.poster)) }

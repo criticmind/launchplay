@@ -3,7 +3,9 @@ import { useRef, type ReactNode } from 'react'
 import type { LibraryGame } from '../../../shared/types'
 import { playtime, relativeTime } from '../format'
 import { isInstalled, useStore } from '../store'
+import { gameSecurity } from '../../../shared/security'
 import { FavoriteButton } from './GameActions'
+import { SecurityBadge } from './SecurityBadge'
 import { t } from '../i18n'
 
 function StatusBadge({ game }: { game: LibraryGame }) {
@@ -28,6 +30,9 @@ export function PosterCard({ game, subtitle }: { game: LibraryGame; subtitle?: R
     <div className="poster-card" onClick={() => navigate({ page: 'game', id })} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && navigate({ page: 'game', id })}>
       <div className="poster" style={{ backgroundColor: game.manifest.media.accentColor }}>
         <img src={game.manifest.media.poster} alt="" loading="lazy" draggable={false} />
+        <div className="poster-security">
+          <SecurityBadge summary={gameSecurity(game.manifest)} />
+        </div>
         <StatusBadge game={game} />
         <div className="poster-hover">
           {game.state.install.kind !== 'installing' && (
@@ -63,6 +68,9 @@ export function WideCard({ game }: { game: LibraryGame }) {
       <div className="wide-art">
         <img src={game.manifest.media.hero} alt="" loading="lazy" draggable={false} />
         <div className="wide-shade" />
+        <div className="poster-security">
+          <SecurityBadge summary={gameSecurity(game.manifest)} />
+        </div>
         <div className="wide-text">
           <div className="wide-title">{game.manifest.title}</div>
           <div className="wide-sub">

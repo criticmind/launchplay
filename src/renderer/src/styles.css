@@ -2917,3 +2917,111 @@ select.native.wide,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ───────── Catalog game preview ───────── */
+
+.game-preview {
+  width: min(1040px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--sep);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  animation: pop 0.18s var(--ease);
+}
+.game-preview-hero {
+  position: relative;
+  flex: none;
+  min-height: 340px;
+  display: flex;
+  align-items: flex-end;
+  color: #fff;
+  background: var(--tint, #333);
+}
+.game-preview-hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.game-preview-head {
+  position: relative;
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+  padding: 28px;
+  width: 100%;
+}
+.game-preview-poster {
+  width: 150px;
+  aspect-ratio: 2 / 3;
+  flex: none;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+}
+.game-preview-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.game-preview-info {
+  min-width: 0;
+  flex: 1;
+}
+.game-preview-info h2 {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 4px 0 6px;
+}
+.game-preview-tagline {
+  margin: 0 0 10px;
+  opacity: 0.9;
+}
+.game-preview-info .hero-meta {
+  margin-bottom: 16px;
+}
+.game-preview-run {
+  margin-top: 10px;
+  font-size: 12px;
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.game-preview-run span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.btn-note {
+  font-weight: 500;
+  opacity: 0.75;
+  margin-left: 2px;
+}
+.game-preview-body {
+  padding: 24px 28px 28px;
+  overflow-y: auto;
+}
+.game-preview-body .overview {
+  grid-template-columns: 1fr 280px;
+  gap: 28px;
+}
+.game-preview-body .shots-strip img {
+  cursor: default;
+}
+/* The status badge of a library poster moves aside for the security shield. */
+.poster-security:has(.security-badge) + .badge {
+  left: 38px;
+  top: 10px;
+}
+.game-preview .row-gap .btn {
+  height: 40px;
+  border-radius: 12px;
+  padding: 0 18px;
+}

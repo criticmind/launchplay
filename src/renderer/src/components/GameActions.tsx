@@ -40,7 +40,7 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
     case 'installing':
       return (
         <button className={`${cls} installing`} disabled style={{ ['--p' as string]: `${st.progress * 100}%` }}>
-          <Loader2 className="spin" size={18} /> {Math.round(st.progress * 100)}%
+          <Loader2 className="spin" size={18} /> {st.step === 'setup' ? t('Running setup…') : `${Math.round(st.progress * 100)}%`}
         </button>
       )
     case 'not-installed': {

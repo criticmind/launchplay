@@ -267,7 +267,8 @@ export function parseManifest(data: unknown, url: string): GameManifest {
       platform: b.platform,
       ...(install && PLATFORM_ID.test(install) ? { install } : {}),
       ...(runner && PLUGIN_ID.test(runner) ? { runner } : {}),
-      ...launchOf(b),
+      ...scenariosOf(b, 'launch'),
+      ...scenariosOf(b, 'setup'),
       arch: (['x64', 'arm64', 'universal'] as const).find((a) => a === b.arch),
       version: optStr(b, 'version') ?? '1.0',
       url: resolveUrl(bUrl, url),
@@ -333,11 +334,12 @@ function argList(v: unknown): string[] | undefined {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
 }
 
-/** build.launch: scenarios by host. Unknown keys and malformed fields are dropped, not fatal. */
-function launchOf(b: Obj): { launch?: Record<string, LaunchScenario> } {
-  if (!isObj(b.launch)) return {}
+/** build.launch / build.setup: scenarios by host. Unknown keys and malformed fields are dropped, not fatal. */
+function scenariosOf(b: Obj, field: 'launch' | 'setup'): { launch?: Record<string, LaunchScenario>; setup?: Record<string, LaunchScenario> } {
+  const raw0 = b[field]
+  if (!isObj(raw0)) return {}
   const out: Record<string, LaunchScenario> = {}
-  for (const [key, raw] of Object.entries(b.launch)) {
+  for (const [key, raw] of Object.entries(raw0)) {
     if (!SCENARIO_KEY.test(key) || !isObj(raw)) continue
     const sc: LaunchScenario = {}
     if (Array.isArray(raw.requires)) {
@@ -365,7 +367,7 @@ function launchOf(b: Obj): { launch?: Record<string, LaunchScenario> } {
     }
     out[key] = sc
   }
-  return Object.keys(out).length ? { launch: out } : {}
+  return Object.keys(out).length ? { [field]: out } : {}
 }
 
 export function hostName(url: string): string {

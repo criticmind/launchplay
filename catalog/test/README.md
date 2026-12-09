@@ -8,7 +8,7 @@ It shows every kind of game entry, reusing the demo catalog's art and builds:
 |---|---|---|
 | Starfall Drift | `manifest` | [`../demo/games/starfall-drift/manifest.json`](../demo/games/starfall-drift/manifest.json) |
 | Hollow Pines | `game` (inline, with a launch scenario) | in `catalog.json` |
-| Neon Courier | `folder` | [`games/neon-courier/meta.yaml`](games/neon-courier/meta.yaml) with the game script next to it |
+| Neon Courier | `folder` | [`games/neon-courier/meta.yaml`](games/neon-courier/meta.yaml) with `game.zip` next to it; a setup step runs after unpacking |
 | Ashen Crown | `github` | [`games/ashen-crown/meta.toml`](games/ashen-crown/meta.toml), read from this repository on GitHub |
 
 It also links to other catalogs (`catalogs`): [`classics/catalog.yaml`](classics/catalog.yaml), a second local catalog in YAML with its own cover and banner, and the demo catalog (by a relative link and by its GitHub URL). They appear under the games as catalog cards with a preview.

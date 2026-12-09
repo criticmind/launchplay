@@ -19,7 +19,9 @@ LaunchPlay/
 │   └── <catalogId>/
 │       └── media/                 # cached posters, icon, cover and banner of the catalog, so catalogs browse offline
 ├── cache/
-│   └── previews/<hash>/           # pictures of the last preview of a catalog that is not connected
+│   └── previews/
+│       ├── <hash>/                # pictures of the last preview of a catalog that is not connected
+│       └── games/<id>/            # pictures of a catalog game opened before adding it
 ├── games/
 │   └── <gameId>/                  # gameId is the stable id from the manifest, e.g. com.emberfall.ashen-crown
 │       ├── manifest.json          # GameManifest copy; media links rewritten to local files

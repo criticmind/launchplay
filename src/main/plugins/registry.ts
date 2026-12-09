@@ -1,9 +1,9 @@
 import { cp, mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { NATIVE_PLUGIN_ID } from '../../shared/builtin-plugins'
-import { resolveRun, type PluginInfo, type PluginSettings, type PluginStatus, type RunPlan } from '../../shared/plugins'
+import { resolveRun, resolveSetup, type PluginInfo, type PluginSettings, type PluginStatus, type RunPlan } from '../../shared/plugins'
 import { applyPatch, resolveConfig, type ConfigObject, type SettingsValue } from '../../shared/settings-schema'
-import type { AppSettings, GameManifest, Platform } from '../../shared/types'
+import type { AppSettings, GameBuild, GameManifest, Platform } from '../../shared/types'
 import type { Fetcher } from '../backend/net'
 import type { KnownDirs } from '../backend/paths'
 import { safeSegment, type Storage } from '../backend/storage'
@@ -146,6 +146,11 @@ export class PluginRegistry {
 
   resolve(manifest: Pick<GameManifest, 'builds'>): RunPlan {
     return resolveRun(manifest, this.list(), this.opts.host.os, this.opts.host.arch)
+  }
+
+  /** How the build's setup runs here; null when it has none for this host. */
+  resolveSetup(build: GameBuild): RunPlan | null {
+    return resolveSetup(build, this.list(), this.opts.host.os, this.opts.host.arch)
   }
 
   /** Context for a plugin; `overrides` are per-game option values for one launch. */

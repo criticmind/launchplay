@@ -345,6 +345,12 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     async removeCatalog(id) {
       catalogs = catalogs.filter((c) => c.id !== id)
     },
+    async previewCatalogGame(catalogId, gameId) {
+      await delay(300)
+      const manifest = manifests.get(gameId)
+      if (!manifest) throw new Error(`Game ${gameId} is not in catalog ${catalogId}`)
+      return { catalogId, manifest: structuredClone(manifest), run: resolveRun(manifest, plugins, currentPlatform()), setup: false }
+    },
     async previewCatalog(url) {
       await delay(400)
       const src = catalogs.find((c) => c.url === url)

@@ -1,4 +1,4 @@
-import { mkdir, rename, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ApiEvent, LaunchPlayApi } from '../../shared/api'
@@ -315,6 +315,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
           }
         }
       }, plugins.context(pluginId))
+      await runSetup(g, build, installDir)
       g.state.install = {
         kind: 'installed',
         version: build.version,
@@ -344,6 +345,47 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     host.onRunningChanged?.(ids, fullSettings())
   }
 
+  /** Starts a resolved launch (or setup) plan from the install folder, with the required plugins' environment. */
+  async function startPlan(g: LibraryGame, plan: Extract<RunPlan, { ok: true }>, installDir: string) {
+    const plugin = plugins.get(plan.pluginId)
+    if (!plugin?.launch) throw new Error(`${plan.pluginName} cannot start games`)
+    const L = plan.launch
+    const vars = { ...dirs, installDir }
+    // Required plugins first (LP_WINE, WINEPREFIX…), then the scenario's own variables.
+    const env: Record<string, string> = {}
+    for (const rid of L.requires) {
+      const rp = plugins.get(rid)
+      if (rp?.environment) Object.assign(env, await rp.environment({ game: g.manifest, installDir }, plugins.context(rid, L.overrides[rid])))
+    }
+    for (const [k, v] of Object.entries(L.env)) env[k] = expandVars(v, vars)
+    return plugin.launch(
+      {
+        game: g.manifest,
+        build: plan.build,
+        installDir,
+        executable: L.executable,
+        args: L.args.map((a) => expandVars(a, vars)),
+        env,
+        ...(L.cwd ? { cwd: join(installDir, L.cwd) } : {})
+      },
+      plugins.context(plan.pluginId, L.overrides[plan.pluginId])
+    )
+  }
+
+  /** Runs the build's setup for this host (installer, script) once the files are in place. */
+  async function runSetup(g: LibraryGame, build: GameBuild, installDir: string) {
+    const plan = plugins.resolveSetup(build)
+    if (!plan) return
+    if (!plan.ok) throw new Error(`Setup: ${noPlanMessage(g.manifest.title, plan)}`)
+    g.state.install = { kind: 'installing', progress: 1, step: 'setup' }
+    emit({ type: 'game-updated', game: clone(g) })
+    // A setup script inside an archive may have lost its executable bit.
+    if (opts.platform !== 'win32') await chmod(join(installDir, plan.launch.executable), 0o755).catch(() => {})
+    const proc = await startPlan(g, plan, installDir)
+    const { code } = await proc.exited
+    if (code !== 0) throw new Error(`Setup ${plan.launch.executable} exited with code ${code ?? 'unknown'}`)
+  }
+
   async function launch(id: string): Promise<LibraryGame> {
     const g = must(id)
     const st = g.state.install
@@ -355,29 +397,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     const installedBuilds = st.platform ? g.manifest.builds.filter((b) => b.platform === st.platform) : g.manifest.builds
     const plan = plugins.resolve({ builds: installedBuilds })
     if (!plan.ok) throw new Error(noPlanMessage(g.manifest.title, plan))
-    const plugin = plugins.get(plan.pluginId)
-    if (!plugin?.launch) throw new Error(`${plan.pluginName} cannot start games`)
-    const L = plan.launch
-    const vars = { ...dirs, installDir: st.path }
-    // Required plugins first (LP_WINE, WINEPREFIX…), then the scenario's own variables.
-    const env: Record<string, string> = {}
-    for (const rid of L.requires) {
-      const rp = plugins.get(rid)
-      if (rp?.environment) Object.assign(env, await rp.environment({ game: g.manifest, installDir: st.path }, plugins.context(rid, L.overrides[rid])))
-    }
-    for (const [k, v] of Object.entries(L.env)) env[k] = expandVars(v, vars)
-    const proc = await plugin.launch(
-      {
-        game: g.manifest,
-        build: plan.build,
-        installDir: st.path,
-        executable: L.executable,
-        args: L.args.map((a) => expandVars(a, vars)),
-        env,
-        ...(L.cwd ? { cwd: join(st.path, L.cwd) } : {})
-      },
-      plugins.context(plan.pluginId, L.overrides[plan.pluginId])
-    )
+    const proc = await startPlan(g, plan, st.path)
     running.set(id, proc)
     runningChanged()
     g.state.lastPlayedAt = new Date(proc.startedAt).toISOString()
@@ -865,6 +885,17 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return catalogs.get(id)
     },
     previewCatalog: (url) => catalogs.preview(url),
+    async previewCatalogGame(catalogId, gameId) {
+      const entry = catalogs.entry(catalogId, gameId)
+      if (!entry) throw new Error(`Game ${gameId} is not in catalog ${catalogId}`)
+      const { manifest: parsed } = await catalogs.resolve(entry)
+      // Pictures go to a scratch folder: nothing is added to the library until the user asks.
+      const dir = storage.path('cache', 'previews', 'games', safeSegment(gameId))
+      await storage.remove(dir)
+      const manifest = await cacheManifestMedia(storage, opts.fetch, parsed, dir)
+      const run = plugins.resolve(manifest)
+      return { catalogId, manifest, run, setup: run.ok && !!plugins.resolveSetup(run.build) }
+    },
     addFromCatalog,
 
     async getSettings() {
