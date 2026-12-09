@@ -16,7 +16,7 @@ export type Route =
   /** A plugin's settings; `sub` is the id of a nested settings page of its schema. */
   | { page: 'plugin'; id: string; sub?: string }
 
-export type LibraryFilter = 'all' | 'installed' | 'favorites' | 'not-installed'
+export type LibraryFilter = 'all' | 'installed' | 'favorites' | 'not-installed' | 'hidden'
 export type GameTab = 'overview' | 'media' | 'saves' | 'files'
 
 /* ───────────── Toasts ───────────── */

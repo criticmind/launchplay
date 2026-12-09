@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, File, Folder, HardDriveDownload, LayoutGrid, List } from 'lucide-react'
+import { ArrowDownWideNarrow, Eye, File, Folder, HardDriveDownload, LayoutGrid, List } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PosterCard } from '../components/Cards'
 import { FavoriteButton, PrimaryAction } from '../components/GameActions'
@@ -6,17 +6,21 @@ import { Segmented } from '../components/ui'
 import { bytes, playtime, relativeTime } from '../format'
 import { byLastPlayed, isInstalled, useStore, visible, type LibraryFilter } from '../store'
 import { t } from '../i18n'
+import { api } from '../api'
 
 type Sort = 'recent' | 'title' | 'playtime' | 'added'
 
 export function Library({ filter: initialFilter, query }: { filter?: LibraryFilter; query?: string }) {
-  const { games, navigate, pickAndImport } = useStore()
+  const { games, navigate, pickAndImport, toast } = useStore()
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter ?? 'all')
   const [genre, setGenre] = useState<string | null>(null)
   const [sort, setSort] = useState<Sort>('recent')
   const [view, setView] = useState<'grid' | 'list'>('grid')
 
-  const lib = visible(games)
+  // Hidden games are left out everywhere except the "Hidden" filter, which is the only way back to them.
+  const hiddenCount = games.length - visible(games).length
+  const showingHidden = filter === 'hidden'
+  const lib = showingHidden ? games.filter((g) => g.state.hidden) : visible(games)
   const genres = useMemo(() => [...new Set(lib.flatMap((g) => g.manifest.genres))].sort(), [lib])
 
   const q = (query ?? '').trim().toLowerCase()
@@ -50,7 +54,8 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
             { value: 'all', label: t('All') },
             { value: 'installed', label: t('Installed#filter') },
             { value: 'favorites', label: t('Favorites') },
-            { value: 'not-installed', label: t('Not installed#filter') }
+            { value: 'not-installed', label: t('Not installed#filter') },
+            ...(hiddenCount > 0 || showingHidden ? [{ value: 'hidden' as const, label: `${t('Hidden#filter')} · ${hiddenCount}` }] : [])
           ]}
         />
         <div className="toolbar-spacer" />
@@ -86,10 +91,12 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
 
       {list.length === 0 ? (
         <div className="empty">
-          <p>{t('Nothing found.')}</p>
-          <button className="btn" onClick={() => navigate({ page: 'catalogs' })}>
-            {t('Open catalogs')}
-          </button>
+          <p>{showingHidden && !q ? t('No hidden games.') : t('Nothing found.')}</p>
+          {!showingHidden && (
+            <button className="btn" onClick={() => navigate({ page: 'catalogs' })}>
+              {t('Open catalogs')}
+            </button>
+          )}
         </div>
       ) : view === 'grid' ? (
         <div className="grid">
@@ -112,6 +119,15 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
               <div className="row-col">{playtime(g.state.playtimeMinutes)}</div>
               <div className="row-col">{isInstalled(g) && 'sizeBytes' in g.state.install ? bytes(g.state.install.sizeBytes) : '—'}</div>
               <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+                {g.state.hidden && (
+                  <button
+                    className="icon-btn ghost"
+                    title={t('Show in library')}
+                    onClick={() => api.setHidden(g.manifest.id, false).then(() => toast(t('«{title}» is back in the library', { title: g.manifest.title })))}
+                  >
+                    <Eye size={16} />
+                  </button>
+                )}
                 <FavoriteButton game={g} variant="ghost" />
                 <PrimaryAction game={g} size="sm" />
               </div>

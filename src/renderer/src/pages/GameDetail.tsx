@@ -1,6 +1,7 @@
 import {
   ArchiveRestore,
   Clock,
+  Eye,
   EyeOff,
   FolderOpen,
   Globe,
@@ -118,6 +119,15 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
     }
   }
 
+  const hide = () =>
+    api.setHidden(id, true).then(() => {
+      navigate({ page: 'library' })
+      toast(t('«{title}» is hidden. Find it in Library → Hidden', { title: m.title }), {
+        label: t('Undo'),
+        run: () => void api.setHidden(id, false)
+      })
+    })
+
   const menu = [
     { label: t('Find game details…'), icon: <Sparkles size={16} />, onSelect: () => setDetails({}) },
     ...(st.metadata ? [{ label: t('Update details from {source}', { source: st.metadata.sourceName }), icon: <RefreshCw size={16} />, onSelect: refreshDetails }] : []),
@@ -125,7 +135,9 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
     { label: t('Open game folder'), icon: <FolderOpen size={16} />, disabled: !installed, onSelect: () => api.revealInFolder(id) },
     { label: t('Back up saves'), icon: <Save size={16} />, onSelect: () => goTab('saves') },
     'sep' as const,
-    { label: t('Hide from library'), icon: <EyeOff size={16} />, onSelect: () => api.setHidden(id, true).then(() => navigate({ page: 'library' })) },
+    st.hidden
+      ? { label: t('Show in library'), icon: <Eye size={16} />, onSelect: () => api.setHidden(id, false).then(() => toast(t('«{title}» is back in the library', { title: m.title }))) }
+      : { label: t('Hide from library'), icon: <EyeOff size={16} />, onSelect: hide },
     {
       label: t('Uninstall…'),
       icon: <Trash2 size={16} />,
@@ -174,6 +186,11 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
             <h1 className="hero-title">{m.title}</h1>
             <p className="hero-tagline">{m.tagline}</p>
             <div className="hero-meta">
+              {st.hidden && (
+                <span className="hidden-mark">
+                  <EyeOff size={12} /> {t('Hidden#status')}
+                </span>
+              )}
               {m.ageRating && <span className="rating">{m.ageRating}</span>}
               <SecurityBadge summary={gameSecurity(m)} size="md" label />
               <span>{m.genres.join(' · ')}</span>
