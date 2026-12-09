@@ -272,7 +272,7 @@ export interface GameState {
   /** Remote manifest URL, or `local:` for games imported from disk (manifest lives in games/<id>/). */
   manifestUrl: Url
   /** Set for games imported from a local file or folder. */
-  importedFrom?: { path: string; kind: ImportKind; importedAt: ISODate }
+  importedFrom?: ImportedFrom
   addedAt: ISODate
   favorite: boolean
   lastPlayedAt?: ISODate
@@ -299,6 +299,24 @@ export interface LibraryGame {
  * a macOS .app bundle, or a folder with an already unpacked game.
  */
 export type ImportKind = 'archive' | 'installer' | 'executable' | 'app-bundle' | 'folder'
+
+/** How a game was added from disk (state.json `importedFrom`). */
+export interface ImportedFrom {
+  path: string
+  kind: ImportKind
+  importedAt: ISODate
+  /**
+   * `copy`: the files were copied or unpacked into the library folder. `in-place`: the game
+   * runs from `path` and LaunchPlay never deletes those files. Older entries may lack it.
+   */
+  mode?: 'copy' | 'in-place'
+  /**
+   * The import came from installer files (an archive or an installer) that can install the game
+   * again, rather than from a plain copy of the game (a folder, an executable or an .app).
+   * Older entries may lack it.
+   */
+  hasInstallFiles?: boolean
+}
 
 /** Result of inspecting a dropped path, before anything is copied. */
 export interface ImportCandidate {

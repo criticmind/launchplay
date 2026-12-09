@@ -35,6 +35,37 @@ describe('disk backend', () => {
     expect((await api.addCatalog(DEMO)).id).toBe(src.id)
   })
 
+  it('keeps a game added without copying in place and removes only its entry', async () => {
+    const folder = join(tmp.path, 'MyGame')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'game.sh'), '#!/bin/sh\n')
+    const g = await api.importGame({ path: folder, kind: 'folder', title: 'My Game', developer: '', genres: [], version: '1.0', executable: 'game.sh', mode: 'in-place', restoreSaves: false, favorite: false })
+    expect(g.state.importedFrom).toMatchObject({ mode: 'in-place', hasInstallFiles: false })
+    expect(g.state.install).toMatchObject({ kind: 'installed', path: folder })
+
+    await api.removeFromLibrary(g.manifest.id)
+    expect(await api.listGames()).toEqual([])
+    expect(await readFile(join(folder, 'game.sh'), 'utf8')).toBe('#!/bin/sh\n')
+  })
+
+  it('fills the import mode of entries saved by older versions', async () => {
+    const folder = join(tmp.path, 'Old')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'game.sh'), '')
+    const g = await api.importGame({ path: folder, kind: 'folder', title: 'Old', developer: '', genres: [], version: '1.0', executable: 'game.sh', mode: 'in-place', restoreSaves: false, favorite: false })
+    const statePath = join(tmp.path, 'data', 'games', g.manifest.id, 'state.json')
+    const raw = JSON.parse(await readFile(statePath, 'utf8'))
+    delete raw.importedFrom.mode
+    delete raw.importedFrom.hasInstallFiles
+    await writeFile(statePath, JSON.stringify(raw))
+
+    const again = make()
+    await again.ready
+    const [loaded] = await again.listGames()
+    expect(loaded.state.importedFrom).toMatchObject({ mode: 'in-place', hasInstallFiles: false })
+    expect(JSON.parse(await readFile(statePath, 'utf8')).importedFrom.mode).toBe('in-place')
+  })
+
   it('reports a catalog that cannot be fetched', async () => {
     await expect(api.addCatalog(join(tmp.path, 'missing.json'))).rejects.toThrow(/404/)
     expect(await api.listCatalogs()).toEqual([])

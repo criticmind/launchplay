@@ -67,6 +67,8 @@ export interface MenuItem {
   icon?: ReactNode
   danger?: boolean
   disabled?: boolean
+  /** Tooltip, e.g. why the item is disabled. */
+  hint?: string
   onSelect(): void
 }
 
@@ -155,6 +157,7 @@ export function Menu({
                   key={i}
                   role="menuitem"
                   disabled={it.disabled}
+                  title={it.hint}
                   className={it.danger ? 'danger' : ''}
                   onClick={() => {
                     setOpen(false)

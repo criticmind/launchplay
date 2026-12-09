@@ -400,4 +400,11 @@ export const ru: Dict = {
   "Loading…": "Загрузка…",
   "Could not open the catalog: {error}": "Не удалось открыть каталог: {error}",
   "and {count} more after connecting": "и ещё {count} после подключения",
+  "«{title}» removed from the library, its files were not touched": "«{title}» убрана из библиотеки, её файлы не тронуты",
+  "«{title}» removed from the library": "«{title}» убрана из библиотеки",
+  "Could not remove «{title}»: {error}": "Не удалось убрать «{title}»: {error}",
+  "Added without copying: LaunchPlay does not delete the files in your folder": "Добавлена без копирования: LaunchPlay не удаляет файлы в вашей папке",
+  "Removes only the library entry, the game files stay where they are": "Убирает только запись из библиотеки, файлы игры остаются на месте",
+  "The copy of the game in the library folder is deleted, freeing {size}. It was added without installer files, so it is removed from the library too. The files you added it from are not touched.": "Копия игры в папке библиотеки будет удалена, освободится {size}. Игра добавлена без установочных файлов, поэтому она уберётся и из библиотеки. Файлы, из которых её добавили, не тронуты.",
+  "They can be restored when you add the game again.": "Их можно будет восстановить, когда вы снова добавите игру.",
 }

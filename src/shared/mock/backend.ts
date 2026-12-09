@@ -7,6 +7,7 @@ import { mockPlugins } from './plugins'
 import { makeArt, styleForTitle } from './art'
 import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } from '../metadata'
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
+import { importRecord } from '../library'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
 
 /**
@@ -210,7 +211,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         const s = must(req.useCatalog.gameId)
         s.favorite = req.favorite
         const now = new Date().toISOString()
-        s.importedFrom = { path: req.path, kind: req.kind, importedAt: now }
+        s.importedFrom = importRecord(req, now)
         if (req.mode === 'in-place') {
           const b = manifests.get(s.id)!.builds[0]
           s.install = { kind: 'installed', version: req.version || b.version, path: req.path, sizeBytes: (await inspect(req.path)).sizeBytes, installedAt: now }
@@ -252,7 +253,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         id,
         catalogId: null,
         manifestUrl: 'local:',
-        importedFrom: { path: req.path, kind: req.kind, importedAt: now },
+        importedFrom: importRecord(req, now),
         addedAt: now,
         favorite: req.favorite,
         playtimeMinutes: 0,

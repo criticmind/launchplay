@@ -87,12 +87,18 @@ The result is stored exactly like a catalog game:
 2. The user confirms or edits the metadata in the import dialog (`ImportRequest`), optionally after picking a result of the game details lookup ([metadata.md](metadata.md)): its description, art and videos are added on import.
 3. `importGame(request)`:
    - **Catalog match accepted:** the catalog manifest is used (description, poster, screenshots), only the game files come from disk. The game keeps its catalog id, so existing `saves/<id>/` backups apply.
-   - **No match:** a manifest is built locally and written to `games/<id>/manifest.json` with `id = local.<slug>`. The chosen poster (or a generated one) goes to `games/<id>/media/`. `state.json` gets `catalogId: null`, `manifestUrl: "local:"` and `importedFrom: { path, kind, importedAt }`.
+   - **No match:** a manifest is built locally and written to `games/<id>/manifest.json` with `id = local.<slug>`. The chosen poster (or a generated one) goes to `games/<id>/media/`. `state.json` gets `catalogId: null`, `manifestUrl: "local:"` and `importedFrom: { path, kind, importedAt, mode, hasInstallFiles }`. `mode` is the mode actually used (`copy` or `in-place`); `hasInstallFiles` is true when the game came from installer files (an archive or an installer) rather than a plain copy (a folder, an executable or an `.app`). Entries saved before these fields existed get them on load: `in-place` when the installed folder is outside the library folder, and `hasInstallFiles` from `kind`.
    - Files are copied or extracted into `<libraryPath>/<id>/` with the same install progress as a download. For an archive the executable is detected after unpacking. A folder or `.app` can instead be registered **in place**; then `install.path` points to the original location and nothing is copied.
    - Installers are not run by the launcher: it opens the installer and asks to add the installed folder afterwards.
    - If save backups exist and the user agreed, they are restored after install.
 
-Uninstall, save backups, favorites and playtime then work the same as for any other game. A local manifest can later be linked to a catalog entry if one appears.
+Save backups, favorites and playtime then work the same as for any other game. Removing depends on how the game was added:
+
+- **Kept in place:** the files are the user's, so **Uninstall** is disabled and **Remove from library** is available while the game is installed. It deletes only `games/<id>/` (manifest, state, media); the game folder is never touched.
+- **Copied without installer files** (folder, executable, `.app`): there is nothing to install it again from, so **Uninstall** deletes the copy in the library folder and removes the game from the library too. Save backups stay, and are offered again when the game is added once more.
+- **Copied from an archive**, or matched to a catalog game: **Uninstall** deletes the files and the game stays in the library, ready to be installed again.
+
+A local manifest can later be linked to a catalog entry if one appears.
 
 ## Catalog and manifest
 
