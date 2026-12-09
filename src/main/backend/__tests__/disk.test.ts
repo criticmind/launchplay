@@ -48,6 +48,22 @@ describe('disk backend', () => {
     expect(await readFile(join(folder, 'game.sh'), 'utf8')).toBe('#!/bin/sh\n')
   })
 
+  it('gives a copied game kept in the library its files back when it is added again', async () => {
+    const folder = join(tmp.path, 'Copy')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'game.sh'), '')
+    const req = { path: folder, kind: 'folder' as const, title: 'Copy Game', developer: '', genres: [], version: '1.0', executable: 'game.sh', mode: 'copy' as const, restoreSaves: false, favorite: false }
+    const g = await api.importGame(req)
+    expect(g.state.importedFrom).toMatchObject({ mode: 'copy', hasInstallFiles: false })
+    await api.uninstall(g.manifest.id, { backupSaves: false })
+    expect(await readFile(join(folder, 'game.sh'), 'utf8')).toBe('')
+
+    const again = await api.importGame(req)
+    expect(again.manifest.id).toBe(g.manifest.id)
+    expect(again.state.install.kind).toBe('installed')
+    expect(await api.listGames()).toHaveLength(1)
+  })
+
   it('fills the import mode of entries saved by older versions', async () => {
     const folder = join(tmp.path, 'Old')
     await mkdir(folder, { recursive: true })

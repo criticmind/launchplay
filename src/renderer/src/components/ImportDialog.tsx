@@ -5,6 +5,7 @@ import { availableFields, type MetadataCandidate } from '../../../shared/metadat
 import { METADATA_PLUGIN_ID } from '../../../shared/builtin-plugins'
 import { MetadataSearch } from './MetadataSearch'
 import { makeArt, styleForTitle } from '../../../shared/mock/art'
+import { slugify } from '../../../shared/naming'
 import { api, errorText } from '../api'
 import { bytes } from '../format'
 import { useStore } from '../store'
@@ -60,7 +61,14 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const alreadyInLibrary = useCatalog && c.catalogMatch ? game(c.catalogMatch.entry.id) : undefined
+  // A catalog match, or a game added from disk before and kept in the library without its files.
+  const keptLocal = game(`local.${slugify(title)}`)
+  const alreadyInLibrary =
+    useCatalog && c.catalogMatch
+      ? game(c.catalogMatch.entry.id)
+      : keptLocal?.state.manifestUrl === 'local:' && keptLocal.state.install.kind === 'not-installed'
+        ? keptLocal
+        : undefined
   const canStayInPlace = c.kind === 'folder' || c.kind === 'app-bundle'
   const KindIcon = KIND[c.kind].icon
 

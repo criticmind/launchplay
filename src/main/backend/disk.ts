@@ -450,6 +450,12 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     }
   }
 
+  /** A game added from disk earlier and kept in the library without its files. */
+  function keptLocalGame(title: string): LibraryGame | undefined {
+    const g = games.get(`local.${slugify(title)}`)
+    return g?.state.manifestUrl === 'local:' && g.state.install.kind === 'not-installed' ? g : undefined
+  }
+
   function uniqueLocalId(base: string) {
     let id = base
     for (let i = 2; games.has(id); i++) id = `${base}-${i}`
@@ -780,9 +786,13 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     async importGame(req) {
       let g: LibraryGame
       const now = new Date().toISOString()
+      // A game uninstalled with "keep in library" gets its files back instead of a second entry.
+      const kept = req.useCatalog ? undefined : keptLocalGame(req.title)
       if (req.useCatalog) {
         g = games.get(req.useCatalog.gameId) ?? (await addFromCatalog(req.useCatalog.catalogId, req.useCatalog.gameId))
         g = must(g.state.id)
+      } else if (kept) {
+        g = kept
       } else {
         const id = uniqueLocalId(`local.${slugify(req.title)}`)
         const { style, seed } = styleForTitle(req.title)
@@ -824,7 +834,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
         await installFromDisk(g, req)
         if (req.restoreSaves) await restoreLatest(g.state.id)
       } catch (e) {
-        if (g.state.manifestUrl === 'local:') {
+        if (g.state.manifestUrl === 'local:' && !kept) {
           games.delete(g.state.id)
           await storage.remove(storage.gameDir(g.state.id))
           emit({ type: 'library-changed' })
