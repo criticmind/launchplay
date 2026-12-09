@@ -13,7 +13,15 @@ export interface RunningGame {
  * Starts a game and resolves once the process is running. On macOS a .app bundle is
  * started with `open -W`, which waits for the app to quit, so playtime is still tracked.
  */
-export async function launchGame(opts: { installDir: string; executable: string; args?: string[]; platform: NodeJS.Platform }): Promise<RunningGame> {
+export async function launchGame(opts: {
+  installDir: string
+  executable: string
+  args?: string[]
+  platform: NodeJS.Platform
+  /** Command to run the game through, e.g. ["gamemoderun"]. */
+  wrapper?: string[]
+  env?: Record<string, string>
+}): Promise<RunningGame> {
   const exe = isAbsolute(opts.executable) ? opts.executable : join(opts.installDir, opts.executable)
   try {
     await stat(exe)
@@ -21,15 +29,26 @@ export async function launchGame(opts: { installDir: string; executable: string;
     throw new Error(`Executable not found: ${exe}`)
   }
   const args = opts.args ?? []
-  let child: ChildProcess
+  const env = opts.env && Object.keys(opts.env).length ? { ...process.env, ...opts.env } : undefined
+  const wrapper = opts.wrapper?.filter(Boolean) ?? []
   if (opts.platform === 'darwin' && /\.app\/?$/i.test(exe)) {
-    child = spawn('open', ['-W', '-n', exe, ...(args.length ? ['--args', ...args] : [])], { stdio: 'ignore' })
-  } else if (opts.platform === 'win32' && /\.(bat|cmd)$/i.test(exe)) {
-    const line = [exe, ...args].map((a) => `"${a.replace(/"/g, '""')}"`).join(' ')
-    child = spawn('cmd.exe', ['/d', '/s', '/c', `"${line}"`], { cwd: dirname(exe), stdio: 'ignore', windowsVerbatimArguments: true, windowsHide: true })
-  } else {
-    child = spawn(exe, args, { cwd: dirname(exe), stdio: 'ignore' })
+    return spawnTracked('open', ['-W', '-n', exe, ...(args.length ? ['--args', ...args] : [])], { env })
   }
+  if (wrapper.length) return spawnTracked(wrapper[0], [...wrapper.slice(1), exe, ...args], { cwd: dirname(exe), env })
+  if (opts.platform === 'win32' && /\.(bat|cmd)$/i.test(exe)) {
+    const line = [exe, ...args].map((a) => `"${a.replace(/"/g, '""')}"`).join(' ')
+    return spawnTracked('cmd.exe', ['/d', '/s', '/c', `"${line}"`], { cwd: dirname(exe), env, windowsVerbatimArguments: true })
+  }
+  return spawnTracked(exe, args, { cwd: dirname(exe), env })
+}
+
+/** Starts a process and resolves once it is running; `exited` tracks how long it ran. */
+export async function spawnTracked(
+  cmd: string,
+  args: string[],
+  opts: { cwd?: string; env?: NodeJS.ProcessEnv; windowsVerbatimArguments?: boolean } = {}
+): Promise<RunningGame> {
+  const child: ChildProcess = spawn(cmd, args, { cwd: opts.cwd, env: opts.env, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: opts.windowsVerbatimArguments })
   await new Promise<void>((resolve, reject) => {
     child.once('spawn', resolve)
     child.once('error', reject)

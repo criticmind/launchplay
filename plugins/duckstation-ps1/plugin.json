@@ -1,0 +1,53 @@
+{
+  "schema": "launchplay.plugin/v1",
+  "id": "community.duckstation",
+  "name": "PlayStation (DuckStation)",
+  "version": "1.0.0",
+  "description": "Runs PlayStation disc images (.cue/.bin, .chd) with DuckStation.",
+  "author": "LaunchPlay examples",
+  "homepage": "https://www.duckstation.org",
+  "platforms": ["ps1"],
+  "install": ["archive", "file"],
+  "run": {
+    "command": [
+      "{config.binary}",
+      "duckstation-qt",
+      "/Applications/DuckStation.app/Contents/MacOS/DuckStation",
+      "C:\\Program Files\\DuckStation\\duckstation-qt-x64-ReleaseLTCG.exe"
+    ],
+    "args": [
+      "-batch",
+      { "if": "fullscreen", "args": ["-fullscreen"] },
+      { "if": "fastBoot", "args": ["-fastboot"] },
+      { "if": "noGui", "args": ["-nogui"] },
+      "--",
+      "{game}"
+    ]
+  },
+  "settings": {
+    "version": 1,
+    "children": [
+      {
+        "type": "tabs",
+        "tabs": [
+          {
+            "id": "general",
+            "title": "General",
+            "children": [
+              { "type": "path", "key": "binary", "title": "DuckStation executable", "description": "Leave empty to find it automatically", "pick": "file" },
+              { "type": "boolean", "key": "fullscreen", "title": "Fullscreen", "default": true }
+            ]
+          },
+          {
+            "id": "boot",
+            "title": "Boot",
+            "children": [
+              { "type": "boolean", "key": "fastBoot", "title": "Skip the BIOS intro", "default": true },
+              { "type": "boolean", "key": "noGui", "title": "Hide DuckStation's window", "description": "Close DuckStation with the game", "default": true }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

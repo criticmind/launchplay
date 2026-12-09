@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { PluginInfo } from '../../shared/plugins'
 import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
 import { api, errorText } from './api'
 import { t } from './i18n'
@@ -12,6 +13,8 @@ export type Route =
   | { page: 'catalogs'; id?: string }
   | { page: 'friends' }
   | { page: 'settings' }
+  /** A plugin's settings; `sub` is the id of a nested settings page of its schema. */
+  | { page: 'plugin'; id: string; sub?: string }
 
 export type LibraryFilter = 'all' | 'installed' | 'favorites' | 'not-installed'
 export type GameTab = 'overview' | 'media' | 'saves' | 'files'
@@ -39,6 +42,8 @@ interface Store {
   install(id: string): Promise<void>
 
   settings: AppSettings | null
+  /** Installed plugins (drivers for other platforms). */
+  plugins: PluginInfo[]
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   setTheme(t: ThemePreference): Promise<void>
 
@@ -71,6 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [games, setGames] = useState<LibraryGame[]>([])
   const [loading, setLoading] = useState(true)
   const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [plugins, setPlugins] = useState<PluginInfo[]>([])
   const [toasts, setToasts] = useState<Toast[]>([])
   const [running, setRunning] = useState<string | null>(null)
   const [playing, setPlaying] = useState<string[]>([])
@@ -84,7 +90,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh()
     api.getSettings().then(setSettings)
+    api.listPlugins().then(setPlugins)
     return api.onEvent((e) => {
+      if (e.type === 'plugins-changed') setPlugins(e.plugins)
       if (e.type === 'game-updated') setGames((gs) => gs.map((g) => (g.manifest.id === e.game.manifest.id ? e.game : g)))
       else if (e.type === 'library-changed') refresh()
       else if (e.type === 'settings-changed') setSettings(e.settings)
@@ -169,6 +177,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
 
       settings,
+      plugins,
       async updateSettings(patch) {
         setSettings(await api.updateSettings(patch))
       },
@@ -190,7 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       running,
       playing
     }
-  }, [history, games, loading, refresh, settings, toasts, toast, running, playing, importState, startImport])
+  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

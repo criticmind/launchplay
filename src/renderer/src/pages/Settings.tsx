@@ -1,36 +1,15 @@
-import { FolderOpen, Monitor, Moon, Sun } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ChevronRight, FolderOpen, Monitor, Moon, Plus, Puzzle, RefreshCw, Sun } from 'lucide-react'
 import type { AppSettings } from '../../../shared/types'
+import { Group, Row } from '../components/SettingsForm'
 import { Segmented, Toggle } from '../components/ui'
+import { platformsText, pluginStatus } from './PluginPage'
 import { relativeTime } from '../format'
-import { api } from '../api'
+import { api, errorText } from '../api'
 import { useStore } from '../store'
 import { t } from '../i18n'
 
-function Group({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
-  return (
-    <section className="settings-section">
-      <h2>{title}</h2>
-      <div className="settings-group">{children}</div>
-      {note && <p className="settings-note">{note}</p>}
-    </section>
-  )
-}
-
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="settings-row">
-      <div className="settings-label">
-        {label}
-        {hint && <div className="settings-hint">{hint}</div>}
-      </div>
-      <div className="settings-value">{children}</div>
-    </div>
-  )
-}
-
 export function SettingsPage() {
-  const { settings, updateSettings, setTheme, navigate, toast } = useStore()
+  const { settings, plugins, updateSettings, setTheme, navigate, toast } = useStore()
   if (!settings) return null
   const set = <K extends keyof AppSettings>(k: K, patch: Partial<AppSettings[K]>) =>
     updateSettings({ [k]: { ...(settings[k] as object), ...patch } } as Partial<AppSettings>)
@@ -142,6 +121,51 @@ export function SettingsPage() {
             <option value={5120}>{t('{n} MB/s', { n: 5 })}</option>
             <option value={20480}>{t('{n} MB/s', { n: 20 })}</option>
           </select>
+        </Row>
+      </Group>
+
+      <Group
+        title={t('Plugins')}
+        note={t('Plugins install and run games made for other systems: Windows games through Wine, console games through emulators.')}
+      >
+        {plugins.map((p) => {
+          const status = pluginStatus(p)
+          return (
+            <Row
+              key={p.id}
+              label={
+                <span className="plugin-row-name">
+                  <Puzzle size={16} /> {t(p.name)}
+                </span>
+              }
+              hint={platformsText(p)}
+              onClick={() => navigate({ page: 'plugin', id: p.id })}
+            >
+              <span className={`status-pill ${status.tone}`}>{status.text}</span>
+              <ChevronRight size={18} className="chevron" />
+            </Row>
+          )
+        })}
+        <Row label="">
+          <button className="btn sm" onClick={() => api.refreshPlugins()}>
+            <RefreshCw size={14} /> {t('Check again')}
+          </button>
+          <button
+            className="btn sm"
+            onClick={async () => {
+              const dir = await api.pickFolder(t('Choose a plugin folder'))
+              if (!dir) return
+              try {
+                const p = await api.installPlugin(dir)
+                toast(t('Plugin «{name}» installed', { name: p.name }))
+                navigate({ page: 'plugin', id: p.id })
+              } catch (e) {
+                toast(t('Could not install the plugin: {error}', { error: errorText(e) }))
+              }
+            }}
+          >
+            <Plus size={14} /> {t('Install plugin…')}
+          </button>
         </Row>
       </Group>
 

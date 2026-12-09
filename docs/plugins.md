@@ -1,0 +1,142 @@
+# Plugins: installing and running games for other platforms
+
+LaunchPlay installs and runs every game through a **plugin** (a "driver"). A game manifest says, for each build, which system the build is made for and how it is installed. The launcher picks a build and a plugin that can handle it on this machine:
+
+- a build for the launcher's own OS goes to the built-in **native** plugin;
+- a Windows build on macOS or Linux goes to the built-in **Wine** plugin, if Wine is installed;
+- a Sega Genesis ROM, a PlayStation disc image or a DOS game goes to an emulator plugin, if one is installed.
+
+When nothing can run a game, the game page says which platform it needs and why the plugins that could run it are not usable (disabled, or their program is not installed).
+
+Types: [`src/shared/plugins.ts`](../src/shared/plugins.ts) (descriptors, run plans), [`src/shared/settings-schema.ts`](../src/shared/settings-schema.ts) (options), [`src/main/plugins/types.ts`](../src/main/plugins/types.ts) (the interface plugins implement).
+
+## In the game manifest
+
+Each entry of `builds` has:
+
+| Field | Meaning |
+| --- | --- |
+| `platform` | The system the build is made for: `macos`, `windows`, `linux`, or any other lowercase id such as `dos`, `nes`, `snes`, `gba`, `sega-genesis`, `sega-saturn`, `ps1`, `ps2`, `psp` (well-known ids have display names in `PLATFORM_NAMES`). |
+| `install` | How to install it: `archive` (unpack a `.zip` or `.tar.*`), `file` (keep the single downloaded file: an executable, a ROM, a disc image). Optional: guessed from the URL, archives by extension, anything else as `file`. |
+| `runner` | Optional id of the preferred plugin, when several could run the build. |
+| `executable` | What to start, relative to the install folder. For emulators, the ROM or disc image (`game.cue`). |
+
+```json
+"builds": [
+  { "platform": "windows", "install": "archive", "version": "1.2", "url": "game-win64.zip", "executable": "Game.exe" },
+  { "platform": "sega-genesis", "install": "file", "version": "1.0", "url": "game.md", "executable": "game.md" }
+]
+```
+
+### How a build and a plugin are chosen
+
+`resolveRun` in `src/shared/plugins.ts`:
+
+1. Builds are ordered: builds for the host OS first (exact `arch`, then `universal`, then any), then the other platforms in manifest order.
+2. For each build, the plugins that fit are those whose `platforms` include the build's platform (or `host`, for a build of the host OS), whose `hosts` include this OS, and whose `installMethods` include the build's install method. The build's `runner` goes first.
+3. The first fitting plugin that is **enabled** and **ready** (its `check()` passed) wins.
+4. Otherwise the result lists the platforms of the game and the plugins that would fit but are disabled or unavailable.
+
+The library sends this result with every game (`LibraryGame.run`), so the UI can show "Runs through Wine" or "Needs a plugin for PlayStation". The installed state records the plugin and platform (`install.runner`, `install.platform`), so a game always launches, and updates, the way it was installed.
+
+## The plugin interface
+
+```ts
+interface LauncherPlugin {
+  descriptor: PluginDescriptor   // id, name, version, platforms, hosts, installMethods, settings
+  check(ctx): Promise<PluginStatus>   // ready | unavailable (with a message) | unsupported-host | error
+  install(job, ctx): Promise<void>    // put the build's files into job.installDir
+  launch(job, ctx): Promise<RunningGame>
+  uninstall?(job, ctx): Promise<void> // clean up outside the install folder
+}
+```
+
+The backend owns the library state, the install queue, progress events, playtime and save backups; a plugin only installs and starts. `check()` runs on startup, after the plugin's settings change, and before every install (so installing Wine while the launcher runs is noticed).
+
+Every call gets a `PluginContext`:
+
+- `settings`: the **global settings object**: app settings plus `settings.plugins[<id>] = { enabled, config }` for every plugin, defaults filled in. Read-only; it is a fresh snapshot each time it is read.
+- `config`: this plugin's options; `configOf(id)`: another plugin's.
+- `host`: OS, arch, and the `{home}`, `{appData}`, `{documents}` folders.
+- `dataDir`: `<data>/plugin-data/<id>/`, the plugin's own folder (Wine keeps its prefixes there).
+
+The renderer sees the same object through `getSettings()` and the `settings-changed` event.
+
+## Built-in plugins
+
+| Id | Runs | Options |
+| --- | --- | --- |
+| `launchplay.native` | builds for the host OS | flat: verify checksums, launch through a command (`gamemoderun`, `mangohud`), environment variables. Cannot be disabled. |
+| `launchplay.wine` | `windows` builds on macOS and Linux | tabs: **General** (Wine executable; a *Prefix* group: one prefix per game or shared, prefix folder, delete on uninstall), **Graphics** (*Direct3D* group: prefer DXVK; a nested **Virtual desktop** page: on/off and size), **Advanced** (esync, fsync, Wine log level, environment variables). |
+
+Wine is looked up in the configured path, then `wine64`/`wine` in `PATH`, then the usual macOS locations (Wine Stable/Staging apps, Homebrew). Each game gets its own prefix in `<data>/plugin-data/launchplay.wine/prefixes/<gameId>` unless prefixes are shared; Wine creates it on first launch. Prefixes are kept when a game is uninstalled unless that option is on, since games often keep saves inside the prefix.
+
+## External plugins (`plugin.json`)
+
+An external plugin is a folder with a `plugin.json`, installed with **Settings → Plugins → Install plugin** (or `installPlugin(path)`). It is copied to `<data>/plugins/<id>/`; installing a plugin with the same id again replaces it (an update) and keeps its settings. External plugins contain no code: they install builds the built-in way and start a program with a command template, which covers emulators, DOSBox, ScummVM and similar. Examples: [`plugins/`](../plugins).
+
+```json
+{
+  "schema": "launchplay.plugin/v1",
+  "id": "community.retroarch-genesis",
+  "name": "Sega Genesis (RetroArch)",
+  "version": "1.0.0",
+  "platforms": ["sega-genesis", "sega-master-system"],
+  "hosts": ["macos", "linux", "windows"],
+  "install": ["file", "archive"],
+  "run": {
+    "command": ["{config.retroarch}", "retroarch", "/Applications/RetroArch.app/Contents/MacOS/RetroArch"],
+    "args": [
+      { "if": "core", "args": ["-L", "{config.core}"] },
+      { "if": "fullscreen", "args": ["--fullscreen"] },
+      "{game}"
+    ],
+    "env": { "SDL_GAMECONTROLLERCONFIG_FILE": "{pluginDir}/gamecontrollerdb.txt" }
+  },
+  "settings": { "version": 1, "children": [ … ] }
+}
+```
+
+- `id`: lowercase letters, digits, `.`, `_`, `-`. `launchplay.*` is reserved.
+- `hosts`: optional, default all. `install`: `archive` and/or `file`, default both.
+- `run.command`: candidates; the first one that resolves (an existing absolute path, or a name found in `PATH`) is used. Empty results are skipped, so `{config.binary}` can come first and fall back to defaults when the setting is empty. When none resolves, the plugin is shown as unavailable with the name it looked for.
+- `run.args`: strings, or `{ "if": "<setting>", "equals"?: value, "args": [...] }` added only when the setting is set (true, a non-empty string or list) or equals the value. An argument that is exactly `{config.<list setting>}` becomes one argument per line; an argument that expands to an empty string is dropped. The manifest's `args` are appended.
+- Template variables: `{game}` (absolute path of the build's `executable`), `{installDir}`, `{gameId}`, `{pluginDir}`, `{pluginData}`, `{home}`, `{appData}`, `{documents}`, `{config.<dotted key>}`.
+- A broken `plugin.json` does not stop the launcher: the plugin is listed with its error.
+
+## Options: one format for every plugin
+
+Options are described by a **settings schema**: a tree of layout nodes and fields (`src/shared/settings-schema.ts`). The same format serves a flat list of options and a deep hierarchy:
+
+| Node | What it is |
+| --- | --- |
+| `boolean`, `string`, `number`, `select`, `path`, `list` | Fields. Each has a `key`, `title`, optional `description` and `default`. `number` has `min`/`max`/`step`/`unit`; `select` has `options` and `display: dropdown \| segmented`; `path` has `pick: file \| folder`; `string` can be `multiline` or `secret`; `list` is one string per line. |
+| `group` | A titled section of fields on the same page. |
+| `tabs` | Tabs, each with its own nodes. |
+| `page` | A row that opens a nested settings page (with a back button and breadcrumbs). `summaryKey` shows a field's value on the row. Pages nest. |
+
+Any node can have `when: { "key": "<field>", "equals": value | [values] }` to show it only for some values of another field (fields, groups and pages).
+
+**Layout never decides storage.** A field's value is stored under its `key` only; a dotted key is stored nested (`"desktop.size"` → `{ "desktop": { "size": "1920x1080" } }`). Moving a field to another tab or page keeps its value.
+
+**Storage.** `settings.json` keeps, per plugin, only what the user changed:
+
+```json
+"plugins": {
+  "launchplay.wine": { "enabled": true, "config": { "desktop": { "enabled": true, "size": "1280x720" } } },
+  "community.retroarch-genesis": { "config": { "core": "/Users/me/Library/Application Support/RetroArch/cores/genesis_plus_gx_libretro.dylib" } }
+}
+```
+
+When read, stored values are checked against the schema and missing ones get their defaults (`resolveConfig`); keys the schema no longer has are dropped from what plugins see. Changes go through `updatePluginConfig(id, { "<dotted key>": value })`: unknown keys and values of the wrong type are rejected, `null` resets a field to its default. `setPluginEnabled(id, enabled)` turns a plugin on or off. Both emit `plugins-changed` and `settings-changed`, and run plans of library games are recomputed.
+
+## API
+
+`listPlugins()`, `setPluginEnabled(id, enabled)`, `updatePluginConfig(id, patch)`, `installPlugin(path)`, `removePlugin(id)`, `refreshPlugins()`, `pickFile(title, extensions?)` for path options; event `plugins-changed`. See [`src/shared/api.ts`](../src/shared/api.ts).
+
+## Not yet
+
+- Plugins with code (a JavaScript entry point) and plugins from catalogs.
+- Per-game overrides of plugin options (e.g. a different Wine version for one game).
+- Save backups inside a Wine prefix: `{appData}` in a Windows save path still means the host folder.
+- The `installer` method (running a setup program inside a prefix).

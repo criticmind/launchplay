@@ -41,6 +41,7 @@
   "builds": [
     {
       "platform": "macos",
+      "install": "archive",
       "arch": "universal",
       "version": "1.0.3",
       "url": "https://github.com/emberfall/ashen-crown/releases/download/v1.0.3/ashen-crown-macos.zip",
@@ -50,6 +51,7 @@
     },
     {
       "platform": "windows",
+      "install": "archive",
       "arch": "x64",
       "version": "1.0.3",
       "url": "https://github.com/emberfall/ashen-crown/releases/download/v1.0.3/ashen-crown-windows.zip",

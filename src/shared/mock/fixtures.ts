@@ -25,6 +25,8 @@ interface Seed {
   version: string
   players?: GameManifest['players']
   age?: string
+  /** Platforms with builds. Default: macOS, Windows and Linux. Others show how plugins are chosen. */
+  platforms?: string[]
 }
 
 const SEEDS: Seed[] = [
@@ -46,6 +48,7 @@ const SEEDS: Seed[] = [
   },
   {
     id: 'dev.mossbyte.hollow-pines',
+    platforms: ['windows'],
     title: 'Hollow Pines',
     tagline: 'Тихий хоррор в заснеженном лесу',
     description:
@@ -160,6 +163,7 @@ const SEEDS: Seed[] = [
   },
   {
     id: 'io.slipstream.frostline-rally',
+    platforms: ['sega-genesis'],
     title: 'Frostline Rally',
     tagline: 'Раллийные спецучастки за полярным кругом',
     description:
@@ -176,6 +180,7 @@ const SEEDS: Seed[] = [
   },
   {
     id: 'dev.lantern.quiet-lighthouse',
+    platforms: ['ps1'],
     title: 'The Quiet Lighthouse',
     tagline: 'Короткая история об одном шторме',
     description:
@@ -266,14 +271,26 @@ export function manifestFor(seed: Seed): GameManifest {
       ],
       accentColor: `hsl(${seed.style.hue}, 70%, 50%)`
     },
-    builds: (['macos', 'windows', 'linux'] as const).map((platform) => ({
-      platform,
-      arch: platform === 'macos' ? 'universal' : 'x64',
-      version: seed.version,
-      url: `https://github.com/example/${slug}/releases/download/v${seed.version}/${slug}-${platform}.zip`,
-      sizeBytes: Math.round(seed.sizeGb * GB),
-      executable: platform === 'windows' ? `${slug}.exe` : platform === 'macos' ? `${seed.title}.app` : slug
-    })),
+    builds: (seed.platforms ?? ['macos', 'windows', 'linux']).map((platform) =>
+      platform === 'sega-genesis' || platform === 'ps1'
+        ? {
+            platform,
+            install: platform === 'ps1' ? 'archive' : 'file',
+            version: seed.version,
+            url: `https://github.com/example/${slug}/releases/download/v${seed.version}/${slug}.${platform === 'ps1' ? 'zip' : 'md'}`,
+            // A cartridge ROM or a CD image.
+            sizeBytes: platform === 'ps1' ? 650 * 1024 ** 2 : 4 * 1024 ** 2,
+            executable: platform === 'ps1' ? `${slug}.cue` : `${slug}.md`
+          }
+        : {
+            platform,
+            arch: platform === 'macos' ? ('universal' as const) : ('x64' as const),
+            version: seed.version,
+            url: `https://github.com/example/${slug}/releases/download/v${seed.version}/${slug}-${platform}.zip`,
+            sizeBytes: Math.round(seed.sizeGb * GB),
+            executable: platform === 'windows' ? `${slug}.exe` : platform === 'macos' ? `${seed.title}.app` : slug
+          }
+    ),
     saves: [
       { platform: 'windows', path: `{appData}/${seed.developer}/${seed.title}/Saves/*` },
       { platform: 'macos', path: `{home}/Library/Application Support/${seed.title}/saves/*` },
@@ -418,5 +435,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   social: {
     displayName: 'Дмитрий',
     shareLibraryWithFriends: false
-  }
+  },
+  plugins: {}
 }

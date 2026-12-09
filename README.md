@@ -70,17 +70,22 @@ src/
   main/        Electron main process: window, IPC handler for the API
     backend/   disk backend: storage, settings, catalogs, media cache (lp-media: protocol),
                installer, launcher, import from disk
+    plugins/   plugin registry, built-in native and Wine plugins, plugin.json (external) plugins
   preload/     window.launchplay bridge (contextBridge)
   shared/
     types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types
     api.ts     LaunchPlayApi interface between the UI and main
+    plugins.ts plugin descriptors and choosing the build + plugin for a game
+    settings-schema.ts  unified options format (fields, groups, tabs, nested pages) and config storage
     mock/      fixtures, procedural poster art, in-memory backend
   renderer/    React UI: home, library, game page, catalogs, friends (preview), settings
 docs/
   storage.md   on-disk storage layout
+  plugins.md   plugins: manifest fields, plugin interface, plugin.json, options format
   examples/    sample catalog and game manifest
+plugins/       example external plugins (RetroArch for Sega Genesis, DuckStation for PlayStation)
 catalog/
   demo/        demo catalog served from GitHub: catalog.json, games/<slug>/manifest.json + art
 ```
 
-Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md).
+Storage and the catalog/manifest formats are described in [docs/storage.md](docs/storage.md); plugins (Wine, emulators) and their options format in [docs/plugins.md](docs/plugins.md).

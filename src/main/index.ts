@@ -116,6 +116,13 @@ ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return r.canceled ? null : r.filePaths[0]
   }
+  if (method === 'pickFile') {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const exts = Array.isArray(args[1]) ? (args[1] as string[]) : null
+    const opts: Electron.OpenDialogOptions = { title: String(args[0] ?? ''), properties: ['openFile'], filters: exts?.length ? [{ name: exts.join(', '), extensions: exts }] : undefined }
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? null : r.filePaths[0]
+  }
   if (useMock && method === 'setTheme') nativeTheme.themeSource = args[0] as 'system' | 'light' | 'dark'
   await backend.ready
   const fn = backend[method] as (...a: unknown[]) => Promise<unknown>
