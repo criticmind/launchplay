@@ -1,34 +1,51 @@
-import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Send, Server, Trash2, User, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Search, Send, Server, Trash2, User, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { summarizeSecurity } from '../../../shared/security'
 import type { Catalog, CatalogEntry, CatalogInfo, CatalogLink, CatalogPreview, CatalogRef, CatalogSource } from '../../../shared/types'
 import { CatalogGameModal } from '../components/CatalogGameModal'
 import { Cover } from '../components/Cover'
 import { SecurityBadge } from '../components/SecurityBadge'
+import { Modal, Segmented } from '../components/ui'
 import { api, DEMO_CATALOG_URL, errorText } from '../api'
-import { relativeTime } from '../format'
+import { dateTime, relativeTime } from '../format'
 import { useStore } from '../store'
 import { t } from '../i18n'
 
+type Tab = 'games' | 'sources'
+
+/** A game as listed on the Games tab: the first catalog that lists it, plus every catalog that does. */
+interface ListedGame {
+  entry: CatalogEntry
+  catalogId: string
+  catalogIds: string[]
+}
+
+/**
+ * Catalogs page. "Games" shows the games of all connected catalogs as one list (a game listed by several
+ * catalogs shows once); "Sources" manages the connected catalogs: counts, last update, refresh and removal.
+ */
 export function Catalogs({ selected }: { selected?: string }) {
   const { games, toast } = useStore()
+  const [tab, setTab] = useState<Tab>('games')
   const [sources, setSources] = useState<CatalogSource[] | null>(null)
-  const [active, setActive] = useState<string | undefined>(selected)
-  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [catalogs, setCatalogs] = useState<Record<string, Catalog>>({})
+  const [filter, setFilter] = useState<string | undefined>(selected)
+  const [query, setQuery] = useState('')
   const [url, setUrl] = useState('')
   const [adding, setAdding] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
-  const [syncing, setSyncing] = useState(false)
+  const [refreshing, setRefreshing] = useState<Set<string>>(new Set())
+  const [removing, setRemoving] = useState<CatalogSource | null>(null)
   const [pending, setPending] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<CatalogRef | null>(null)
-  const [gamePreview, setGamePreview] = useState<CatalogEntry | null>(null)
+  const [gamePreview, setGamePreview] = useState<ListedGame | null>(null)
   const closeGamePreview = useCallback(() => setGamePreview(null), [])
   const closePreview = useCallback(() => setPreview(null), [])
 
   const reload = useCallback(async () => {
     const s = await api.listCatalogs()
     setSources(s)
-    setActive((a) => (a && s.some((c) => c.id === a) ? a : s[0]?.id))
+    setFilter((f) => (f && s.some((c) => c.id === f) ? f : undefined))
   }, [])
 
   useEffect(() => {
@@ -36,13 +53,55 @@ export function Catalogs({ selected }: { selected?: string }) {
     return api.onEvent((e) => e.type === 'catalogs-changed' && reload())
   }, [reload])
 
-  const activeSource = sources?.find((s) => s.id === active)
+  // Re-read a catalog's games only when it was synced again, not on every status change.
+  const syncKey = (sources ?? []).map((s) => `${s.id}@${s.lastSyncedAt ?? ''}`).join('|')
   useEffect(() => {
-    if (active) api.getCatalog(active).then(setCatalog)
-    else setCatalog(null)
-  }, [active, activeSource?.lastSyncedAt])
+    let live = true
+    const ids = syncKey ? syncKey.split('|').map((k) => k.split('@')[0]) : []
+    Promise.all(ids.map((id) => api.getCatalog(id).then((c) => [id, c] as const))).then((list) => {
+      if (!live) return
+      const next: Record<string, Catalog> = {}
+      for (const [id, c] of list) if (c) next[id] = c
+      setCatalogs(next)
+    })
+    return () => {
+      live = false
+    }
+  }, [syncKey])
 
   const inLibrary = new Set(games.map((g) => g.manifest.id))
+
+  const listed = useMemo(() => {
+    const byId = new Map<string, ListedGame>()
+    for (const s of sources ?? []) {
+      for (const e of catalogs[s.id]?.games ?? []) {
+        const known = byId.get(e.id)
+        if (known) known.catalogIds.push(s.id)
+        else byId.set(e.id, { entry: e, catalogId: s.id, catalogIds: [s.id] })
+      }
+    }
+    return [...byId.values()]
+  }, [sources, catalogs])
+
+  const q = query.trim().toLowerCase()
+  const shown = listed
+    .filter((g) => !filter || g.catalogIds.includes(filter))
+    .filter((g) => !q || [g.entry.title ?? g.entry.id, ...(g.entry.genres ?? [])].some((s) => s.toLowerCase().includes(q)))
+    .sort((a, b) => (a.entry.title ?? a.entry.id).localeCompare(b.entry.title ?? b.entry.id))
+
+  // Catalogs that the connected ones recommend, each once.
+  const recommended = useMemo(() => {
+    const byUrl = new Map<string, CatalogRef>()
+    for (const s of sources ?? []) for (const r of catalogs[s.id]?.catalogs ?? []) if (!byUrl.has(r.url)) byUrl.set(r.url, r)
+    return [...byUrl.values()]
+  }, [sources, catalogs])
+
+  const sourceName = (id: string) => sources?.find((s) => s.id === id)?.name ?? id
+
+  const openCatalogGames = (id: string) => {
+    setFilter(id)
+    setTab('games')
+  }
 
   const connect = async (link: string) => {
     setAdding(true)
@@ -50,7 +109,6 @@ export function Catalogs({ selected }: { selected?: string }) {
     try {
       const src = await api.addCatalog(link)
       await reload()
-      setActive(src.id)
       setUrl('')
       toast(t('Catalog «{name}» connected', { name: src.name }))
     } catch (e) {
@@ -58,6 +116,34 @@ export function Catalogs({ selected }: { selected?: string }) {
     } finally {
       setAdding(false)
     }
+  }
+
+  const refresh = async (s: CatalogSource) => {
+    setRefreshing((r) => new Set(r).add(s.id))
+    try {
+      const src = await api.syncCatalog(s.id)
+      toast(src.status === 'ok' ? t('Catalog «{name}» updated', { name: src.name }) : t('Could not update: {error}', { error: src.error ?? '' }))
+    } catch (e) {
+      toast(t('Could not update: {error}', { error: errorText(e) }))
+    } finally {
+      setRefreshing((r) => {
+        const n = new Set(r)
+        n.delete(s.id)
+        return n
+      })
+      await reload()
+    }
+  }
+
+  const remove = async (s: CatalogSource) => {
+    setRemoving(null)
+    try {
+      await api.removeCatalog(s.id)
+      toast(t('Catalog «{name}» removed', { name: s.name }))
+    } catch (e) {
+      toast(errorText(e))
+    }
+    await reload()
   }
 
   const addGame = async (catalogId: string, id: string, title?: string) => {
@@ -76,141 +162,89 @@ export function Catalogs({ selected }: { selected?: string }) {
     }
   }
 
+  const empty = sources && sources.length === 0
+
   return (
     <div className="page-pad">
       <div className="page-head">
         <h1>{t('Catalogs')}</h1>
       </div>
-      <p className="muted lead">
-        {t('A catalog is a file at a URL or on this computer that lists games. A game is described right in the catalog, by a manifest, or by a game folder on GitHub or your own file server.')}
-      </p>
-
-      <form
-        className="add-catalog"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (url.trim()) connect(url.trim())
-        }}
-      >
-        <Link2 size={16} />
-        <input
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value)
-            setAddError(null)
-          }}
-          placeholder="https://example.com/catalog.json"
+      <div className="toolbar">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'games', label: `${t('Games#catalogs')} · ${listed.length}` },
+            { value: 'sources', label: `${t('Sources#catalogs')} · ${sources?.length ?? 0}` }
+          ]}
         />
-        <button className="btn primary sm" disabled={adding || !url.trim()}>
-          {adding ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} {adding ? t('Connecting…') : t('Connect')}
-        </button>
-        <button
-          type="button"
-          className="btn sm"
-          disabled={adding}
-          title={t('Connect a catalog file from this computer. It is re-read when the file changes.')}
-          onClick={async () => {
-            const file = await api.pickFile(t('Choose a catalog file'), ['json', 'yaml', 'yml', 'toml'])
-            if (file) connect(file)
-          }}
-        >
-          <FileText size={15} /> {t('Choose file…')}
-        </button>
-      </form>
-      {addError && <div className="form-error">{t('Could not connect the catalog: {error}', { error: addError })}</div>}
+        <div className="toolbar-spacer" />
+        {tab === 'games' && !empty && (
+          <label className="catalog-search">
+            <Search size={15} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Find a game')} />
+            {query && (
+              <button className="icon-btn ghost xs" onClick={() => setQuery('')} aria-label={t('Clear')}>
+                <X size={14} />
+              </button>
+            )}
+          </label>
+        )}
+      </div>
 
-      {sources && sources.length === 0 && (
+      {empty && (
         <div className="empty catalogs-empty">
           <Compass size={28} />
           <h2>{t('No catalogs yet')}</h2>
-          <p className="muted">{t('Paste a link to a catalog.json above, or connect the demo catalog to see how it all works.')}</p>
-          <button className="btn primary" disabled={adding} onClick={() => connect(DEMO_CATALOG_URL)}>
-            <Plus size={16} /> {t('Connect the demo catalog')}
-          </button>
-        </div>
-      )}
-
-      {sources && sources.length > 0 && (
-        <div className="catalog-sources">
-          {sources.map((s) => (
-            <button key={s.id} className={`source ${active === s.id ? 'active' : ''}`} onClick={() => setActive(s.id)}>
-              <div className="source-icon">
-                {s.icon ? (
-                  <img src={s.icon} alt="" />
-                ) : s.kind === 'file' ? (
-                  <FileText size={18} />
-                ) : s.url.startsWith('https://raw.githubusercontent') ? (
-                  <GitHubMark />
-                ) : (
-                  <Server size={18} />
-                )}
-              </div>
-              <div className="source-main">
-                <div className="source-name">{s.name}</div>
-                <div className="source-sub" title={s.error}>
-                  {s.status === 'syncing'
-                    ? t('updating…')
-                    : s.status === 'error'
-                      ? `${t('error')} · ${s.error ?? ''}`
-                      : `${t('{count} games', { count: s.gameCount })} · ${s.kind === 'file' ? `${t('local file')} · ` : ''}${t('updated {when}', { when: relativeTime(s.lastSyncedAt) })}`}
-                </div>
-              </div>
-              <span className={`dot ${s.status}`} />
+          <p className="muted">{t('Paste a link to a catalog.json on the Sources tab, or connect the demo catalog to see how it all works.')}</p>
+          <div className="row-gap">
+            <button className="btn primary" disabled={adding} onClick={() => connect(DEMO_CATALOG_URL)}>
+              {adding ? <Loader2 size={16} className="spin" /> : <Plus size={16} />} {t('Connect the demo catalog')}
             </button>
-          ))}
+            {tab === 'games' && (
+              <button className="btn" onClick={() => setTab('sources')}>
+                <Link2 size={16} /> {t('Add a catalog')}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      {catalog && activeSource && (
+      {tab === 'games' && !empty && sources && (
         <>
-          <div className="section-head">
-            <CatalogHeader info={catalog.info} source={activeSource} />
-            <div className="row-gap">
-              <button
-                className="btn sm"
-                disabled={syncing || activeSource.status === 'syncing'}
-                onClick={async () => {
-                  setSyncing(true)
-                  try {
-                    const src = await api.syncCatalog(catalog.id)
-                    toast(src.status === 'ok' ? t('Catalog «{name}» updated', { name: src.name }) : t('Could not update: {error}', { error: src.error ?? '' }))
-                  } finally {
-                    setSyncing(false)
-                  }
-                }}
-              >
-                <RefreshCw size={14} className={syncing ? 'spin' : ''} /> {t('Refresh')}
+          {sources.length > 1 && (
+            <div className="chips">
+              <button className={`chip ${!filter ? 'active' : ''}`} onClick={() => setFilter(undefined)}>
+                {t('All catalogs')}
               </button>
-              <button
-                className="btn sm danger-ghost"
-                onClick={async () => {
-                  await api.removeCatalog(catalog.id)
-                  setActive(undefined)
-                  await reload()
-                }}
-              >
-                <Trash2 size={14} /> {t('Disconnect')}
-              </button>
+              {sources.map((s) => (
+                <button key={s.id} className={`chip ${filter === s.id ? 'active' : ''}`} onClick={() => setFilter(filter === s.id ? undefined : s.id)}>
+                  {s.name} · {s.gameCount}
+                </button>
+              ))}
             </div>
-          </div>
-          {catalog.games.length === 0 ? (
-            <div className="empty small">{t('No games in this catalog yet.')}</div>
+          )}
+          {shown.length === 0 ? (
+            <div className="empty small">{q ? t('Nothing found.') : t('No games in the catalogs yet.')}</div>
           ) : (
             <div className="grid">
-              {catalog.games.map((e) => {
+              {shown.map((g) => {
+                const e = g.entry
                 const has = inLibrary.has(e.id)
                 const busy = pending.has(e.id)
                 return (
-                  <div key={e.id} className="poster-card" tabIndex={0} onClick={() => setGamePreview(e)} onKeyDown={(ev) => ev.key === 'Enter' && setGamePreview(e)}>
+                  <div key={e.id} className="poster-card" tabIndex={0} onClick={() => setGamePreview(g)} onKeyDown={(ev) => ev.key === 'Enter' && setGamePreview(g)}>
                     <div className="poster">
                       <Cover src={e.poster} title={e.title ?? e.id} />
                       <div className="poster-security">
                         <SecurityBadge summary={summarizeSecurity(e.security, e.buildHashes)} />
                       </div>
                     </div>
-                    <div className="card-title">{e.title}</div>
+                    <div className="card-title">{e.title ?? e.id}</div>
                     <div className="card-foot">
-                      <span className="card-sub">{e.genres?.join(' · ')}</span>
+                      <span className="card-sub" title={g.catalogIds.map(sourceName).join(', ')}>
+                        {sources.length > 1 && !filter ? sourceName(g.catalogId) + (g.catalogIds.length > 1 ? ` +${g.catalogIds.length - 1}` : '') : e.genres?.join(' · ')}
+                      </span>
                       {has ? (
                         <span className="badge ok">
                           <Check size={12} /> {t('In library')}
@@ -221,7 +255,7 @@ export function Catalogs({ selected }: { selected?: string }) {
                           disabled={busy}
                           onClick={(ev) => {
                             ev.stopPropagation()
-                            addGame(catalog.id, e.id, e.title)
+                            addGame(g.catalogId, e.id, e.title)
                           }}
                         >
                           {busy ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} {t('Add')}
@@ -233,11 +267,69 @@ export function Catalogs({ selected }: { selected?: string }) {
               })}
             </div>
           )}
-          {!!catalog.catalogs?.length && (
+        </>
+      )}
+
+      {tab === 'sources' && (
+        <>
+          <p className="muted lead">
+            {t('A catalog is a file at a URL or on this computer that lists games. A game is described right in the catalog, by a manifest, or by a game folder on GitHub or your own file server.')}
+          </p>
+          <form
+            className="add-catalog"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (url.trim()) connect(url.trim())
+            }}
+          >
+            <Link2 size={16} />
+            <input
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value)
+                setAddError(null)
+              }}
+              placeholder="https://example.com/catalog.json"
+            />
+            <button className="btn primary sm" disabled={adding || !url.trim()}>
+              {adding ? <Loader2 size={15} className="spin" /> : <Plus size={15} />} {adding ? t('Connecting…') : t('Connect')}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={adding}
+              title={t('Connect a catalog file from this computer. It is re-read when the file changes.')}
+              onClick={async () => {
+                const file = await api.pickFile(t('Choose a catalog file'), ['json', 'yaml', 'yml', 'toml'])
+                if (file) connect(file)
+              }}
+            >
+              <FileText size={15} /> {t('Choose file…')}
+            </button>
+          </form>
+          {addError && <div className="form-error">{t('Could not connect the catalog: {error}', { error: addError })}</div>}
+
+          {!!sources?.length && (
+            <div className="source-list">
+              {sources.map((s) => (
+                <SourceRow
+                  key={s.id}
+                  source={s}
+                  info={catalogs[s.id]?.info}
+                  refreshing={refreshing.has(s.id) || s.status === 'syncing'}
+                  onOpen={() => openCatalogGames(s.id)}
+                  onRefresh={() => refresh(s)}
+                  onRemove={() => setRemoving(s)}
+                />
+              ))}
+            </div>
+          )}
+
+          {recommended.length > 0 && (
             <>
               <h3 className="section-title">{t('Other catalogs')}</h3>
               <div className="catalog-cards">
-                {catalog.catalogs.map((r) => {
+                {recommended.map((r) => {
                   const connected = sources?.find((s) => s.url === r.url)
                   return (
                     <CatalogCard
@@ -246,7 +338,7 @@ export function Catalogs({ selected }: { selected?: string }) {
                       connected={!!connected}
                       busy={adding}
                       onOpen={() => setPreview(r)}
-                      onAdd={() => (connected ? setActive(connected.id) : connect(r.url))}
+                      onAdd={() => (connected ? openCatalogGames(connected.id) : connect(r.url))}
                     />
                   )
                 })}
@@ -255,7 +347,8 @@ export function Catalogs({ selected }: { selected?: string }) {
           )}
         </>
       )}
-      {gamePreview && catalog && <CatalogGameModal catalogId={catalog.id} entry={gamePreview} onClose={closeGamePreview} />}
+
+      {gamePreview && <CatalogGameModal catalogId={gamePreview.catalogId} entry={gamePreview.entry} onClose={closeGamePreview} />}
       {preview && (
         <CatalogPreviewModal
           catalogRef={preview}
@@ -266,11 +359,94 @@ export function Catalogs({ selected }: { selected?: string }) {
             setPreview(null)
           }}
           onOpenConnected={(id) => {
-            setActive(id)
+            openCatalogGames(id)
             setPreview(null)
           }}
         />
       )}
+      {removing && (
+        <Modal
+          title={t('Remove the catalog «{name}»?', { name: removing.name })}
+          onClose={() => setRemoving(null)}
+          actions={
+            <>
+              <button className="btn" onClick={() => setRemoving(null)}>
+                {t('Cancel')}
+              </button>
+              <button className="btn danger" onClick={() => remove(removing)}>
+                <Trash2 size={15} /> {t('Remove')}
+              </button>
+            </>
+          }
+        >
+          <p className="muted">{t('Its games disappear from the Games tab. Games you already added stay in the library.')}</p>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+/** One connected catalog on the Sources tab: what it is, how many games, when it was updated, and actions. */
+function SourceRow({
+  source: s,
+  info,
+  refreshing,
+  onOpen,
+  onRefresh,
+  onRemove
+}: {
+  source: CatalogSource
+  info?: CatalogInfo
+  refreshing: boolean
+  onOpen(): void
+  onRefresh(): void
+  onRemove(): void
+}) {
+  return (
+    <div className={`source-row ${s.status}`}>
+      <div className="source-icon">
+        {s.icon ? (
+          <img src={s.icon} alt="" />
+        ) : s.kind === 'file' ? (
+          <FileText size={18} />
+        ) : s.url.startsWith('https://raw.githubusercontent') ? (
+          <GitHubMark />
+        ) : (
+          <Server size={18} />
+        )}
+      </div>
+      <div className="source-main">
+        <div className="source-name">
+          {s.name}
+          {s.kind === 'file' && <span className="badge">{t('local file')}</span>}
+        </div>
+        {info?.description && <div className="source-desc">{info.description}</div>}
+        <div className="source-url" title={s.url}>
+          {s.url}
+        </div>
+        {info && <CatalogLinks info={info} />}
+        {s.status === 'error' && <div className="form-error small">{t('Could not update: {error}', { error: s.error ?? '' })}</div>}
+      </div>
+      <button className="source-stat link-stat" onClick={onOpen} title={t('Show its games')}>
+        <div className="stat-value">{t('{count} games', { count: s.gameCount })}</div>
+        <div className="stat-label">{t('show in Games')}</div>
+      </button>
+      <div className="source-stat" title={s.lastSyncedAt ? dateTime(s.lastSyncedAt) : undefined}>
+        <div className="stat-value">
+          <span className={`dot ${refreshing ? 'syncing' : s.status}`} /> {refreshing ? t('updating…') : s.lastSyncedAt ? relativeTime(s.lastSyncedAt) : t('never')}
+        </div>
+        <div className="stat-label">
+          {s.kind === 'file' ? t('re-read when the file changes') : s.nextSyncAt ? t('next update {when}', { when: relativeTime(s.nextSyncAt) }) : t('last update')}
+        </div>
+      </div>
+      <div className="source-actions">
+        <button className="btn sm" disabled={refreshing} onClick={onRefresh}>
+          <RefreshCw size={14} className={refreshing ? 'spin' : ''} /> {t('Refresh now')}
+        </button>
+        <button className="icon-btn ghost danger" title={t('Remove')} aria-label={t('Remove')} onClick={onRemove}>
+          <Trash2 size={16} />
+        </button>
+      </div>
     </div>
   )
 }
@@ -447,21 +623,7 @@ function CatalogPreviewModal({
   )
 }
 
-/** What the catalog says about itself: icon, description, links, maintainer and license. */
-function CatalogHeader({ info, source }: { info: CatalogInfo; source: CatalogSource }) {
-  return (
-    <div className="catalog-head">
-      {info.icon && <img className="catalog-icon" src={info.icon} alt="" />}
-      <div className="catalog-head-main">
-        <h2>{info.name}</h2>
-        {info.description && <div className="muted small">{info.description}</div>}
-        <CatalogLinks info={info} source={source} />
-      </div>
-    </div>
-  )
-}
-
-function CatalogLinks({ info, source }: { info: CatalogInfo; source?: CatalogSource }) {
+function CatalogLinks({ info }: { info: CatalogInfo }) {
   const links: CatalogLink[] = [...(info.homepage ? [{ title: t('Catalog website'), url: info.homepage, kind: 'website' }] : []), ...(info.links ?? [])]
   return (
     <div className="catalog-links">
@@ -490,11 +652,6 @@ function CatalogLinks({ info, source }: { info: CatalogInfo; source?: CatalogSou
       {info.license && (
         <span className="catalog-meta" title={t('License')}>
           <Scale size={13} /> {info.license}
-        </span>
-      )}
-      {source?.nextSyncAt && source.status !== 'syncing' && (
-        <span className="catalog-meta" title={new Date(source.nextSyncAt).toLocaleString()}>
-          <RefreshCw size={12} /> {source.kind === 'file' ? t('re-read when the file changes') : t('next update {when}', { when: relativeTime(source.nextSyncAt) })}
         </span>
       )}
     </div>
