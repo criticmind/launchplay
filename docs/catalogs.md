@@ -1,8 +1,10 @@
 # Catalogs
 
-A catalog is a document that lists games. The launcher connects it by URL (`https://`, `http://`) or as a file on this computer (`file://`, a plain path, or **Choose file…** on the Catalogs page). It can be JSON, YAML or TOML; the format is taken from the extension (`.json`, `.yaml`/`.yml`, `.toml`), and a link without one is read as JSON.
+A catalog is a document that lists games. The launcher connects it by URL (`https://`, `http://`) or as a file on this computer (`file://`, a plain path, or **Choose file…** on the *Sources* tab of the Catalogs page). It can be JSON, YAML or TOML; the format is taken from the extension (`.json`, `.yaml`/`.yml`, `.toml`), and a link without one is read as JSON.
 
 A working example that uses every feature below is the local test catalog [`catalog/test/catalog.json`](../catalog/test/catalog.json). Types: `Catalog`, `CatalogInfo`, `CatalogEntry`, `GameRef` and `SecurityClaim` in [`src/shared/types.ts`](../src/shared/types.ts); parsing in [`src/main/backend/schema.ts`](../src/main/backend/schema.ts).
+
+The Catalogs page has two tabs. **Games** lists the games of all connected catalogs as one list, sorted by title; a game listed by several catalogs shows once (it is added from the first one), and chips filter the list by catalog. **Sources** lists the connected catalogs with their game count, last update and next refresh, a *Refresh now* button and *Remove*; removing a catalog keeps the games already added to the library. Catalogs that the connected ones recommend (`catalogs`) are shown there too.
 
 ## The document (`launchplay.catalog/v2`)
 
