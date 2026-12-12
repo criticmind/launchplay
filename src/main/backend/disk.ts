@@ -17,6 +17,9 @@ import type { RunningGame } from './launcher'
 import { nativePlugin } from '../plugins/native'
 import { PluginRegistry } from '../plugins/registry'
 import { winePlugin } from '../plugins/wine'
+import { retroarchPlugin } from '../plugins/retroarch'
+import { detectRom, mayBeRom, romInArchive, ROM_HEADER_BYTES } from '../../shared/roms'
+import { readHead, zipEntries } from './zipinfo'
 import { metadataPlugin } from '../plugins/metadata'
 import { cacheImage, cacheManifestMedia, mediaUrl, urlKey } from './media'
 import type { Fetcher } from './net'
@@ -85,7 +88,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   const plugins = new PluginRegistry({
     storage,
-    builtins: [nativePlugin, winePlugin, metadataPlugin],
+    builtins: [nativePlugin, winePlugin, retroarchPlugin, metadataPlugin],
     fetch: opts.fetch,
     host: { platform: opts.platform, os: platform, arch: opts.arch ?? process.arch, dirs },
     stored: () => settings.plugins,
@@ -426,8 +429,13 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     }
     const name = basename(path) || hint?.name || path
     const isDir = st.isDirectory() && !/\.app$/i.test(name)
-    const kind = detectKind(name, isDir)
-    const { title, version } = parseName(name, kind === 'folder')
+    let kind = detectKind(name, isDir)
+    const rom = await inspectRom(path, name, kind, st.size)
+    if (rom?.kind) kind = rom.kind
+    const parsed = parseName(name, kind === 'folder')
+    // ROM sets name files "Title (USA, Europe) (Rev 1) [!]": the tags are not part of the title.
+    const title = rom ? parsed.title.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || parsed.title : parsed.title
+    const version = parsed.version
     const slug = slugify(title)
     let catalogMatch: ImportCandidate['catalogMatch']
     for (const m of catalogs.allEntries()) {
@@ -437,16 +445,36 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       }
     }
     const id = catalogMatch?.entry.id ?? `local.${slug}`
-    const executables = kind === 'folder' ? await findExecutables(path, opts.platform) : kind === 'archive' ? [] : [name]
+    const executables = rom ? [rom.executable] : kind === 'folder' ? await findExecutables(path, opts.platform) : kind === 'archive' ? [] : [name]
     return {
       path,
       name,
       kind,
+      ...(rom ? { platform: rom.platform } : {}),
       sizeBytes: await pathSize(path),
       executables,
       suggested: { id, title: catalogMatch?.entry.title ?? title, version },
       catalogMatch,
       existingBackups: (await storage.list(storage.path('saves', safeSegment(id)))).length
+    }
+  }
+
+  /**
+   * A console ROM, by its extension and cartridge header, or a .zip holding exactly one ROM.
+   * Its platform makes the import run through an emulator plugin instead of the host OS.
+   */
+  async function inspectRom(path: string, name: string, kind: ImportCandidate['kind'], size: number): Promise<{ kind?: 'rom'; platform: string; executable: string } | null> {
+    try {
+      if (kind === 'archive' && /\.zip$/i.test(name)) {
+        const inner = romInArchive(await zipEntries(path))
+        return inner && { platform: inner.platform, executable: inner.entry }
+      }
+      if (kind === 'folder' || kind === 'archive' || !mayBeRom(name)) return null
+      const found = detectRom(name, await readHead(path, ROM_HEADER_BYTES), size)
+      return found && { kind: 'rom', platform: found.platform, executable: name }
+    } catch (e) {
+      console.warn(`[import] ${path}: ${(e as Error).message}`)
+      return null
     }
   }
 
@@ -480,7 +508,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   /** Copies or unpacks the imported files into the library folder, or registers them in place. */
-  async function installFromDisk(g: LibraryGame, req: { path: string; kind: ImportCandidate['kind']; mode: 'copy' | 'in-place'; executable: string; version: string }) {
+  async function installFromDisk(g: LibraryGame, req: { path: string; kind: ImportCandidate['kind']; mode: 'copy' | 'in-place'; executable: string; version: string; platform?: string }) {
     const id = g.state.id
     const now = new Date().toISOString()
     if (req.kind === 'installer') {
@@ -488,8 +516,10 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       throw new Error('Installers run outside LaunchPlay: finish the installer, then add the installed game folder')
     }
     if (req.mode === 'in-place' && canStayInPlace(req.kind)) {
-      const path = req.kind === 'app-bundle' ? dirname(req.path) : req.path
-      const executable = req.kind === 'app-bundle' ? basename(req.path) : req.executable
+      // A bundle or a ROM is one item of its folder: the folder is the install path.
+      const single = req.kind === 'app-bundle' || req.kind === 'rom'
+      const path = single ? dirname(req.path) : req.path
+      const executable = single ? basename(req.path) : req.executable
       setLocalBuild(g, req, executable)
       g.state.install = { kind: 'installed', version: req.version || '1.0', path, sizeBytes: await pathSize(req.path), installedAt: now }
       return
@@ -499,7 +529,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     emit({ type: 'game-updated', game: clone(g) })
     if (req.kind === 'archive') {
       buildFormat(req.path) // rejects 7z/rar early
-      const build: GameBuild = { platform, version: req.version || '1.0', url: pathToFileURL(req.path).href, sizeBytes: 0, executable: req.executable || '.' }
+      const build: GameBuild = { platform: req.platform || platform, version: req.version || '1.0', url: pathToFileURL(req.path).href, sizeBytes: 0, executable: req.executable || '.' }
       await installBuild({
         fetcher: opts.fetch,
         build,
@@ -524,9 +554,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   /** Imported games describe their files with a local build entry. */
-  function setLocalBuild(g: LibraryGame, req: { path: string; version: string }, executable: string) {
+  function setLocalBuild(g: LibraryGame, req: { path: string; version: string; platform?: string }, executable: string) {
     if (g.state.manifestUrl !== 'local:') return
-    g.manifest.builds = [{ platform, version: req.version || '1.0', url: pathToFileURL(req.path).href, sizeBytes: 0, executable }]
+    g.manifest.builds = [{ platform: req.platform || platform, version: req.version || '1.0', url: pathToFileURL(req.path).href, sizeBytes: 0, executable }]
   }
 
   /* ───────────── Save backups ───────────── */

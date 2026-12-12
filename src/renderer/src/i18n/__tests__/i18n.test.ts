@@ -6,7 +6,7 @@ import { en } from '../en'
 import { ru } from '../ru'
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url))
-const PLUGIN_STRINGS = ['../../../../shared/builtin-plugins.ts', '../../../../main/plugins/wine.ts', '../../../../main/plugins/metadata.ts', '../../../../main/backend/disk.ts'].map((p) => fileURLToPath(new URL(p, import.meta.url)))
+const PLUGIN_STRINGS = ['../../../../shared/builtin-plugins.ts', '../../../../main/plugins/wine.ts', '../../../../main/plugins/retroarch.ts', '../../../../shared/retroarch.ts', '../../../../main/plugins/metadata.ts', '../../../../main/backend/disk.ts'].map((p) => fileURLToPath(new URL(p, import.meta.url)))
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {

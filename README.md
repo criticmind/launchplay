@@ -70,7 +70,7 @@ src/
   main/        Electron main process: window, IPC handler for the API
     backend/   disk backend: storage, settings, catalogs, media cache (lp-media: protocol),
                installer, launcher, import from disk
-    plugins/   plugin registry, built-in native and Wine plugins, plugin.json (external) plugins
+    plugins/   plugin registry, built-in native, Wine and RetroArch plugins, plugin.json (external) plugins
   preload/     window.launchplay bridge (contextBridge)
   shared/
     types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types

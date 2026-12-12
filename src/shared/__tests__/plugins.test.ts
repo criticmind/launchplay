@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { BUILTIN_PLUGINS } from '../builtin-plugins'
+import { BUILTIN_PLUGINS, RETROARCH_PLUGIN_ID } from '../builtin-plugins'
 import { installMethodOf, resolveRun, type PluginInfo } from '../plugins'
 import type { GameBuild } from '../types'
 
 const build = (platform: string, extra: Partial<GameBuild> = {}): GameBuild => ({ platform, version: '1', url: `https://x/${platform}.zip`, sizeBytes: 1, executable: 'game', ...extra })
 
+// The built-in RetroArch plugin is left out: these cases are about an external Genesis plugin.
 const plugins = (over: Record<string, Partial<PluginInfo>> = {}): PluginInfo[] => [
-  ...BUILTIN_PLUGINS.map((d): PluginInfo => ({ ...d, kind: 'builtin', enabled: true, status: { state: 'ready' }, ...over[d.id] })),
+  ...BUILTIN_PLUGINS.filter((d) => d.id !== RETROARCH_PLUGIN_ID).map((d): PluginInfo => ({ ...d, kind: 'builtin', enabled: true, status: { state: 'ready' }, ...over[d.id] })),
   {
     id: 'emu.genesis',
     name: 'Genesis',
@@ -50,6 +51,14 @@ describe('resolveRun', () => {
     expect(installMethodOf(rom)).toBe('file')
     expect(resolveRun({ builds: [rom] }, plugins(), 'macos')).toMatchObject({ ok: true, pluginId: 'emu.genesis' })
     expect(resolveRun({ builds: [{ ...rom, install: 'archive' }] }, plugins(), 'macos')).toMatchObject({ ok: false })
+  })
+
+  it('runs SNES and Sega ROMs through the built-in RetroArch plugin', () => {
+    const all = BUILTIN_PLUGINS.map((d): PluginInfo => ({ ...d, kind: 'builtin', enabled: true, status: { state: 'ready' } }))
+    for (const [platform, file] of [['snes', 'game.sfc'], ['sega-genesis', 'game.md'], ['sega-master-system', 'game.sms'], ['sega-game-gear', 'game.gg']])
+      expect(resolveRun({ builds: [build(platform, { url: `https://x/${file}`, executable: file })] }, all, 'macos')).toMatchObject({ ok: true, pluginId: RETROARCH_PLUGIN_ID })
+    // A zip holding the ROM is unpacked first.
+    expect(resolveRun({ builds: [build('snes', { url: 'https://x/game.zip', executable: 'game.sfc' })] }, all, 'linux')).toMatchObject({ ok: true, pluginId: RETROARCH_PLUGIN_ID })
   })
 
   it('honours the preferred runner of a build', () => {

@@ -4,7 +4,8 @@ LaunchPlay installs and runs every game through a **plugin** (a "driver"). A gam
 
 - a build for the launcher's own OS goes to the built-in **native** plugin;
 - a Windows build on macOS or Linux goes to the built-in **Wine** plugin, if Wine is installed;
-- a Sega Genesis ROM, a PlayStation disc image or a DOS game goes to an emulator plugin, if one is installed.
+- a Super Nintendo, Sega Genesis / Mega Drive, Master System or Game Gear ROM goes to the built-in **RetroArch** plugin, if RetroArch is installed;
+- a PlayStation disc image or a DOS game goes to an emulator plugin, if one is installed.
 
 When nothing can run a game, the game page says which platform it needs and why the plugins that could run it are not usable (disabled, or their program is not installed).
 
@@ -146,7 +147,19 @@ The renderer sees the same object through `getSettings()` and the `settings-chan
 | --- | --- | --- |
 | `launchplay.native` | builds for the host OS | flat: verify checksums, launch through a command (`gamemoderun`, `mangohud`), environment variables. Cannot be disabled. |
 | `launchplay.wine` | `windows` builds on macOS and Linux | tabs: **General** (Wine executable; a *Prefix* group: one prefix per game or shared, prefix folder, delete on uninstall), **Graphics** (*Direct3D* group: prefer DXVK; a nested **Virtual desktop** page: on/off and size), **Advanced** (esync, fsync, Wine log level, environment variables). |
+| `launchplay.retroarch` | `snes`, `sega-genesis`, `sega-master-system`, `sega-game-gear` ROMs (file or archive) through [RetroArch](https://www.retroarch.com) | tabs: **General** (RetroArch executable, cores folder, fullscreen, extra arguments), **Cores** (the core per system: automatic, a known core, or a core file), **Gamepad** (a page per layout: SNES, Genesis, Master System / Game Gear; which console button each gamepad button presses). Alias `retroarch`. |
 | `launchplay.metadata` | nothing: finds game details ([metadata.md](metadata.md)) | flat groups: **Sources** (source links, one per line, with `{{query}}` / `{{game_name}}`), **Search** (search when adding from disk, results per source, timeout). *Needs setup* until a source is added. |
+
+### RetroArch: retro consoles
+
+RetroArch was chosen over one standalone emulator per console: one program covers every system here (and many more later), it runs on macOS, Linux and Windows, it sets up known gamepads by itself (its autoconfig database), and it is free. Each system runs on a libretro **core**; RetroArch and its cores are not bundled.
+
+- **RetroArch** is looked up in the configured path, then `retroarch` in `PATH`, then the usual places: `/Applications/RetroArch.app` (and `~/Applications`, Steam) on macOS; `/usr/games/retroarch`, Steam and the Flathub app (`flatpak run org.libretro.RetroArch`) on Linux; `C:\RetroArch-Win64`, `%APPDATA%\RetroArch`, Steam on Windows.
+- **Cores** are looked up in the configured cores folder, else in `libretro_directory` of RetroArch's own `retroarch.cfg`, else the default cores folders of each OS (and `/usr/lib/libretro` and similar on Linux). With *Automatic* the first installed core of the list wins: SNES `snes9x`, `bsnes`, `snes9x2010`, `mesen-s`, `bsnes_hd_beta`; Genesis `genesis_plus_gx`, `picodrive`, `blastem`, `genesis_plus_gx_wide`; Master System `genesis_plus_gx`, `picodrive`, `gearsystem`, `smsplus`; Game Gear `genesis_plus_gx`, `gearsystem`, `smsplus`.
+- The plugin is *Needs setup* until RetroArch and at least one core are found; a game whose core is missing says which core to install (RetroArch → Online Updater → Core Downloader).
+- Launch: `retroarch -L <core> [--fullscreen] [--appendconfig <cfg>] <extra arguments> <game args> <rom>`.
+- **Gamepad.** RetroArch maps each physical controller to its RetroPad by itself. The *Gamepad* tab changes which console button each RetroPad button presses (e.g. the bottom button → Genesis **A**), per layout. When anything differs from *Default*, the launch writes a remap file `<data>/plugin-data/launchplay.retroarch/remaps/<gameId>/<Core name>/<Core name>.rmp` and a config appended with `--appendconfig` that points `input_remapping_directory` there. That config also sets `config_save_on_exit` and `remap_save_on_exit` to false, so the launcher's remap folder never ends up in the user's `retroarch.cfg` (side effect: RetroArch does not save its own settings when such a game quits). With every button on *Default* nothing is written and the user's own RetroArch remaps apply. The gamepad options are `perGame`, so a manifest can set a layout for one game.
+- Binding physical buttons by index (press-to-bind) is not offered: indices differ per controller and OS, and RetroArch's autoconfig already handles that.
 
 Wine is looked up in the configured path, then `wine64`/`wine` in `PATH`, then the usual macOS locations (Wine Stable/Staging apps, Homebrew). Each game gets its own prefix in `<data>/plugin-data/launchplay.wine/prefixes/<gameId>` unless prefixes are shared; Wine creates it on first launch. Prefixes are kept when a game is uninstalled unless that option is on, since games often keep saves inside the prefix.
 

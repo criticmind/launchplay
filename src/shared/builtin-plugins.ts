@@ -1,4 +1,7 @@
-import { HOST_PLATFORM, type PluginDescriptor } from './plugins'
+import { HOST_PLATFORM, PLATFORM_NAMES, type PluginDescriptor } from './plugins'
+import { CONSOLE_BUTTONS, CONSOLE_PREFIX, CORES, PAD_BUTTONS, PAD_DEFAULT, PAD_NONE, SYSTEM_KEYS } from './retroarch'
+import { ROM_PLATFORMS } from './roms'
+import type { SettingsNode } from './settings-schema'
 
 /**
  * Descriptors of the plugins that ship with LaunchPlay. The code that runs them lives in
@@ -9,6 +12,7 @@ import { HOST_PLATFORM, type PluginDescriptor } from './plugins'
 export const NATIVE_PLUGIN_ID = 'launchplay.native'
 export const WINE_PLUGIN_ID = 'launchplay.wine'
 export const METADATA_PLUGIN_ID = 'launchplay.metadata'
+export const RETROARCH_PLUGIN_ID = 'launchplay.retroarch'
 
 export const NATIVE_PLUGIN: PluginDescriptor = {
   id: NATIVE_PLUGIN_ID,
@@ -231,4 +235,128 @@ export const METADATA_PLUGIN: PluginDescriptor = {
   }
 }
 
-export const BUILTIN_PLUGINS: PluginDescriptor[] = [NATIVE_PLUGIN, WINE_PLUGIN, METADATA_PLUGIN]
+/** One core choice per system: automatic (the first installed, best first), a known core, or a file. */
+const coreNodes: SettingsNode[] = ROM_PLATFORMS.flatMap((platform): SettingsNode[] => {
+  const key = SYSTEM_KEYS[platform]
+  return [
+    {
+      type: 'select',
+      key: `core.${key}`,
+      title: PLATFORM_NAMES[platform],
+      default: 'auto',
+      options: [
+        { value: 'auto', label: 'Automatic' },
+        ...CORES[platform].map((c) => ({ value: c.id, label: c.name })),
+        { value: 'custom', label: 'Core file…' }
+      ]
+    },
+    {
+      type: 'path',
+      key: `coreFile.${key}`,
+      title: 'Core file',
+      description: 'A *_libretro file (.dylib, .so or .dll)',
+      pick: 'file',
+      when: { key: `core.${key}`, equals: 'custom' }
+    }
+  ]
+})
+
+/** A page per gamepad layout: which console button each physical button presses. */
+const gamepadPage = (layout: string, id: string, title: string): SettingsNode => ({
+  type: 'page',
+  id,
+  title,
+  children: PAD_BUTTONS.map((pad) => ({
+    type: 'select',
+    key: `gamepad.${layout}.${pad.key}`,
+    perGame: true,
+    title: pad.title,
+    default: PAD_DEFAULT,
+    options: [
+      { value: PAD_DEFAULT, label: 'Default' },
+      ...CONSOLE_BUTTONS[layout].map((b) => ({ value: b.label, label: CONSOLE_PREFIX[layout] ? `${CONSOLE_PREFIX[layout]} ${b.label}` : b.label })),
+      { value: PAD_NONE, label: 'Nothing' }
+    ]
+  }))
+})
+
+export const RETROARCH_PLUGIN: PluginDescriptor = {
+  id: RETROARCH_PLUGIN_ID,
+  name: 'Retro consoles (RetroArch)',
+  version: '1.0.0',
+  description: 'Runs Super Nintendo, Sega Genesis / Mega Drive, Master System and Game Gear ROMs with RetroArch and its cores.',
+  author: 'LaunchPlay',
+  homepage: 'https://www.retroarch.com',
+  aliases: ['retroarch'],
+  platforms: [...ROM_PLATFORMS],
+  installMethods: ['file', 'archive'],
+  settings: {
+    version: 1,
+    children: [
+      {
+        type: 'tabs',
+        tabs: [
+          {
+            id: 'general',
+            title: 'General',
+            children: [
+              {
+                type: 'path',
+                key: 'retroarch',
+                title: 'RetroArch executable',
+                description: 'Leave empty to find RetroArch in PATH or where it is usually installed',
+                pick: 'file',
+                placeholder: 'retroarch'
+              },
+              {
+                type: 'path',
+                key: 'coresDir',
+                title: 'Cores folder',
+                description: 'Leave empty to use the cores folder of RetroArch',
+                pick: 'folder'
+              },
+              { type: 'boolean', key: 'fullscreen', perGame: true, title: 'Fullscreen', default: true },
+              {
+                type: 'list',
+                key: 'extraArgs',
+                title: 'Extra arguments',
+                description: 'One argument per line, passed to RetroArch before the game',
+                placeholder: '--verbose'
+              }
+            ]
+          },
+          {
+            id: 'cores',
+            title: 'Cores',
+            children: [
+              {
+                type: 'group',
+                title: 'Emulator per system',
+                description: 'A core is the emulator RetroArch runs. Install cores in RetroArch: Main Menu → Online Updater → Core Downloader.',
+                children: coreNodes
+              }
+            ]
+          },
+          {
+            id: 'gamepad',
+            title: 'Gamepad',
+            children: [
+              {
+                type: 'group',
+                description:
+                  'RetroArch sets up known gamepads by itself. Here you can change which console button each gamepad button presses. While a changed layout is in use, RetroArch does not save its own settings on exit.',
+                children: [
+                  gamepadPage('snes', 'gamepad-snes', 'Super Nintendo'),
+                  gamepadPage('genesis', 'gamepad-genesis', 'Sega Genesis / Mega Drive'),
+                  gamepadPage('sms', 'gamepad-sms', 'Master System and Game Gear')
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+
+export const BUILTIN_PLUGINS: PluginDescriptor[] = [NATIVE_PLUGIN, WINE_PLUGIN, RETROARCH_PLUGIN, METADATA_PLUGIN]

@@ -314,9 +314,9 @@ export interface LibraryGame {
 
 /**
  * What the user dropped or picked: an archive, an installer, a single executable,
- * a macOS .app bundle, or a folder with an already unpacked game.
+ * a macOS .app bundle, a folder with an already unpacked game, or a console ROM.
  */
-export type ImportKind = 'archive' | 'installer' | 'executable' | 'app-bundle' | 'folder'
+export type ImportKind = 'archive' | 'installer' | 'executable' | 'app-bundle' | 'folder' | 'rom'
 
 /** How a game was added from disk (state.json `importedFrom`). */
 export interface ImportedFrom {
@@ -344,6 +344,11 @@ export interface ImportCandidate {
   sizeBytes: number
   /** Executables found inside (folder/archive), relative paths. First is the best guess. */
   executables: string[]
+  /**
+   * The system the files are for, when they are not for this computer: a console ROM
+   * ("snes", "sega-genesis"…), alone or as the only ROM in an archive. Absent: the host OS.
+   */
+  platform?: string
   /** Suggested metadata, guessed from the file name and embedded info. */
   suggested: { id: GameId; title: string; developer?: string; version?: string }
   /** A catalog game that looks like the same game: its manifest can be used instead of a hand-made one. */
@@ -363,6 +368,8 @@ export interface ImportRequest {
   genres: string[]
   version: string
   executable: string
+  /** The system the game is for (a ROM's console); default: this computer's OS. */
+  platform?: string
   /** Data URL or file path of a chosen poster; generated when omitted. */
   poster?: string
   /** Copy/extract into the library folder (default), or register the folder where it is. */

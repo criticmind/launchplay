@@ -70,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
 
   it('lists the built-in plugins and puts their options into the global settings', async () => {
     const list = await api.listPlugins()
-    expect(list.map((p) => p.id)).toEqual(['launchplay.native', 'launchplay.wine', 'launchplay.metadata'])
+    expect(list.map((p) => p.id)).toEqual(['launchplay.native', 'launchplay.wine', 'launchplay.retroarch', 'launchplay.metadata'])
     const settings = await api.getSettings()
     expect(settings.plugins['launchplay.wine'].config).toMatchObject({ prefix: { mode: 'per-game' }, desktop: { enabled: false, size: '1920x1080' } })
     await expect(api.setPluginEnabled('launchplay.native', false)).rejects.toThrow(/cannot be disabled/)
@@ -155,9 +155,16 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
   })
 
   it('says which driver is missing, and installs an external emulator plugin', async () => {
+    // The built-in RetroArch plugin is pointed at a missing program, so a RetroArch on this machine does not count.
+    const missing = join(tmp.path, 'no-retroarch')
+    await api.updatePluginConfig('launchplay.retroarch', { retroarch: missing })
     const g = await catalogWith('sega-genesis', 'sonic.md')
-    expect(g.run).toEqual({ ok: false, platforms: ['sega-genesis'], blocked: [] })
-    await expect(api.install(g.manifest.id)).rejects.toThrow(/made for Sega Genesis/)
+    expect(g.run).toEqual({
+      ok: false,
+      platforms: ['sega-genesis'],
+      blocked: [{ pluginId: 'launchplay.retroarch', pluginName: 'Retro consoles (RetroArch)', reason: 'unavailable', message: `RetroArch not found at ${missing}` }]
+    })
+    await expect(api.install(g.manifest.id)).rejects.toThrow(/needs Retro consoles \(RetroArch\): RetroArch not found/)
 
     const info = await api.installPlugin(join(repoRoot, 'plugins', 'retroarch-genesis'))
     expect(info).toMatchObject({ id: 'community.retroarch-genesis', kind: 'external' })
@@ -170,7 +177,7 @@ describe.skipIf(process.platform === 'win32')('plugins on the disk backend', () 
 
     await api.removePlugin(info.id)
     expect((await api.listPlugins()).map((p) => p.id)).not.toContain(info.id)
-    await expect(api.launch(g.manifest.id)).rejects.toThrow(/install a plugin that runs it/)
+    await expect(api.launch(g.manifest.id)).rejects.toThrow(/RetroArch not found/)
   })
 
   it('lists a broken external plugin with its error', async () => {

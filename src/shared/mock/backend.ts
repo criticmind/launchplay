@@ -8,6 +8,7 @@ import { makeArt, styleForTitle } from './art'
 import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } from '../metadata'
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
 import { importRecord } from '../library'
+import { romPlatformByName } from '../roms'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
 
 /**
@@ -101,7 +102,9 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
 
   function inspect(path: string, hint?: { name: string; sizeBytes?: number; isDirectory?: boolean }): ImportCandidate {
     const name = hint?.name ?? path.split(/[\\/]/).filter(Boolean).pop() ?? path
-    const kind = detectKind(name, hint?.isDirectory)
+    // The mock sees no file contents: ROMs are recognized by extension only.
+    const romPlatform = hint?.isDirectory ? undefined : romPlatformByName(name)
+    const kind = romPlatform ? 'rom' : detectKind(name, hint?.isDirectory)
     const { title, version } = parseName(name)
     const slug = slugify(title)
     // Look for the same game in connected catalogs (mock: match by title).
@@ -116,7 +119,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     const id = catalogMatch?.entry.id ?? `local.${slug}`
     const exeBase = title.replace(/\s+/g, '')
     const executables =
-      kind === 'executable' || kind === 'installer' || kind === 'app-bundle'
+      kind === 'executable' || kind === 'installer' || kind === 'app-bundle' || kind === 'rom'
         ? [name]
         : currentPlatform() === 'macos'
           ? [`${title}.app`, `bin/${exeBase}`]
@@ -127,6 +130,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       path,
       name,
       kind,
+      ...(romPlatform ? { platform: romPlatform } : {}),
       // The browser mock only sees tiny test files; fake a realistic size there.
       sizeBytes: (platform !== 'web' && hint?.sizeBytes) || Math.round((0.5 + (hashStr(name) % 120) / 10) * 1024 ** 3),
       executables,
@@ -227,7 +231,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         const now = new Date().toISOString()
         kept.importedFrom = importRecord(req, now)
         const b = manifests.get(kept.id)!
-        b.builds = [{ platform: currentPlatform(), version: req.version || '1.0', url: `file://${req.path}`, sizeBytes: 0, executable: req.executable }]
+        b.builds = [{ platform: req.platform || currentPlatform(), version: req.version || '1.0', url: `file://${req.path}`, sizeBytes: 0, executable: req.executable }]
         if (kept.importedFrom.mode === 'in-place') kept.install = { kind: 'installed', version: req.version || '1.0', path: req.path, sizeBytes: (await inspect(req.path)).sizeBytes, installedAt: now }
         else {
           kept.install = { kind: 'installing', progress: 0 }
@@ -237,7 +241,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       }
       const id = uniqueId(`local.${slugify(req.title)}`)
       const { style, seed: h } = styleForTitle(req.title)
-      const platform = currentPlatform()
+      const platform = req.platform || currentPlatform()
       const size = (await inspect(req.path)).sizeBytes
       const manifest: GameManifest = {
         schema: 'launchplay.game/v1',
