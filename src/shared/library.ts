@@ -1,10 +1,16 @@
 import type { GameState, ImportedFrom, ImportKind } from './types'
 
-/** Archives and installers are installer files: the game can be installed from them again. */
-export const isInstallFilesKind = (kind: ImportKind) => kind === 'archive' || kind === 'installer'
+/**
+ * Archives and installers are installer files: the game can be installed from them again.
+ * So is a ROM: it is the whole game, and copying it again installs it.
+ */
+export const isInstallFilesKind = (kind: ImportKind) => kind === 'archive' || kind === 'installer' || kind === 'rom'
 
-/** Only folders and .app bundles can be registered where they are; everything else is copied or unpacked. */
-export const canStayInPlace = (kind: ImportKind) => kind === 'folder' || kind === 'app-bundle'
+/**
+ * Folders, .app bundles and ROMs can be registered where they are (a ROM collection stays in
+ * its folder); everything else is copied or unpacked.
+ */
+export const canStayInPlace = (kind: ImportKind) => kind === 'folder' || kind === 'app-bundle' || kind === 'rom'
 
 /** The `importedFrom` record for an import request, with the mode that was actually used. */
 export function importRecord(req: { path: string; kind: ImportKind; mode: 'copy' | 'in-place' }, importedAt: string): ImportedFrom {

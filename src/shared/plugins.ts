@@ -302,6 +302,7 @@ export const PLATFORM_NAMES: Record<string, string> = {
   nds: 'Nintendo DS',
   'sega-master-system': 'Sega Master System',
   'sega-genesis': 'Sega Genesis / Mega Drive',
+  'sega-game-gear': 'Sega Game Gear',
   'sega-cd': 'Sega CD',
   'sega-saturn': 'Sega Saturn',
   'sega-dreamcast': 'Sega Dreamcast',

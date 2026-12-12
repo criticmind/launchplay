@@ -1,8 +1,11 @@
-import { Archive, Check, FileCode2, Folder, ImagePlus, Loader2, Package, Sparkles, X } from 'lucide-react'
+import { Archive, Check, FileCode2, Folder, Gamepad2, ImagePlus, Loader2, Package, Puzzle, Sparkles, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { ImportCandidate, ImportKind } from '../../../shared/types'
 import { availableFields, type MetadataCandidate } from '../../../shared/metadata'
 import { METADATA_PLUGIN_ID } from '../../../shared/builtin-plugins'
+import { platformName, resolveRun } from '../../../shared/plugins'
+import { ROM_PLATFORMS } from '../../../shared/roms'
+import { hostPlatform } from '../platform'
 import { MetadataSearch } from './MetadataSearch'
 import { makeArt, styleForTitle } from '../../../shared/mock/art'
 import { slugify } from '../../../shared/naming'
@@ -17,7 +20,8 @@ const KIND: Record<ImportKind, { label: string; icon: typeof Archive }> = {
   installer: { label: 'Installer', icon: Package },
   executable: { label: 'Executable', icon: FileCode2 },
   'app-bundle': { label: 'Application', icon: Package },
-  folder: { label: 'Game folder', icon: Folder }
+  folder: { label: 'Game folder', icon: Folder },
+  rom: { label: 'ROM', icon: Gamepad2 }
 }
 
 // Suggested genres, offered (and stored) in the UI language.
@@ -45,7 +49,7 @@ export function ImportDialog() {
 }
 
 function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
-  const { closeImport, navigate, toast, settings, game } = useStore()
+  const { closeImport, navigate, toast, settings, game, plugins } = useStore()
   const [details, setDetails] = useState<MetadataCandidate | null>(null)
   const [detailsQuery, setDetailsQuery] = useState(c.suggested.title)
   const [useCatalog, setUseCatalog] = useState(Boolean(c.catalogMatch))
@@ -56,6 +60,8 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
   const [executable, setExecutable] = useState(c.executables[0] ?? '')
   const [poster, setPoster] = useState<string | undefined>()
   const [mode, setMode] = useState<'copy' | 'in-place'>('copy')
+  // A ROM's console: detected, and can be corrected when a .bin was guessed wrong.
+  const [system, setSystem] = useState(c.platform)
   const [favorite, setFavorite] = useState(false)
   const [restore, setRestore] = useState(c.existingBackups > 0)
   const [busy, setBusy] = useState(false)
@@ -69,7 +75,12 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
       : keptLocal?.state.manifestUrl === 'local:' && keptLocal.state.install.kind === 'not-installed'
         ? keptLocal
         : undefined
-  const canStayInPlace = c.kind === 'folder' || c.kind === 'app-bundle'
+  const canStayInPlace = c.kind === 'folder' || c.kind === 'app-bundle' || c.kind === 'rom'
+  // Which plugin would run the files, for a game that is not for this computer.
+  const plan = useMemo(
+    () => (system ? resolveRun({ builds: [{ platform: system, version: '1', url: `file:///${executable || c.name}`, sizeBytes: 0, executable: executable || c.name }] }, plugins, hostPlatform) : null),
+    [system, executable, c.name, plugins]
+  )
   const KindIcon = KIND[c.kind].icon
 
   // Live preview of the generated poster while the user types the title.
@@ -104,6 +115,7 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         genres,
         version: version.trim(),
         executable,
+        platform: system,
         poster,
         mode: canStayInPlace ? mode : 'copy',
         restoreSaves: restore,
@@ -141,7 +153,8 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
         <div className="import-source-main">
           <div className="import-source-name">{c.name}</div>
           <div className="muted small">
-            {t(KIND[c.kind].label)} · {bytes(c.sizeBytes)} · <code>{c.path}</code>
+            {t(KIND[c.kind].label)}
+            {system ? ` · ${platformName(system)}` : ''} · {bytes(c.sizeBytes)} · <code>{c.path}</code>
           </div>
         </div>
       </div>
@@ -250,6 +263,43 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
                   <option key={x}>{x}</option>
                 ))}
               </select>
+            </Field>
+          )}
+
+          {system && !(useCatalog && c.catalogMatch) && (
+            <Field label={t('Console')}>
+              <select className="native wide" value={system} onChange={(e) => setSystem(e.target.value)}>
+                {[...new Set([...ROM_PLATFORMS, system])].map((p) => (
+                  <option key={p} value={p}>
+                    {platformName(p)}
+                  </option>
+                ))}
+              </select>
+              {plan?.ok ? (
+                <div className="muted small import-runner">
+                  <Gamepad2 size={13} /> {t('Runs through {plugin}', { plugin: t(plan.pluginName) })}
+                </div>
+              ) : (
+                plan && (
+                  <div className="muted small import-runner warn">
+                    <Puzzle size={13} />{' '}
+                    {plan.blocked[0]
+                      ? `${t(plan.blocked[0].pluginName)}: ${plan.blocked[0].message ? t(plan.blocked[0].message) : t('Disabled')}`
+                      : t('No plugin runs {platform} games yet', { platform: platformName(system) })}
+                    {plan.blocked[0] && (
+                      <button
+                        className="link small"
+                        onClick={() => {
+                          closeImport()
+                          navigate({ page: 'plugin', id: plan.blocked[0].pluginId })
+                        }}
+                      >
+                        {t('Set up')}
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
             </Field>
           )}
 
