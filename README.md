@@ -6,6 +6,8 @@ A game launcher and home game library. Connect a catalog by URL or as a local fi
 
 ![Home](docs/screenshots/home-dark.jpg)
 
+**[Installation](#installation)** · **[Add your game](#add-your-game-to-launchplay)** · **[Usage](#usage)** · **[Development](#development)** · **[License](#license)**
+
 ## Installation
 
 ### Download a release
@@ -38,6 +40,21 @@ make dev        # installs dependencies on the first run, then starts the app
 make package    # or build an installer for this OS into dist/
 ```
 
+## Add your game to LaunchPlay
+
+Your game needs no changes: LaunchPlay reads a small description file (the **manifest**) placed next to it. Each step below links to the document with the details.
+
+1. **Describe the game.** Write `meta.yaml` (or `.json`, `.toml`) with the title, poster, art and a build for each system. Start from the [quick start](docs/game-metadata.md#quick-start), or give an LLM the [ready-made prompt](docs/game-metadata.md#a-prompt-for-an-llm) to write it from your repository. All fields: [docs/game-metadata.md](docs/game-metadata.md#fields).
+2. **Publish it.** Put the manifest and art in a folder of your GitHub repository or on any web server; builds can stay on GitHub Releases or a CDN. See [where the manifest lives](docs/game-metadata.md#where-the-manifest-lives).
+3. **Check how it looks.** In LaunchPlay, **Add game → Link to a game or catalog…** and paste the folder link: the preview shows what players will see. See [adding by link](docs/catalogs.md#adding-by-link).
+4. **Translate it.** Titles and Markdown descriptions in several languages: [languages](docs/game-metadata.md#languages), [descriptions in Markdown](docs/game-metadata.md#descriptions-in-markdown).
+5. **Keep players' saves.** List save locations and LaunchPlay backs them up and restores them: [saves](docs/game-metadata.md#saves-saves).
+6. **Run it on other systems.** Windows builds through Wine, console ROMs through RetroArch, installers and setup scripts, launch options: [docs/plugins.md](docs/plugins.md).
+7. **Share it.** Add a **Play on LaunchPlay** badge to your README; it opens the game in the app. See [docs/badges.md](docs/badges.md) and the [badge builder](https://criticmind.ai/launchplay/).
+8. **List it in a catalog.** Add one line to an existing catalog or publish your own, with optional security claims: [docs/catalogs.md](docs/catalogs.md#games).
+
+Before publishing, go through the [checklist](docs/game-metadata.md#checklist).
+
 ## Usage
 
 ### Add games from a catalog
@@ -50,7 +67,7 @@ A catalog is a JSON, YAML or TOML file, online or on your disk, that lists games
 
 Catalogs refresh in the background (hourly, or as the catalog asks; local files as soon as they change) and with **Refresh now**. When a catalog ships a new build of an installed game, the game shows **Update**. Removing a catalog keeps the games already in your library.
 
-The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with generated art; each is a tiny script that writes a save file and shows a message. To publish your own catalog, see [docs/catalogs.md](docs/catalogs.md) for the format and [`catalog/test/catalog.json`](catalog/test/catalog.json) for an example of every feature. To describe your own game (titles and Markdown descriptions in several languages, art, builds, saves), see [docs/game-metadata.md](docs/game-metadata.md); it ends with a prompt you can give an LLM to write the manifest for you.
+The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with generated art; each is a tiny script that writes a save file and shows a message. To publish your own game or catalog, see [Add your game to LaunchPlay](#add-your-game-to-launchplay); [`catalog/test/catalog.json`](catalog/test/catalog.json) is an example catalog with every feature.
 
 ### Open a game from a badge
 
