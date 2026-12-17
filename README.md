@@ -91,7 +91,7 @@ The source format is in [docs/metadata.md](docs/metadata.md).
 
 ### Friends
 
-**Friends → Share library** makes a link (or a `.lpshare` file) with your catalogs and games to send to a friend: only links, never game files or saves, signed with a key that stays on your computer. Your friend opens it with **Open a friend's library** (or pastes it into **Add by link**, or drops the file onto the window) and adds what they like; the games download from their own sources. Direct connections between friends are coming next. Details: [docs/friends.md](docs/friends.md).
+**Friends → Share library** makes a link (or a `.lpshare` file) with your catalogs and games to send to a friend: only links, never game files or saves, signed with a key that stays on your computer. Your friend opens it with **Open a friend's library** (or pastes it into **Add by link**, or drops the file onto the window) and adds what they like; the games download from their own sources. **Copy invite link** and **Add friend** make a friend list, which keeps the last library each friend shared. Direct connections between friends are coming next. Details: [docs/friends.md](docs/friends.md).
 
 ### Settings and where data lives
 

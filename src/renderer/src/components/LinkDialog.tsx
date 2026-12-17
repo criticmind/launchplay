@@ -7,7 +7,7 @@ import { t } from '../i18n'
 import { CatalogPreviewModal, GitHubMark } from '../pages/Catalogs'
 import { useStore } from '../store'
 import { CatalogGameModal } from './CatalogGameModal'
-import { SharedLibraryModal } from './SharedLibrary'
+import { AddFriendDialog, SharedLibraryModal } from './SharedLibrary'
 import { Modal } from './ui'
 
 /** A game of a catalog opened by a link, being looked at before adding it on its own. */
@@ -25,6 +25,12 @@ export function LinkDialog() {
 }
 
 function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void }) {
+  // A friend's invite (launchplay://friend/…) opens Add friend.
+  if (/^launchplay:\/\/friend\//i.test(initialUrl.trim())) return <AddFriendDialog initial={initialUrl.trim()} onClose={onClose} />
+  return <LinkFlowInner initialUrl={initialUrl} onClose={onClose} />
+}
+
+function LinkFlowInner({ initialUrl, onClose }: { initialUrl: string; onClose(): void }) {
   const { navigate, toast } = useStore()
   const [url, setUrl] = useState(initialUrl)
   const [busy, setBusy] = useState(false)
@@ -33,6 +39,7 @@ function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void
   const [picked, setPicked] = useState<Picked | null>(null)
   const [sources, setSources] = useState<CatalogSource[]>([])
   const [shared, setShared] = useState<SharedLibrary | null>(null)
+  const [invite, setInvite] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
   const open = useCallback(async (link: string) => {
@@ -41,6 +48,10 @@ function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void
     setError(null)
     try {
       // A friend's library share (its link or .lpshare file) opens the friend's library.
+      if (/^launchplay:\/\/friend\//i.test(link.trim())) {
+        setInvite(link.trim())
+        return
+      }
       if (isShareText(link) || isShareFile(link)) {
         setShared(await api.openShare(link))
         return
@@ -64,6 +75,7 @@ function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void
   const back = useCallback(() => setTarget(null), [])
   const closePicked = useCallback(() => setPicked(null), [])
 
+  if (invite) return <AddFriendDialog initial={invite} onClose={onClose} />
   if (shared) return <SharedLibraryModal library={shared} onClose={onClose} />
 
   if (target?.kind === 'game')

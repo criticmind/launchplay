@@ -1,5 +1,5 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
-import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame } from '../types'
+import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, Friend, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame } from '../types'
 import { detectKind, parseName, slugify } from '../naming'
 import { resolveRun, type PluginInfo } from '../plugins'
 import { applyPatch, resolveConfig } from '../settings-schema'
@@ -32,6 +32,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   // The mock answers metadata searches itself (mockMetadata); give the plugin a source to show.
   settings.plugins[METADATA_PLUGIN_ID] = { enabled: true, config: { sources: [MOCK_METADATA_SOURCE] } }
   let catalogs: CatalogSource[] = structuredClone(CATALOG_SOURCES)
+  let friends: Friend[] = structuredClone(FRIENDS)
   const listeners = new Set<(e: ApiEvent) => void>()
   let openLinkTaken = false
   const timers = new Map<string, ReturnType<typeof setInterval>>()
@@ -530,10 +531,43 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     async openShare(input) {
       await delay(200)
       const share = await decodeShareText(input)
-      return { share, verified: !!share.signature }
+      return { share, verified: !!share.signature, friend: friends.some((f) => f.peerId === share.from.peerId) }
     },
     async listFriends() {
-      return structuredClone(FRIENDS)
+      return structuredClone(friends)
+    },
+    async getInvite() {
+      const me = mockIdentity(settings.social.displayName)
+      return `launchplay://friend/${me.peerId}?name=${encodeURIComponent(me.displayName)}`
+    },
+    async addFriend(invite, name) {
+      const m = invite.trim().match(/^(?:launchplay:\/\/friend\/)?([ybndrfg8ejkmcpqxot1uwisza345h769]{52})\/?(?:\?name=([^&]*))?/i)
+      if (!m) throw new Error('Paste the invite link your friend sent, or their id')
+      const peerId = m[1].toLowerCase()
+      const existing = friends.find((f) => f.peerId === peerId)
+      if (existing) return structuredClone(existing)
+      const f = { peerId, displayName: (m[2] && decodeURIComponent(m[2])) || name || peerId.slice(0, 4), addedAt: new Date().toISOString(), online: false }
+      friends.push(f)
+      emit({ type: 'friends-changed' })
+      return structuredClone(f)
+    },
+    async renameFriend(peerId, name) {
+      const f = friends.find((x) => x.peerId === peerId)
+      if (!f) throw new Error('Not in your friends')
+      if (name?.trim()) f.displayName = name.trim()
+      emit({ type: 'friends-changed' })
+      return structuredClone(f)
+    },
+    async removeFriend(peerId) {
+      friends = friends.filter((f) => f.peerId !== peerId)
+      emit({ type: 'friends-changed' })
+    },
+    async friendLibrary(peerId) {
+      const f = friends.find((x) => x.peerId === peerId)
+      if (!f?.libraryAt) return null
+      const games: SharedGame[] = [...manifests.values()].slice(0, f.libraryGames ?? 3).map((m) => ({ link: { url: catalogs[0]?.url ?? 'https://example.com/catalog.json', gameId: m.id }, title: m.title, poster: m.media.poster, genres: m.genres }))
+      const share: LibraryShare = { schema: SHARE_SCHEMA, from: { peerId, displayName: f.displayName }, createdAt: f.libraryAt, catalogs: catalogs.filter((c) => c.kind === 'remote').slice(0, 1).map((c) => ({ url: c.url, name: c.name })), games, signature: 'mock' }
+      return { share, verified: true, friend: true }
     },
 
     async platform() {

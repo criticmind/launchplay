@@ -11,6 +11,7 @@ import { detectKind, parseName, slugify } from '../../shared/naming'
 import type { AppSettings, CatalogEntry, CatalogGamePreview, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
 import { decodeShareText, encodeShareLink, isShareText, peerColor, publicLink, publicUrl, SHARE_SCHEMA } from '../../shared/share'
 import { Peers, verifyShare, type SecretBox } from './peers'
+import { FriendList, inviteLink, parseInvite } from './friends'
 import { Catalogs, type ResolvedManifest } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
 import { detectLink, linkEntry } from './links'
@@ -93,6 +94,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const listeners = new Set<(e: ApiEvent) => void>()
   let settings: StoredSettings
   const peers = new Peers(storage, opts.secretBox)
+  const friends = new FriendList(storage)
+  /** Verified shares opened in this session, by sender: kept as the library of a friend added afterwards. */
+  const openedShares = new Map<string, LibraryShare>()
 
   const plugins = new PluginRegistry({
     storage,
@@ -152,6 +156,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   async function load() {
     settings = await loadSettings(storage, dirs.home)
     await catalogs.load()
+    await friends.load()
     await plugins.load()
     // Directories are the source of truth; library.json only keeps the order.
     const index = (await storage.readJson<LibraryIndex>(storage.path('library.json'))) ?? []
@@ -395,7 +400,22 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       text = await readFile(path, 'utf8')
     }
     const share = await decodeShareText(text)
-    return { share, verified: verifyShare(share) }
+    const verified = verifyShare(share)
+    if (verified) {
+      openedShares.set(share.from.peerId, share)
+      if (await friends.saveLibrary(share)) emit({ type: 'friends-changed' })
+    }
+    return { share, verified, friend: friends.has(share.from.peerId) }
+  }
+
+  async function addFriend(invite: string, name?: string) {
+    const { peerId, name: invited } = parseInvite(invite)
+    const me = await peers.identity()
+    const share = openedShares.get(peerId)
+    await friends.add(peerId, invited ?? name ?? share?.from.displayName ?? '', me.peerId)
+    if (share) await friends.saveLibrary(share)
+    emit({ type: 'friends-changed' })
+    return (await friends.get(peerId))!
   }
 
   /* ───────────── Install queue ───────────── */
@@ -1163,8 +1183,24 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return null // handled by the Electron main process
     },
     openShare,
-    async listFriends() {
-      return []
+    listFriends: () => friends.list(),
+    async getInvite() {
+      const me = await identity()
+      return inviteLink(me.peerId, me.displayName)
+    },
+    addFriend,
+    async renameFriend(peerId, name) {
+      await friends.rename(peerId, name)
+      emit({ type: 'friends-changed' })
+      return (await friends.get(peerId))!
+    },
+    async removeFriend(peerId) {
+      await friends.remove(peerId)
+      emit({ type: 'friends-changed' })
+    },
+    async friendLibrary(peerId) {
+      const share = await friends.library(peerId)
+      return share ? { share, verified: verifyShare(share), friend: true } : null
     },
     async platform() {
       return opts.platform

@@ -32,6 +32,14 @@ describe('deep links', () => {
     expect(isRemoteLink('x'.repeat(3000))).toBe(false)
   })
 
+  it('passes friends\' shares and invites on whole', () => {
+    const id = 'y'.repeat(52)
+    expect(parseDeepLink('launchplay://share/abc_DEF-123')).toBe('launchplay://share/abc_DEF-123')
+    expect(parseDeepLink(`launchplay://friend/${id}?name=Anna`)).toBe(`launchplay://friend/${id}?name=Anna`)
+    expect(parseDeepLink('launchplay://friend/short')).toBeNull()
+    expect(parseDeepLink('launchplay://share/a b')).toBeNull()
+  })
+
   it('finds the link among command line arguments', () => {
     expect(deepLinkInArgs(['/opt/LaunchPlay', '--no-sandbox', 'launchplay://open?url=o%2Fr'])).toBe('launchplay://open?url=o%2Fr')
     expect(deepLinkInArgs(['/opt/LaunchPlay'])).toBeNull()

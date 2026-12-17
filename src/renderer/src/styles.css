@@ -2082,6 +2082,25 @@ input.native[type='number'] {
 .me-id:hover {
   color: #fff;
 }
+.me-invite {
+  margin-left: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.friend .peer {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.shared-actions {
+  margin-top: 12px;
+}
+.shared-hero .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
 .friends-empty {
   display: flex;
   flex-direction: column;

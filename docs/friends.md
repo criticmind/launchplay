@@ -2,7 +2,7 @@
 
 Friends share their libraries with each other without a server of ours. What travels between launchers is only **links**: to catalogs and to games in catalogs or at their own addresses. Game files and save files are never sent; a friend's game downloads from its own source, exactly as if it were added from a catalog or by link.
 
-Status: sharing a library as a link or a file works. Direct connections between friends (Hyperswarm / HyperDHT, plus mDNS on the local network) and the friend list are the next stages.
+Status: sharing a library as a link or a file and the friend list work. Direct connections between friends (Hyperswarm / HyperDHT, plus mDNS on the local network) are the next stage.
 
 ## Identity
 
@@ -11,6 +11,22 @@ Each launcher has an ed25519 key pair, made the first time it is needed and kept
 Where the OS has a keychain, the private key is stored encrypted with it (Electron `safeStorage`: Keychain on macOS, DPAPI on Windows, the Secret Service or KWallet on Linux). On Linux without a keyring it is stored as is, and the file says so (`"protected": false`). If the key cannot be decrypted (the keychain was reset), the launcher refuses to make a new one silently, since that would change its id for every friend.
 
 The name shown to friends is **Settings → Friends → Name shown to friends**, or the OS user name when it is empty. The avatar color is picked from the peer id, so a friend looks the same on every machine.
+
+## Friend list
+
+A friend is a peer id this launcher trusts. **Friends → Copy invite link** gives
+
+```
+launchplay://friend/<peerId>?name=<name>
+```
+
+and **Add friend** takes such a link or a bare id (the name is then asked for). A library share opened from someone who is not a friend yet has **Add to friends**. Direct connections (next stage) are made only between two launchers that have added each other.
+
+The list is `peers/friends.json`: peer id, the name the friend gives themselves (updated from their shares and, later, connections), an optional name given here (**Rename…**; only this user sees it), when they were added and last heard from. The last library each friend shared, once its signature checks out, is kept in `peers/libraries/<peerId>.json` and opens with **Library** on the friend's row; an older share never replaces a newer one. Removing a friend removes that file too; games added from it stay in the library.
+
+## Links that open the app
+
+`launchplay://share/…` and `launchplay://friend/…` open LaunchPlay like the `launchplay://open?url=…` links of [badges.md](badges.md): a share opens the friend's library, an invite opens **Add friend** filled in. Nothing is added until the user confirms. Both can also be pasted into **Add by link**.
 
 ## Library share (`launchplay.share/v1`)
 
@@ -51,5 +67,6 @@ Both open with **Friends → Open a friend's library**, the **Add by link** dial
 
 - `src/shared/share.ts`: peer id encoding, canonical JSON, link encoding, `publicUrl` (secret stripping), `parseShare`.
 - `src/main/backend/peers.ts`: the key pair, signing and `verifyShare`.
+- `src/main/backend/friends.ts`: the friend list, invites and kept libraries.
 - `src/main/backend/disk.ts`: `getIdentity`, `createShare`, `openShare`; `saveShareFile` is the native save dialog in `src/main/index.ts`.
 - `src/renderer/src/components/SharedLibrary.tsx`: share dialog, open dialog, friend's library view.

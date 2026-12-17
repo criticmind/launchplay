@@ -45,7 +45,9 @@ LaunchPlay/
 │   └── <pluginId>/                # a plugin's own files, e.g. launchplay.wine/prefixes/<gameId>
 ├── downloads/                     # temporary archives, removed after extraction
 └── peers/
-    └── identity.json              # this launcher's ed25519 key (friends.md); the private key is encrypted with the OS keychain
+    ├── identity.json              # this launcher's ed25519 key (friends.md); the private key is encrypted with the OS keychain
+    ├── friends.json               # friend list: peer ids, names, when added and last heard from
+    └── libraries/<peerId>.json    # the last library each friend shared (launchplay.share/v1)
 ```
 
 ## Library folder (`settings.libraryPath`)
@@ -150,4 +152,4 @@ The list lives in [`src/shared/genres.ts`](../src/shared/genres.ts); a new stand
 
 ## Friends
 
-Friends exchange only **links** (catalogs and games), never game files or saves: see [friends.md](friends.md). The launcher's key lives in `peers/`; the friend list will join it.
+Friends exchange only **links** (catalogs and games), never game files or saves: see [friends.md](friends.md). The launcher's key, the friend list and the libraries friends shared live in `peers/`.

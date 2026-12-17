@@ -126,6 +126,16 @@ export interface LaunchPlayApi {
   /** Opens a share from its link, its JSON text or a .lpshare file path, and checks its signature. */
   openShare(input: string): Promise<SharedLibrary>
   listFriends(): Promise<Friend[]>
+  /** launchplay://friend/<peerId>?name=…: what a friend pastes into Add friend. */
+  getInvite(): Promise<string>
+  /** Adds a friend by their invite link or id. `name` is used when the invite has none. */
+  addFriend(invite: string, name?: string): Promise<Friend>
+  /** Gives a friend another name here; null goes back to their own. */
+  renameFriend(peerId: string, name: string | null): Promise<Friend>
+  /** Removes a friend and the library they shared. */
+  removeFriend(peerId: string): Promise<void>
+  /** The last library the friend shared, kept on this computer. */
+  friendLibrary(peerId: string): Promise<SharedLibrary | null>
 
   // Environment
   platform(): Promise<NodeJS.Platform | 'web'>
@@ -156,6 +166,8 @@ export type ApiEvent =
   | { type: 'update-changed'; update: UpdateStatus }
   /** LaunchPlay was asked to open a game or catalog link from a web page or badge (launchplay://). */
   | { type: 'open-link'; url: string }
+  /** Friends were added, removed or renamed, shared a library, came online or went offline. */
+  | { type: 'friends-changed' }
 
 /** Methods served by the app updater in main (src/main/updater.ts), not by the library backend. */
 export const UPDATER_METHODS = ['getUpdateStatus', 'checkForUpdates', 'installUpdate'] as const
