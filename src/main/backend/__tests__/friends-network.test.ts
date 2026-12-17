@@ -36,7 +36,7 @@ describe('friends: direct connections', () => {
       })
       cleanup.push(() => b.close())
       await b.ready
-      await b.updateSettings({ social: { displayName: name, shareLibraryWithFriends: false, directConnections: true, localNetwork: false } })
+      await b.updateSettings({ social: { displayName: name, showLibrary: true, showNowPlaying: false, directConnections: true, localNetwork: false } })
       return b
     }
     const anna = await backend('Anna')
@@ -57,8 +57,18 @@ describe('friends: direct connections', () => {
     expect((await anna.listFriends())[0]).toMatchObject({ peerId: borisId, displayName: 'Boris', online: true })
     expect((await anna.listFriends())[0].awaiting).toBeUndefined()
 
+    // Connected friends get each other's library, and a library that stops being shared is dropped.
+    await until(async () => (await anna.friendLibrary(borisId)) !== null && (await boris.friendLibrary(annaId)) !== null)
+    expect((await anna.friendLibrary(borisId))?.verified).toBe(true)
+    await boris.updateSettings({ social: { displayName: 'Boris', showLibrary: false, showNowPlaying: false, directConnections: true, localNetwork: false } })
+    await until(async () => (await anna.friendLibrary(borisId)) === null)
+
+    // A new name reaches friends.
+    await boris.updateSettings({ social: { displayName: 'Борис', showLibrary: false, showNowPlaying: false, directConnections: true, localNetwork: false } })
+    await until(async () => (await anna.listFriends())[0]?.displayName === 'Борис')
+
     // Turning direct connections off takes Boris offline for Anna.
-    await boris.updateSettings({ social: { displayName: 'Boris', shareLibraryWithFriends: false, directConnections: false, localNetwork: false } })
+    await boris.updateSettings({ social: { displayName: 'Борис', showLibrary: false, showNowPlaying: false, directConnections: false, localNetwork: false } })
     await until(async () => (await anna.listFriends())[0]?.online === false)
   })
 })

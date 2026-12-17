@@ -600,4 +600,8 @@ export const vi: Dict = {
   "Not connected yet": "Chưa kết nối",
   "Only links to catalogs and games are shared with friends, never game files or saves.": "Chỉ liên kết đến danh mục và trò chơi được chia sẻ với bạn bè, không bao giờ có tệp trò chơi hay bản lưu.",
   "Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.": "Qua internet bằng HyperDHT, không qua máy chủ của chúng tôi. Bạn bè đã kết nối sẽ thấy địa chỉ IP của bạn.",
+  "Playing {title}": "Đang chơi {title}",
+  "Show my library to friends": "Cho bạn bè xem thư viện của tôi",
+  "Show friends what I am playing": "Cho bạn bè thấy tôi đang chơi gì",
+  "Connected friends get links to your catalogs and games, and their updates": "Bạn bè đã kết nối nhận liên kết đến danh mục, trò chơi của bạn và các cập nhật",
 }

@@ -483,8 +483,10 @@ export interface AppSettings {
   social: {
     /** Name friends see; the OS user name when empty. */
     displayName: string
-    /** Friends can look at the library (its links) over a direct connection. */
-    shareLibraryWithFriends: boolean
+    /** Connected friends get the library (its links) and its updates. */
+    showLibrary: boolean
+    /** Connected friends see which game is running. Off by default. */
+    showNowPlaying: boolean
     /** Connect to friends directly over the internet (HyperDHT). */
     directConnections: boolean
     /** Also find friends on the local network (mDNS). */
@@ -518,7 +520,7 @@ export interface Friend extends PeerIdentity {
   online: boolean
   lastSeenAt?: ISODate
   /** What the friend plays now, when they let friends see it. */
-  nowPlaying?: GameId
+  nowPlaying?: { id: GameId; title: string }
   /** When the last library they shared was made, and how many games it has. */
   libraryAt?: ISODate
   libraryGames?: number

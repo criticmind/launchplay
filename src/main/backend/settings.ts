@@ -20,7 +20,7 @@ export function defaultSettings(storage: Storage, home: string): StoredSettings 
     launch: { minimizeOnLaunch: true, closeToTray: false, startAtLogin: false },
     downloads: { maxConcurrent: 2, limitKbps: null },
     updates: { autoCheck: true, prerelease: false },
-    social: { displayName: '', shareLibraryWithFriends: false, directConnections: true, localNetwork: true },
+    social: { displayName: '', showLibrary: true, showNowPlaying: false, directConnections: true, localNetwork: true },
     plugins: {}
   }
 }
@@ -40,7 +40,8 @@ export async function loadSettings(storage: Storage, home: string): Promise<Stor
     launch: { ...d.launch, ...s.launch },
     downloads: { ...d.downloads, ...s.downloads },
     updates: { ...d.updates, ...s.updates },
-    social: { ...d.social, ...s.social },
+    // shareLibraryWithFriends was a placeholder before friends worked: it is dropped, showLibrary replaces it.
+    social: (({ shareLibraryWithFriends: _old, ...rest }) => ({ ...d.social, ...rest }))({ ...s.social } as StoredSettings['social'] & { shareLibraryWithFriends?: boolean }),
     plugins: s.plugins && typeof s.plugins === 'object' ? s.plugins : {}
   }
 }

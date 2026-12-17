@@ -600,4 +600,8 @@ export const ja: Dict = {
   "Not connected yet": "まだ接続していません",
   "Only links to catalogs and games are shared with friends, never game files or saves.": "友達と共有されるのはカタログとゲームへのリンクだけで、ゲームファイルやセーブデータは含まれません。",
   "Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.": "HyperDHT を通じてインターネット経由で接続します。私たちのサーバーは使いません。接続した友達にはあなたの IP アドレスが見えます。",
+  "Playing {title}": "{title} をプレイ中",
+  "Show my library to friends": "自分のライブラリをフレンドに表示",
+  "Show friends what I am playing": "プレイ中のゲームを友達に表示",
+  "Connected friends get links to your catalogs and games, and their updates": "接続中の友達にカタログとゲームへのリンクと、その更新が届きます",
 }

@@ -600,4 +600,8 @@ export const ru: Dict = {
   "Not connected yet": "Ещё не подключались",
   "Only links to catalogs and games are shared with friends, never game files or saves.": "Друзьям передаются только ссылки на каталоги и игры, без файлов игр и сохранений.",
   "Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.": "Через интернет по сети HyperDHT, без наших серверов. Друзья, с которыми вы соединены, видят ваш IP-адрес.",
+  "Playing {title}": "Играет в {title}",
+  "Show my library to friends": "Показывать мою библиотеку друзьям",
+  "Show friends what I am playing": "Показывать друзьям, во что я играю",
+  "Connected friends get links to your catalogs and games, and their updates": "Подключённые друзья получают ссылки на ваши каталоги и игры и их обновления",
 }

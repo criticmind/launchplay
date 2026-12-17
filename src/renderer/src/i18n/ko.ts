@@ -600,4 +600,8 @@ export const ko: Dict = {
   "Not connected yet": "아직 연결되지 않음",
   "Only links to catalogs and games are shared with friends, never game files or saves.": "친구와는 카탈로그와 게임 링크만 공유하며, 게임 파일이나 저장 데이터는 공유하지 않습니다.",
   "Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.": "HyperDHT를 통해 인터넷으로 연결하며 자체 서버는 쓰지 않습니다. 연결된 친구는 내 IP 주소를 볼 수 있습니다.",
+  "Playing {title}": "{title} 플레이 중",
+  "Show my library to friends": "친구에게 내 라이브러리 표시",
+  "Show friends what I am playing": "내가 플레이 중인 게임을 친구에게 표시",
+  "Connected friends get links to your catalogs and games, and their updates": "연결된 친구는 내 카탈로그와 게임 링크, 그리고 변경 사항을 받습니다",
 }

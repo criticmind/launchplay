@@ -2,7 +2,7 @@
 
 Friends share their libraries with each other without a server of ours. What travels between launchers is only **links**: to catalogs and to games in catalogs or at their own addresses. Game files and save files are never sent; a friend's game downloads from its own source, exactly as if it were added from a catalog or by link.
 
-Status: sharing a library as a link or a file, the friend list and direct connections (online status, friend requests) work. Exchanging libraries and "now playing" over the connection is the next stage.
+Status: everything described here works: sharing a library as a link or a file, the friend list, direct connections with friend requests and online status, live library exchange and "now playing".
 
 ## Identity
 
@@ -40,12 +40,16 @@ Friends who are not connected are dialed every 30 seconds at first, backing off 
 | Message | Meaning |
 | --- | --- |
 | `{"t":"hello","v":1,"name":"Anna","friend":true}` | First message on every connection |
-| `{"t":"presence","playing":"<gameId>"\|null}` | What the sender plays now (next stage) |
-| `{"t":"library-request"}` / `{"t":"library","share":{…}\|null}` | Library exchange (next stage) |
+| `{"t":"presence","playing":{"id":"<gameId>","title":"…"}\|null}` | What the sender plays now; sent on connect and whenever it changes, `null` when nothing runs or the sender does not show it |
+| `{"t":"library-request"}` | Asks for the receiver's library; each side sends it on connect |
+| `{"t":"library","share":{…}\|null}` | The sender's library (a signed `launchplay.share/v1`), in answer to a request and again a few seconds after the library or the connected catalogs change; `null` when the sender does not show it, and the receiver then drops the kept copy |
+| `{"t":"name","name":"…"}` | The sender changed their name |
+
+A library that arrives this way is kept only if it is signed by the friend it came from and is newer than the kept one.
 
 When both sides dial at once, both keep the connection opened by the smaller peer id; a new connection from the same side replaces a stale one.
 
-**Settings → Friends**: **Connect to friends directly** (on by default; off stops the DHT and mDNS entirely) and **Find friends on the local network** (on by default). `LAUNCHPLAY_P2P=0` turns the network off for a run; `LAUNCHPLAY_DHT_BOOTSTRAP=host:port,…` uses other bootstrap nodes (a private or test DHT, e.g. `hyperdht/testnet`).
+**Settings → Friends**: **Show my library to friends** (on by default: connected friends get its links and updates), **Show friends what I am playing** (off by default), **Connect to friends directly** (on by default; off stops the DHT and mDNS entirely) and **Find friends on the local network** (on by default). `LAUNCHPLAY_P2P=0` turns the network off for a run; `LAUNCHPLAY_DHT_BOOTSTRAP=host:port,…` uses other bootstrap nodes (a private or test DHT, e.g. `hyperdht/testnet`).
 
 ## Links that open the app
 

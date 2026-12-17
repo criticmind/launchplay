@@ -600,4 +600,8 @@ export const es: Dict = {
   "Not connected yet": "Aún sin conexión",
   "Only links to catalogs and games are shared with friends, never game files or saves.": "Con los amigos solo se comparten enlaces a catálogos y juegos, nunca archivos de juegos ni partidas.",
   "Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.": "Por internet mediante HyperDHT, sin servidores nuestros. Los amigos con los que te conectas ven tu dirección IP.",
+  "Playing {title}": "Jugando a {title}",
+  "Show my library to friends": "Mostrar mi biblioteca a mis amigos",
+  "Show friends what I am playing": "Mostrar a mis amigos a qué juego",
+  "Connected friends get links to your catalogs and games, and their updates": "Los amigos conectados reciben enlaces a tus catálogos y juegos, y sus actualizaciones",
 }

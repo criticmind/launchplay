@@ -9,7 +9,9 @@ export type WireMessage =
   /** First message on every connection. `friend`: the sender has the receiver in their friend list. */
   | { t: 'hello'; v: 1; name: string; friend: boolean }
   /** What the sender plays now (null: nothing, or they do not show it). */
-  | { t: 'presence'; playing: GameId | null }
+  | { t: 'presence'; playing: { id: GameId; title: string } | null }
+  /** The sender's name changed. */
+  | { t: 'name'; name: string }
   /** Asks for the sender's library. */
   | { t: 'library-request' }
   /** The sender's library, signed; `null` when they do not share it. */
