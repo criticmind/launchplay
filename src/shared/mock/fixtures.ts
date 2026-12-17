@@ -4,6 +4,7 @@ import type {
   Catalog,
   CatalogSource,
   Friend,
+  FriendRequest,
   GameBuild,
   GameManifest,
   GameState,
@@ -531,10 +532,12 @@ export const SAVE_BACKUPS: SaveBackup[] = [
 const mockPeer = (seed: number) => z32encode(Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + seed * 29) & 255))
 
 export const FRIENDS: Friend[] = [
-  { peerId: mockPeer(1), displayName: 'Anna', addedAt: ago(60 * 24 * 60), online: false, lastSeenAt: ago(60 * 3), libraryAt: ago(60 * 5), libraryGames: 3 },
-  { peerId: mockPeer(2), displayName: 'Mike', addedAt: ago(60 * 24 * 30), online: false, lastSeenAt: ago(60 * 24 * 2) },
+  { peerId: mockPeer(1), displayName: 'Anna', addedAt: ago(60 * 24 * 60), online: true, lastSeenAt: ago(0), libraryAt: ago(60 * 5), libraryGames: 3 },
+  { peerId: mockPeer(2), displayName: 'Mike', addedAt: ago(60 * 24 * 30), online: false, lastSeenAt: ago(60 * 24 * 2), awaiting: true },
   { peerId: mockPeer(3), displayName: 'Alex', addedAt: ago(60 * 24 * 10), online: false }
 ]
+
+export const FRIEND_REQUESTS: FriendRequest[] = [{ peerId: mockPeer(4), displayName: 'Kate', at: ago(12) }]
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
@@ -561,9 +564,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
     autoCheck: true,
     prerelease: false
   },
-  social: {
-    displayName: 'Dmitry',
-    shareLibraryWithFriends: false
-  },
+  social: { displayName: 'Dmitry', shareLibraryWithFriends: false, directConnections: true, localNetwork: true },
   plugins: {}
 }

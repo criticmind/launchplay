@@ -485,6 +485,10 @@ export interface AppSettings {
     displayName: string
     /** Friends can look at the library (its links) over a direct connection. */
     shareLibraryWithFriends: boolean
+    /** Connect to friends directly over the internet (HyperDHT). */
+    directConnections: boolean
+    /** Also find friends on the local network (mDNS). */
+    localNetwork: boolean
   }
   /**
    * Every installed plugin's state and options, keyed by plugin id. This is the global
@@ -518,6 +522,13 @@ export interface Friend extends PeerIdentity {
   /** When the last library they shared was made, and how many games it has. */
   libraryAt?: ISODate
   libraryGames?: number
+  /** They answered, but have not added this launcher to their friends yet. */
+  awaiting?: boolean
+}
+
+/** Someone who added this launcher as a friend, connected, and waits to be added back. */
+export interface FriendRequest extends PeerIdentity {
+  at: ISODate
 }
 
 /**

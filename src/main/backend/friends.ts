@@ -64,6 +64,10 @@ export class FriendList {
     await this.storage.writeJson(this.file, { friends: this.friends })
   }
 
+  ids(): string[] {
+    return this.friends.map((f) => f.peerId)
+  }
+
   has(peerId: string) {
     return this.friends.some((f) => f.peerId === peerId)
   }

@@ -20,7 +20,7 @@ export function defaultSettings(storage: Storage, home: string): StoredSettings 
     launch: { minimizeOnLaunch: true, closeToTray: false, startAtLogin: false },
     downloads: { maxConcurrent: 2, limitKbps: null },
     updates: { autoCheck: true, prerelease: false },
-    social: { displayName: '', shareLibraryWithFriends: false },
+    social: { displayName: '', shareLibraryWithFriends: false, directConnections: true, localNetwork: true },
     plugins: {}
   }
 }

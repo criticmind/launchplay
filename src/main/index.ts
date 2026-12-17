@@ -29,6 +29,11 @@ if (!isPrimary) app.quit()
 
 registerMediaScheme()
 
+function dhtOptions(bootstrap?: string) {
+  const nodes = (bootstrap ?? '').split(',').map((s) => s.trim().match(/^(.+):(\d+)$/)).filter((m) => !!m)
+  return nodes.length ? { bootstrap: nodes.map((m) => ({ host: m[1], port: Number(m[2]) })) } : undefined
+}
+
 /** Native dialogs are shown by main, so their few strings are translated here. */
 const DIALOG_TEXT: Record<UiLanguage, { addGame: string; gamesAndArchives: string; allFiles: string; saveShare: string; libraryShare: string }> = {
   en: { addGame: 'Add game', gamesAndArchives: 'Games and archives', allFiles: 'All files', saveShare: 'Save library share', libraryShare: 'LaunchPlay library share' },
@@ -74,6 +79,9 @@ const backend: BackendApi & Partial<LaunchPlayApi> & { ready?: Promise<void> } =
         await app.whenReady()
         return net.fetch(url, init)
       },
+      // Direct connections to friends over HyperDHT and mDNS (docs/friends.md); LAUNCHPLAY_P2P=0 turns them off,
+      // LAUNCHPLAY_DHT_BOOTSTRAP=host:port,… uses other bootstrap nodes (a private or test DHT).
+      p2p: process.env.LAUNCHPLAY_P2P === '0' ? undefined : { dht: dhtOptions(process.env.LAUNCHPLAY_DHT_BOOTSTRAP) },
       // The launcher's private key is kept encrypted with the OS keychain where there is one.
       secretBox: {
         // On Linux without a keyring safeStorage falls back to a fixed key: no better than plain text.

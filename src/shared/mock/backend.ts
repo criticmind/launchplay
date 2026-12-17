@@ -1,5 +1,5 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
-import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, Friend, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame } from '../types'
+import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, Friend, FriendRequest, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame } from '../types'
 import { detectKind, parseName, slugify } from '../naming'
 import { resolveRun, type PluginInfo } from '../plugins'
 import { applyPatch, resolveConfig } from '../settings-schema'
@@ -12,7 +12,7 @@ import { importRecord } from '../library'
 import { romPlatformByName } from '../roms'
 import { parseDeepLink } from '../deeplink'
 import { decodeShareText, encodeShareLink, peerColor, SHARE_SCHEMA, z32encode } from '../share'
-import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
+import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIEND_REQUESTS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
 
 /**
  * In-memory backend with simulated installs. Implements the same API the real
@@ -33,6 +33,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   settings.plugins[METADATA_PLUGIN_ID] = { enabled: true, config: { sources: [MOCK_METADATA_SOURCE] } }
   let catalogs: CatalogSource[] = structuredClone(CATALOG_SOURCES)
   let friends: Friend[] = structuredClone(FRIENDS)
+  let requests: FriendRequest[] = structuredClone(FRIEND_REQUESTS)
   const listeners = new Set<(e: ApiEvent) => void>()
   let openLinkTaken = false
   const timers = new Map<string, ReturnType<typeof setInterval>>()
@@ -535,6 +536,19 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
     },
     async listFriends() {
       return structuredClone(friends)
+    },
+    async listFriendRequests() {
+      return structuredClone(requests)
+    },
+    async acceptFriendRequest(peerId) {
+      const r = requests.find((x) => x.peerId === peerId)
+      if (!r) throw new Error('This friend request is gone')
+      requests = requests.filter((x) => x !== r)
+      return api.addFriend(peerId, r.displayName)
+    },
+    async declineFriendRequest(peerId) {
+      requests = requests.filter((x) => x.peerId !== peerId)
+      emit({ type: 'friends-changed' })
     },
     async getInvite() {
       const me = mockIdentity(settings.social.displayName)

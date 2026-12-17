@@ -9,6 +9,8 @@ files:
   - out/**
   - package.json
   - LICENSE
+  # Native prebuilds of the friend network for systems LaunchPlay does not run on.
+  - '!node_modules/*/prebuilds/{android,ios}*/**'
 asarUnpack: []
 # launchplay://open?url=… links from web pages and README badges (docs/badges.md).
 # macOS reads the scheme from Info.plist; Windows and Linux are registered by the app at start.
