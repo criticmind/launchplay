@@ -27,8 +27,6 @@ Builds are not signed yet, so the first launch needs one extra step:
 
 Once installed, LaunchPlay finds new releases by itself: the sidebar shows **New version X.Y.Z**, and **Update now** on that page downloads, checks and installs it, then restarts the app. The macOS `.dmg`/`.zip`, the Windows installer and the AppImage update this way; the Linux `.tar.gz` and a copy run from source get a **Download from GitHub** link instead. See [docs/updates.md](docs/updates.md).
 
-> While the repository is private, the Releases page and update checks need access to it: set `LAUNCHPLAY_UPDATE_TOKEN` to a GitHub token that can read the repository, or build from source.
-
 ### Build from source
 
 Requires [Node.js](https://nodejs.org) 22.13 or newer (pinned in `.nvmrc`; with nvm: `nvm install && nvm use`), `git` and `make`.
