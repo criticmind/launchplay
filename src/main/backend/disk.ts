@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -8,14 +8,14 @@ import { applyMetadata as mergeMetadata, METADATA_FIELDS, type MetadataCandidate
 import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { detectKind, parseName, slugify } from '../../shared/naming'
-import type { AppSettings, CatalogEntry, CatalogGamePreview, Friend, FriendRequest, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
+import type { AppSettings, CatalogEntry, CatalogGamePreview, Friend, FriendRequest, GameBuild, GameLink, GameUpdateCheck, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
 import { decodeShareText, encodeShareLink, isShareText, parseShare, peerColor, publicLink, publicUrl, SHARE_SCHEMA } from '../../shared/share'
 import { Peers, verifyShare, type SecretBox } from './peers'
 import { FriendList, inviteLink, parseInvite } from './friends'
 import { FriendNetwork, type NetworkOptions } from '../p2p/network'
 import type { WireMessage } from '../p2p/wire'
 import { Catalogs, type ResolvedManifest } from './catalogs'
-import { copyInto, findExecutables, pathSize } from './fsutil'
+import { copyInto, findExecutables, pathExists, pathSize } from './fsutil'
 import { detectLink, linkEntry } from './links'
 import { buildFormat, formatFor, installBuild } from './installer'
 import { canStayInPlace, importRecord, migrateImportedFrom } from '../../shared/library'
@@ -76,6 +76,15 @@ export type DiskBackend = BackendApi & {
   close(): void
 }
 
+/** A queued install; `update` when an installed game is brought to the manifest's version. */
+interface InstallJobSpec {
+  build: GameBuild
+  pluginId: string
+  previous: GameState['install']
+  restoreSaves: boolean
+  update?: boolean
+}
+
 /** Index of the library: insertion order and fast startup (library.json). */
 type LibraryIndex = { id: string; addedAt: string }[]
 
@@ -96,7 +105,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const pendingAdds = new Map<string, Promise<LibraryGame>>()
   const running = new Map<string, RunningGame>()
   const installQueue: string[] = []
-  const queued = new Map<string, { build: GameBuild; pluginId: string; previous: GameState['install']; restoreSaves: boolean }>()
+  const queued = new Map<string, InstallJobSpec>()
   const activeInstalls = new Set<string>()
   const listeners = new Set<(e: ApiEvent) => void>()
   let settings: StoredSettings
@@ -178,6 +187,22 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     }
   }
 
+  /** Where the install state before an update is kept while the update runs, so a quit cannot lose the game. */
+  const previousInstallPath = (id: string) => join(storage.gameDir(id), 'install.previous.json')
+
+  /** The state before an update that did not finish (the app quit), with the old folder put back. */
+  async function interruptedUpdate(id: string): Promise<GameState['install'] | null> {
+    const previous = await storage.readJson<GameState['install']>(previousInstallPath(id))
+    if (!previous || (previous.kind !== 'installed' && previous.kind !== 'update-available')) return null
+    const aside = `${join(settings.libraryPath, safeSegment(id))}.previous`
+    if (await pathExists(aside)) {
+      await rm(previous.path, { recursive: true, force: true })
+      await rename(aside, previous.path)
+    }
+    await storage.remove(previousInstallPath(id))
+    return (await pathExists(previous.path)) ? previous : null
+  }
+
   async function load() {
     settings = await loadSettings(storage, dirs.home)
     await catalogs.load()
@@ -191,8 +216,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       const manifest = await storage.readJson<GameManifest>(join(storage.path('games', dir), 'manifest.json'))
       const state = await storage.readJson<GameState>(join(storage.path('games', dir), 'state.json'))
       if (!manifest || !state) continue
-      // An install interrupted by quitting the app starts over.
-      if (state.install.kind === 'installing') state.install = { kind: 'not-installed' }
+      // An install interrupted by quitting the app starts over; an interrupted update goes back to the old version.
+      if (state.install.kind === 'installing') state.install = await interruptedUpdate(state.id) ?? { kind: 'not-installed' }
       // Entries imported before the import mode was stored get it from where the files are.
       if (migrateImportedFrom(state, insideLibrary)) await storage.writeJson(join(storage.path('games', dir), 'state.json'), state)
       loaded.push({ manifest, state })
@@ -233,23 +258,61 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   /** Refreshes library games that came from a catalog whose metadata changed upstream. */
   const refreshGamesFrom = (catalogId: string) => refreshGames([...games.values()].filter((x) => x.state.catalogId === catalogId))
 
-  /** Re-reads the metadata of the given games and stores it when it changed upstream. */
-  async function refreshGames(list: LibraryGame[]) {
+  /**
+   * Re-reads the metadata of the given games and stores it when it changed upstream.
+   * Returns the games that could not be read.
+   */
+  async function refreshGames(list: LibraryGame[]): Promise<GameUpdateCheck['failed']> {
+    const failed: GameUpdateCheck['failed'] = []
     for (const g of list) {
       try {
         const resolved = await resolveGame(g)
         if (!resolved) continue
         const prev = await storage.readJson(join(storage.gameDir(g.state.id), 'manifest.source.json'))
         if (JSON.stringify(prev) === JSON.stringify(sourceRecord(resolved))) continue
+        // The game may have been removed while its metadata was read.
+        if (games.get(g.state.id) !== g) continue
         g.manifest = await storeManifest(resolved)
         g.state.manifestUrl = resolved.url
         await reapplyMetadata(g)
         reconcileUpdate(g)
         await saveState(g)
+        autoUpdate(g)
       } catch (e) {
         console.warn(`[library] refresh ${g.state.id}: ${(e as Error).message}`)
+        failed.push({ id: g.state.id, error: (e as Error).message })
       }
     }
+    return failed
+  }
+
+  /** Whether a game has a link, catalog or manifest URL its metadata can be read again from. */
+  const hasSource = (g: LibraryGame) => g.state.manifestUrl !== 'local:' || Boolean(g.state.link)
+  const isInstalled = (g: LibraryGame) => g.state.install.kind === 'installed' || g.state.install.kind === 'update-available'
+
+  /** Looks for new versions now: re-reads the catalogs of the games, then each game's manifest. */
+  async function checkGameUpdates(id?: string): Promise<GameUpdateCheck> {
+    const list = id ? [must(id)] : [...games.values()].filter((g) => isInstalled(g) && hasSource(g))
+    const connected = new Set(catalogs.list().map((c) => c.id))
+    const catalogIds = new Set(list.map((g) => g.state.catalogId).filter((c): c is string => !!c && connected.has(c)))
+    for (const c of catalogIds) {
+      // A catalog that cannot be read keeps its last entries: the manifests are still read below.
+      await catalogs.sync(c, () => emit({ type: 'catalogs-changed' }), { force: true }).catch((e) => console.warn(`[catalogs] ${c}: ${(e as Error).message}`))
+    }
+    if (catalogIds.size) emit({ type: 'catalogs-changed' })
+    const failed = await refreshGames(list.filter(hasSource))
+    return {
+      checkedAt: new Date().toISOString(),
+      checked: list.length,
+      updates: list.filter((g) => games.get(g.state.id)?.state.install.kind === 'update-available').map((g) => g.state.id),
+      failed
+    }
+  }
+
+  /** Starts the update of a game that has one, when the settings say so and the game is not running. */
+  function autoUpdate(g: LibraryGame) {
+    if (!settings.gameUpdates.autoInstall || g.state.install.kind !== 'update-available' || running.has(g.state.id)) return
+    updateGame(g.state.id).catch((e) => console.warn(`[library] auto-update ${g.state.id}: ${(e as Error).message}`))
   }
 
   async function sync(id: string, force = true) {
@@ -270,7 +333,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       // Games added by a link have no catalog that tells when they changed: they are read again every hour.
       if (Date.now() - linksCheckedAt >= LINK_REFRESH_MS) {
         linksCheckedAt = Date.now()
-        await refreshGames([...games.values()].filter((g) => g.state.link))
+        // So are games whose catalog is gone but whose manifest link still works.
+        const connected = new Set(catalogs.list().map((c) => c.id))
+        await refreshGames([...games.values()].filter((g) => g.state.link || (hasSource(g) && !(g.state.catalogId && connected.has(g.state.catalogId)))))
       }
     } catch (e) {
       console.warn(`[catalogs] background refresh: ${(e as Error).message}`)
@@ -595,13 +660,14 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /* ───────────── Install queue ───────────── */
 
-  function queueInstall(id: string, build: GameBuild, pluginId: string, restoreSaves: boolean) {
+  function queueInstall(id: string, build: GameBuild, pluginId: string, restoreSaves: boolean, update = false) {
     const g = must(id)
     if (g.state.install.kind === 'installing') return
     const previous = g.state.install
-    g.state.install = { kind: 'installing', progress: 0 }
+    const from = update && (previous.kind === 'installed' || previous.kind === 'update-available') ? previous.version : undefined
+    g.state.install = { kind: 'installing', progress: 0, ...(from ? { from } : {}) }
     void saveState(g)
-    queued.set(id, { build, pluginId, previous, restoreSaves })
+    queued.set(id, { build, pluginId, previous, restoreSaves, update: Boolean(from) })
     installQueue.push(id)
     pumpInstalls()
   }
@@ -613,47 +679,56 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       queued.delete(id)
       if (!job || !games.has(id)) continue
       activeInstalls.add(id)
-      void runInstall(id, job.build, job.pluginId, job.previous, job.restoreSaves).finally(() => {
+      void (job.update ? runUpdate(id, job) : runInstall(id, job.build, job.pluginId, job.previous, job.restoreSaves)).finally(() => {
         activeInstalls.delete(id)
         pumpInstalls()
       })
     }
   }
 
+  /** Downloads the build into the game's folder in the library through its plugin, then runs its setup. */
+  async function downloadBuild(g: LibraryGame, build: GameBuild, pluginId: string, installDir: string, from?: string) {
+    let lastEmit = 0
+    const plugin = plugins.get(pluginId)
+    if (!plugin?.install) throw new Error(`Plugin ${pluginId} is not installed`)
+    await mkdir(settings.libraryPath, { recursive: true })
+    await plugin.install({
+      game: g.manifest,
+      fetcher: opts.fetch,
+      build,
+      downloadsDir: storage.path('downloads'),
+      installDir,
+      limitBps: settings.downloads.limitKbps ? settings.downloads.limitKbps * 1024 : null,
+      onProgress({ progress, bytesPerSec }) {
+        g.state.install = { kind: 'installing', progress, bytesPerSec, ...(from ? { from } : {}) }
+        const now = Date.now()
+        if (now - lastEmit > 250) {
+          lastEmit = now
+          emit({ type: 'game-updated', game: clone(g) })
+        }
+      }
+    }, plugins.context(pluginId))
+    await runSetup(g, build, installDir)
+  }
+
+  async function installedState(build: GameBuild, pluginId: string, path: string): Promise<GameState['install']> {
+    return {
+      kind: 'installed',
+      version: build.version,
+      path,
+      sizeBytes: await pathSize(path),
+      installedAt: new Date().toISOString(),
+      runner: pluginId,
+      platform: build.platform
+    }
+  }
+
   async function runInstall(id: string, build: GameBuild, pluginId: string, previous: GameState['install'], restoreSaves: boolean) {
     const g = must(id)
     const installDir = join(settings.libraryPath, safeSegment(id))
-    let lastEmit = 0
     try {
-      const plugin = plugins.get(pluginId)
-      if (!plugin?.install) throw new Error(`Plugin ${pluginId} is not installed`)
-      await mkdir(settings.libraryPath, { recursive: true })
-      await plugin.install({
-        game: g.manifest,
-        fetcher: opts.fetch,
-        build,
-        downloadsDir: storage.path('downloads'),
-        installDir,
-        limitBps: settings.downloads.limitKbps ? settings.downloads.limitKbps * 1024 : null,
-        onProgress({ progress, bytesPerSec }) {
-          g.state.install = { kind: 'installing', progress, bytesPerSec }
-          const now = Date.now()
-          if (now - lastEmit > 250) {
-            lastEmit = now
-            emit({ type: 'game-updated', game: clone(g) })
-          }
-        }
-      }, plugins.context(pluginId))
-      await runSetup(g, build, installDir)
-      g.state.install = {
-        kind: 'installed',
-        version: build.version,
-        path: installDir,
-        sizeBytes: await pathSize(installDir),
-        installedAt: new Date().toISOString(),
-        runner: pluginId,
-        platform: build.platform
-      }
+      await downloadBuild(g, build, pluginId, installDir)
+      g.state.install = await installedState(build, pluginId, installDir)
       // Installed into the library folder now: the folder it was registered from is no longer used.
       if (g.state.importedFrom?.mode === 'in-place') g.state.importedFrom.mode = 'copy'
       await saveState(g)
@@ -666,6 +741,101 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     }
   }
 
+  /**
+   * Brings an installed game to the manifest's version. With an `update` command for this host,
+   * the command runs in the current install folder. Otherwise the build is downloaded again: the
+   * old folder is moved aside, the new files go in its place, saves kept under {installDir} are
+   * copied over, and the old folder is put back if anything fails.
+   */
+  async function runUpdate(id: string, job: InstallJobSpec) {
+    const g = must(id)
+    const { build, pluginId, previous } = job
+    if (previous.kind !== 'installed' && previous.kind !== 'update-available') return runInstall(id, build, pluginId, previous, job.restoreSaves)
+    const from = previous.version
+    const installDir = join(settings.libraryPath, safeSegment(id))
+    await storage.writeJson(previousInstallPath(id), previous)
+    try {
+      // A safety copy of the saves, wherever they are, in case the new version breaks them.
+      if (g.manifest.saves?.length) await makeBackup(id, 'before-update', undefined, previous).catch((e) => console.warn(`[saves] ${id}: ${(e as Error).message}`))
+      // The same version again is a repair: the files are downloaded again, the command is not run.
+      const command = build.version !== from ? plugins.resolveSetup(build, 'update') : null
+      if (command) {
+        if (!command.ok) throw new Error(`Update: ${noPlanMessage(g.manifest.title, command)}`)
+        g.state.install = { kind: 'installing', progress: 1, step: 'update', from }
+        emit({ type: 'game-updated', game: clone(g) })
+        if (opts.platform !== 'win32') await chmod(join(previous.path, command.launch.executable), 0o755).catch(() => {})
+        const proc = await startPlan(g, command, previous.path, {
+          vars: { version: build.version, previousVersion: from },
+          env: { LP_UPDATE_FROM: from, LP_UPDATE_TO: build.version, LP_BUILD_URL: build.url, ...(build.sha256 ? { LP_BUILD_SHA256: build.sha256 } : {}) }
+        })
+        const { code } = await proc.exited
+        if (code !== 0) throw new Error(`Update ${command.launch.executable} exited with code ${code ?? 'unknown'}`)
+        g.state.install = await installedState(build, pluginId, previous.path)
+      } else {
+        const sameFolder = resolve(previous.path) === resolve(installDir)
+        const aside = `${installDir}.previous`
+        if (sameFolder) {
+          await rm(aside, { recursive: true, force: true })
+          await rename(installDir, aside)
+        }
+        try {
+          await downloadBuild(g, build, pluginId, installDir, from)
+          await carryInstallDirSaves(g, sameFolder ? aside : previous.path, installDir)
+        } catch (e) {
+          if (sameFolder) {
+            await rm(installDir, { recursive: true, force: true })
+            await rename(aside, installDir)
+          }
+          throw e
+        }
+        if (sameFolder) await rm(aside, { recursive: true, force: true })
+        g.state.install = await installedState(build, pluginId, installDir)
+        if (g.state.importedFrom?.mode === 'in-place') g.state.importedFrom.mode = 'copy'
+      }
+      await saveState(g)
+      emit({ type: 'install-finished', id, update: { from, to: build.version } })
+    } catch (e) {
+      g.state.install = previous
+      reconcileUpdate(g)
+      await saveState(g)
+      emit({ type: 'install-finished', id, error: (e as Error).message, update: { from, to: build.version } })
+    } finally {
+      await storage.remove(previousInstallPath(id))
+    }
+  }
+
+  /** Copies save files that live inside the old install folder ({installDir} locations) into the new one. */
+  async function carryInstallDirSaves(g: LibraryGame, fromDir: string, toDir: string) {
+    const inside = (g.manifest.saves ?? []).filter((s) => s.path.includes('{installDir}'))
+    const locs = resolveLocations(inside, platform, dirs, fromDir)
+    if (!locs.length || !(await pathExists(fromDir))) return
+    const tmp = join(storage.path('downloads'), `saves-${safeSegment(g.state.id)}-${Date.now()}`)
+    try {
+      if (await copyOut(locs, tmp)) await copyIn(tmp, { roots: locs.map(({ template, pattern }) => ({ template, pattern })) } as StoredBackup, dirs, toDir)
+    } finally {
+      await rm(tmp, { recursive: true, force: true })
+    }
+  }
+
+  /** Queues the update of an installed game; see runUpdate. */
+  async function updateGame(id: string): Promise<LibraryGame> {
+    const g = must(id)
+    const st = g.state.install
+    if (st.kind === 'installing') return clone(g)
+    if (st.kind !== 'installed' && st.kind !== 'update-available') throw new Error(`${g.manifest.title} is not installed`)
+    if (running.has(id)) throw new Error(`Close ${g.manifest.title} before updating it`)
+    await plugins.refresh()
+    const pluginId = st.runner ?? 'launchplay.native'
+    const info = plugins.list().find((p) => p.id === pluginId)
+    if (!info?.enabled) throw new Error(`${g.manifest.title} was installed with ${info?.name ?? pluginId}, which is ${info ? 'disabled' : 'not installed'}`)
+    const build = buildOf(g)
+    if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
+    // The update command needs no download; a replacement does.
+    if (build.version === st.version || !plugins.resolveSetup(build, 'update')) formatFor(build, new URL(build.url).pathname)
+    queueInstall(id, build, pluginId, false, true)
+    return clone(g)
+  }
+
   /* ───────────── Launch ───────────── */
 
   function runningChanged() {
@@ -675,25 +845,25 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   /** Starts a resolved launch (or setup) plan from the install folder, with the required plugins' environment. */
-  async function startPlan(g: LibraryGame, plan: Extract<RunPlan, { ok: true }>, installDir: string) {
+  async function startPlan(g: LibraryGame, plan: Extract<RunPlan, { ok: true }>, installDir: string, extra: { vars?: Record<string, string>; env?: Record<string, string> } = {}) {
     const plugin = plugins.get(plan.pluginId)
     if (!plugin?.launch) throw new Error(`${plan.pluginName} cannot start games`)
     const L = plan.launch
     const vars = { ...dirs, installDir }
     // Required plugins first (LP_WINE, WINEPREFIX…), then the scenario's own variables.
-    const env: Record<string, string> = {}
+    const env: Record<string, string> = { ...extra.env }
     for (const rid of L.requires) {
       const rp = plugins.get(rid)
       if (rp?.environment) Object.assign(env, await rp.environment({ game: g.manifest, installDir }, plugins.context(rid, L.overrides[rid])))
     }
-    for (const [k, v] of Object.entries(L.env)) env[k] = expandVars(v, vars)
+    for (const [k, v] of Object.entries(L.env)) env[k] = expandVars(v, vars, extra.vars)
     return plugin.launch(
       {
         game: g.manifest,
         build: plan.build,
         installDir,
         executable: L.executable,
-        args: L.args.map((a) => expandVars(a, vars)),
+        args: L.args.map((a) => expandVars(a, vars, extra.vars)),
         env,
         ...(L.cwd ? { cwd: join(installDir, L.cwd) } : {})
       },
@@ -740,6 +910,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       cur.state.lastPlayedAt = new Date().toISOString()
       await saveState(cur)
       if (settings.saves.autoBackupAfterSession) await makeBackup(id, 'auto').catch((e) => console.warn(`[saves] ${id}: ${(e as Error).message}`))
+      // An update found while the game was running waits until it is closed.
+      autoUpdate(cur)
     })
     return result
   }
@@ -902,9 +1074,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   /** Copies the current save files. Returns null when the game has no save files yet. */
-  async function makeBackup(id: string, reason: SaveBackup['reason'], note?: string): Promise<SaveBackup | null> {
+  async function makeBackup(id: string, reason: SaveBackup['reason'], note?: string, installed?: { path: string; version: string }): Promise<SaveBackup | null> {
     const g = must(id)
-    const locs = resolveLocations(g.manifest.saves, platform, dirs, installPath(g))
+    const locs = resolveLocations(g.manifest.saves, platform, dirs, installed?.path ?? installPath(g))
     if (!locs.length) throw new Error(`The manifest of ${g.manifest.title} does not say where its saves are`)
     const now = new Date()
     const bid = newBackupId(now)
@@ -921,7 +1093,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       gameId: id,
       createdAt: now.toISOString(),
       reason,
-      gameVersion: st.kind === 'installed' || st.kind === 'update-available' ? st.version : undefined,
+      gameVersion: installed?.version ?? (st.kind === 'installed' || st.kind === 'update-available' ? st.version : undefined),
       ...copied,
       note,
       roots: locs.map(({ template, pattern }) => ({ template, pattern }))
@@ -1101,23 +1273,14 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     async install(id, installOpts) {
       const g = must(id)
       if (g.state.install.kind === 'installing') return clone(g)
+      // Installing an installed game again is an update (or a repair to the same version).
+      if (isInstalled(g)) return updateGame(id)
       // Re-check plugins first: Wine may have been installed since the last check.
       await plugins.refresh()
-      const st = g.state.install
-      let build: GameBuild | undefined
-      let pluginId: string | undefined
-      if ((st.kind === 'installed' || st.kind === 'update-available') && st.runner) {
-        // An update keeps the platform and plugin the game was installed with.
-        const info = plugins.list().find((p) => p.id === st.runner)
-        if (!info?.enabled) throw new Error(`${g.manifest.title} was installed with ${info?.name ?? st.runner}, which is ${info ? 'disabled' : 'not installed'}`)
-        build = buildOf(g)
-        pluginId = st.runner
-      } else {
-        const plan = plugins.resolve(g.manifest)
-        if (!plan.ok) throw new Error(noPlanMessage(g.manifest.title, plan))
-        build = plan.build
-        pluginId = plan.pluginId
-      }
+      const plan = plugins.resolve(g.manifest)
+      if (!plan.ok) throw new Error(noPlanMessage(g.manifest.title, plan))
+      const build: GameBuild | undefined = plan.build
+      const pluginId = plan.pluginId
       if (!build) throw new Error(`No build of ${g.manifest.title} for this system`)
       formatFor(build, new URL(build.url).pathname)
       queueInstall(id, build, pluginId, Boolean(installOpts?.restoreSaves))
@@ -1138,6 +1301,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       g.state.install = { kind: 'not-installed' }
       return saveState(g)
     },
+    checkGameUpdates,
+    updateGame,
     launch,
     async revealInFolder(id) {
       const st = must(id).state.install

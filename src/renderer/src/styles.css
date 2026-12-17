@@ -930,6 +930,12 @@ h3 {
 .page-head .pill {
   align-self: center;
 }
+.page-head-actions {
+  margin-left: auto;
+  align-self: center;
+  display: flex;
+  gap: 8px;
+}
 .toolbar {
   display: flex;
   align-items: center;

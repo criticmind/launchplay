@@ -149,8 +149,8 @@ export class PluginRegistry {
   }
 
   /** How the build's setup runs here; null when it has none for this host. */
-  resolveSetup(build: GameBuild): RunPlan | null {
-    return resolveSetup(build, this.list(), this.opts.host.os, this.opts.host.arch)
+  resolveSetup(build: GameBuild, field: 'setup' | 'update' = 'setup'): RunPlan | null {
+    return resolveSetup(build, this.list(), this.opts.host.os, this.opts.host.arch, field)
   }
 
   /** Context for a plugin; `overrides` are per-game option values for one launch. */

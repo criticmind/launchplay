@@ -83,6 +83,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         return
       }
       const progress = Math.min(1, s.install.progress + 0.02 + Math.random() * 0.03)
+      const from = s.install.from
       if (progress >= 1) {
         const build = toGame(s).manifest.builds[0]
         s.install = {
@@ -94,8 +95,9 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         }
         clearInterval(t)
         timers.delete(id)
+        if (from) setTimeout(() => emit({ type: 'install-finished', id, update: { from, to: build.version } }))
       } else {
-        s.install = { kind: 'installing', progress, bytesPerSec: (30 + Math.random() * 25) * 1024 ** 2 }
+        s.install = { kind: 'installing', progress, bytesPerSec: (30 + Math.random() * 25) * 1024 ** 2, ...(from ? { from } : {}) }
       }
       changed(s)
     }, 400)
@@ -189,6 +191,18 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       const run = toGame(s).run
       if (run && !run.ok) throw new Error('No plugin can run this game here')
       s.install = { kind: 'installing', progress: 0 }
+      runInstall(id)
+      return changed(s)
+    },
+    async checkGameUpdates(id) {
+      await delay(900)
+      const list = id ? [must(id)] : [...states.values()].filter((s) => s.install.kind === 'installed' || s.install.kind === 'update-available')
+      return { checkedAt: new Date().toISOString(), checked: list.length, updates: list.filter((s) => s.install.kind === 'update-available').map((s) => s.id), failed: [] }
+    },
+    async updateGame(id) {
+      const s = must(id)
+      if (s.install.kind !== 'installed' && s.install.kind !== 'update-available') throw new Error('The game is not installed')
+      s.install = { kind: 'installing', progress: 0, from: s.install.version }
       runInstall(id)
       return changed(s)
     },

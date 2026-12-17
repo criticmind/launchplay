@@ -27,6 +27,7 @@ LaunchPlay/
 │       ├── manifest.json          # GameManifest copy; media links rewritten to local files
 │       ├── manifest.source.json   # original metadata as fetched (for diffing on update)
 │       ├── state.json             # GameState: favorite, lastPlayedAt, playtime, install, hidden, metadata (details source)
+│       ├── install.previous.json  # only while an update runs: the install state to go back to
 │       ├── metadata.json          # game details picked from a metadata source, re-applied after catalog updates (metadata.md)
 │       └── media/
 │           ├── poster.jpg         # 2:3
@@ -63,7 +64,7 @@ Games themselves are installed separately, so they can live on another drive:
 
 - **Builds and plugins.** Every build is installed and run by a plugin: builds for the current OS by the built-in native plugin, others (Windows games on macOS/Linux, ROMs) by a plugin for their platform, such as Wine or an emulator. The launcher prefers a build for the current OS (exact `arch`, then `universal`, then any), then builds that an installed plugin can run; see [plugins.md](plugins.md). `install.runner` and `install.platform` in `state.json` record which plugin installed the game. Supported formats: `.zip`, `.tar`/`.tar.gz`/`.tgz`/`.tar.xz`/`.tar.bz2`, or a single executable file. `.7z`, `.rar` and installers (`.dmg`, `.msi`, `.pkg`, …) are rejected with a clear message.
 - **Install.** The build is downloaded into `downloads/` (speed limit and number of parallel downloads come from `settings.downloads`), checked against `sha256` when the manifest has one, unpacked into `<libraryPath>/<id>.installing/` and only then moved to `<libraryPath>/<id>/`. When an archive wraps everything in one folder and `executable` is inside it, the folder is unwrapped. The executable gets `chmod +x` on macOS and Linux. An install interrupted by quitting starts over.
-- **Updates.** When a refreshed manifest has a different build version than the installed one, the game shows **Update**; updating reinstalls the new build in place.
+- **Updates.** When a refreshed manifest has a different build version than the installed one, `install` becomes `update-available` with `latest`, and the game shows **Update**. Updating runs the build's `update` command in the install folder, or downloads the new build while the old folder waits in `<libraryPath>/<id>.previous` (put back if anything fails, saves under `{installDir}` carried over). `games/<id>/install.previous.json` holds the old install state while an update runs, so a quit goes back to the old version. See [plugins.md → Updates](plugins.md#updates).
 - **Launch.** `build.executable` is started from the install folder with `build.args`, where `{home}`, `{appData}`, `{documents}` and `{installDir}` are substituted. A macOS `.app` is started with `open -W`; `.bat`/`.cmd` on Windows through `cmd.exe`. The launcher tracks the process: `lastPlayedAt` is set on start and exit, and the session length is added to `playtimeMinutes`. With `launch.minimizeOnLaunch` the window is minimized while a game runs.
 - **Uninstall** removes the install folder only when it is inside the library folder; games registered in place are just unregistered.
 

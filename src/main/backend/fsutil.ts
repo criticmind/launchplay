@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { access, cp, lstat, readdir } from 'node:fs/promises'
+import { access, cp, lstat, readdir, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 
 /** Total size of a file or folder (symlinks are not followed). */
@@ -67,4 +67,13 @@ async function isExecutable(p: string): Promise<boolean> {
 
 export async function copyInto(src: string, dest: string): Promise<void> {
   await cp(src, dest, { recursive: true, verbatimSymlinks: true, errorOnExist: false, force: true })
+}
+
+export async function pathExists(p: string): Promise<boolean> {
+  try {
+    await stat(p)
+    return true
+  } catch {
+    return false
+  }
 }

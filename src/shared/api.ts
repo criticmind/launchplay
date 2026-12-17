@@ -8,6 +8,7 @@ import type {
   FriendRequest,
   GameId,
   GameLink,
+  GameUpdateCheck,
   ImportCandidate,
   ImportRequest,
   LibraryGame,
@@ -39,6 +40,16 @@ export interface LaunchPlayApi {
   /** Queues an install; with restoreSaves, the latest save backup is restored once it finishes. */
   install(id: GameId, opts?: { restoreSaves?: boolean }): Promise<LibraryGame>
   uninstall(id: GameId, opts: { backupSaves: boolean }): Promise<LibraryGame>
+  /**
+   * Re-reads the metadata of one game, or of every installed game, from its catalog, link or
+   * manifest, and marks the games whose manifest has another version (update-available).
+   */
+  checkGameUpdates(id?: GameId): Promise<GameUpdateCheck>
+  /**
+   * Queues the update of an installed game to the manifest's version: the build's `update`
+   * command when it has one for this host, otherwise a new download that replaces the old files.
+   */
+  updateGame(id: GameId): Promise<LibraryGame>
   launch(id: GameId): Promise<LibraryGame>
   revealInFolder(id: GameId): Promise<void>
 
@@ -167,7 +178,7 @@ export type ApiEvent =
   /** Plugins were installed, removed, enabled, configured or re-checked. */
   | { type: 'plugins-changed'; plugins: PluginInfo[] }
   /** A background install finished; `error` is set when it failed. */
-  | { type: 'install-finished'; id: GameId; error?: string }
+  | { type: 'install-finished'; id: GameId; error?: string; /** Set when an installed game was updated. */ update?: { from: string; to: string } }
   /** New version found, download progress, errors of the app updater. */
   | { type: 'update-changed'; update: UpdateStatus }
   /** LaunchPlay was asked to open a game or catalog link from a web page or badge (launchplay://). */

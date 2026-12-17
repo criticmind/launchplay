@@ -110,6 +110,44 @@ builds:
 - A build with no `setup` entry for this host just installs as before. Updates run the setup again.
 - The game preview in a catalog says "runs its setup after downloading" when the chosen build has one.
 
+## Updates
+
+A game has an update when its refreshed manifest offers another `version` of the build it was installed from (same platform). LaunchPlay notices that:
+
+- in the background, whenever a catalog is refreshed (every hour by default, or the catalog's `refresh`), and every hour for games added by a link or whose catalog was removed;
+- when you press **Check for updates** in Library or in Settings → Game updates (all installed games), or in the game's **⋯** menu (that game). This re-reads the game's catalog first, then its manifest.
+
+The game then shows **Update to X** next to **Play**, its version reads `1.0 → 2.0`, and Library gets an **Updates** filter with **Update all**. With Settings → Game updates → *Install game updates automatically*, an update starts as soon as it is found; a running game is updated after it is closed.
+
+An update keeps the platform and the plugin the game was installed with, and runs one of two ways:
+
+**An update command.** A build can say how to update an installed copy, by host, with the same keys and fields as `launch` and `setup`:
+
+```yaml
+builds:
+  - platform: windows
+    version: "2.0"
+    url: game-2.0.zip
+    executable: Game.exe
+    update:
+      windows: { executable: updater.exe, args: "--from {previousVersion} --to {version} --silent" }
+      "*":     { runner: direct, executable: tools/patch.sh, args: ["{installDir}"] }
+```
+
+- The command runs in the **current** install folder (the old version's files), before anything is downloaded. It is the game's own updater or a patch script: it fetches what it needs itself.
+- Besides `{installDir}`, `{home}`, `{appData}` and `{documents}`, its `args` and `env` get `{version}` (the new version) and `{previousVersion}` (the installed one). The process also gets `LP_UPDATE_FROM`, `LP_UPDATE_TO`, `LP_BUILD_URL` and, when the manifest has it, `LP_BUILD_SHA256`.
+- It must exit with code 0; then the game counts as the new version. Otherwise the update fails, the game stays on the old version and still shows the update.
+- The game shows **Updating…** while it runs. `setup` does not run after an update command.
+
+**A new download.** Without an `update` entry for this host (or when installing the same version again), the new build is downloaded and replaces the old one:
+
+1. The old folder is moved aside to `<libraryPath>/<id>.previous`.
+2. The build is downloaded and unpacked into `<libraryPath>/<id>/` as for a first install, and its `setup` runs.
+3. Saves kept inside the game folder (`saves` paths with `{installDir}`) are copied from the old folder into the new one. Other files of the old version are not kept.
+4. The old folder is deleted. If any step fails, the new files are removed and the old folder is put back.
+
+Either way, when the manifest lists `saves`, a save backup is made first (reason *Before update*), so a new version that breaks saves can be undone from the Saves tab. If LaunchPlay quits during an update, the old version is put back on the next start (`games/<id>/install.previous.json` keeps the state until the update ends).
+
 ## The plugin interface
 
 ```ts

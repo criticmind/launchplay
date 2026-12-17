@@ -20,7 +20,7 @@ export type Route =
   /** A new version of LaunchPlay: release notes and the update button. */
   | { page: 'update' }
 
-export type LibraryFilter = 'all' | 'installed' | 'favorites' | 'not-installed' | 'hidden'
+export type LibraryFilter = 'all' | 'installed' | 'updates' | 'favorites' | 'not-installed' | 'hidden'
 export type GameTab = 'overview' | 'media' | 'saves' | 'files'
 
 /* ───────────── Toasts ───────────── */
@@ -44,6 +44,11 @@ interface Store {
   toggleFavorite(id: string): Promise<void>
   play(id: string): Promise<void>
   install(id: string): Promise<void>
+  /** Updates an installed game to the manifest's version. */
+  updateGame(id: string): Promise<void>
+  /** Looks for new versions of one game or of all installed games; true while it runs. */
+  checkUpdates(id?: string): Promise<void>
+  checkingUpdates: boolean
 
   settings: AppSettings | null
   /** Installed plugins (drivers for other platforms). */
@@ -92,6 +97,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [running, setRunning] = useState<string | null>(null)
   const [playing, setPlaying] = useState<string[]>([])
+  const [checkingUpdates, setCheckingUpdates] = useState(false)
   const [importState, setImportState] = useState<Store['importState']>(null)
   const [linkState, setLinkState] = useState<Store['linkState']>(null)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
@@ -139,7 +145,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       api.onEvent((e) => {
         if (e.type !== 'install-finished') return
         const title = gamesRef.current.find((g) => g.manifest.id === e.id)?.manifest.title ?? e.id
-        toast(e.error ? t('Could not install «{title}»: {error}', { title, error: e.error }) : t('«{title}» installed', { title }))
+        if (e.update)
+          toast(
+            e.error
+              ? t('Could not update «{title}»: {error}', { title, error: e.error })
+              : t('«{title}» updated to {version}', { title, version: e.update.to })
+          )
+        else toast(e.error ? t('Could not install «{title}»: {error}', { title, error: e.error }) : t('«{title}» installed', { title }))
       }),
     [toast]
   )
@@ -201,6 +213,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
 
+      async updateGame(id) {
+        const g = game(id)
+        const title = g?.manifest.title ?? id
+        try {
+          await api.updateGame(id)
+          toast(t('Updating «{title}»', { title }))
+        } catch (e) {
+          toast(t('Could not update «{title}»: {error}', { title, error: errorText(e) }))
+        }
+      },
+      checkingUpdates,
+      async checkUpdates(id) {
+        setCheckingUpdates(true)
+        try {
+          const r = await api.checkGameUpdates(id)
+          const title = id ? (game(id)?.manifest.title ?? id) : ''
+          if (r.updates.length) {
+            const latest = id ? gamesRef.current.find((x) => x.manifest.id === id)?.state.install : undefined
+            toast(
+              id && latest?.kind === 'update-available'
+                ? t('«{title}»: version {version} is available', { title, version: latest.latest })
+                : t('Updates found: {count}', { count: r.updates.length })
+            )
+          } else if (r.failed.length) toast(t('Could not check for updates: {error}', { error: r.failed[0].error }))
+          else toast(id ? t('«{title}» is up to date', { title }) : t('All games are up to date'))
+        } catch (e) {
+          toast(t('Could not check for updates: {error}', { error: errorText(e) }))
+        } finally {
+          setCheckingUpdates(false)
+        }
+      },
+
       settings,
       plugins,
       async updateSettings(patch) {
@@ -229,7 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       playing,
       update
     }
-  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport, linkState, update])
+  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport, linkState, update, checkingUpdates])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

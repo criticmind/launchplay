@@ -560,6 +560,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     maxConcurrent: 2,
     limitKbps: null
   },
+  gameUpdates: { autoInstall: false },
   updates: {
     autoCheck: true,
     prerelease: false

@@ -19,6 +19,7 @@ export function defaultSettings(storage: Storage, home: string): StoredSettings 
     saves: { backupBeforeUninstall: true, autoBackupAfterSession: true, restoreOnInstall: 'ask', keepBackups: 10 },
     launch: { minimizeOnLaunch: true, closeToTray: false, startAtLogin: false },
     downloads: { maxConcurrent: 2, limitKbps: null },
+    gameUpdates: { autoInstall: false },
     updates: { autoCheck: true, prerelease: false },
     social: { displayName: '', showLibrary: true, showNowPlaying: false, directConnections: true, localNetwork: true },
     plugins: {}
@@ -39,6 +40,7 @@ export async function loadSettings(storage: Storage, home: string): Promise<Stor
     saves: { ...d.saves, ...s.saves },
     launch: { ...d.launch, ...s.launch },
     downloads: { ...d.downloads, ...s.downloads },
+    gameUpdates: { ...d.gameUpdates, ...s.gameUpdates },
     updates: { ...d.updates, ...s.updates },
     // shareLibraryWithFriends was a placeholder before friends worked: it is dropped, showLibrary replaces it.
     social: (({ shareLibraryWithFriends: _old, ...rest }) => ({ ...d.social, ...rest }))({ ...s.social } as StoredSettings['social'] & { shareLibraryWithFriends?: boolean }),
