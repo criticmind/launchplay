@@ -64,7 +64,7 @@ describe('parseInline', () => {
 })
 
 describe('tables', () => {
-  const t = (text: string) => [{ type: 'text', text }]
+  const txt = (text: string) => [{ type: 'text', text }]
 
   it('reads a table with alignment and inline code', () => {
     const md = [
@@ -78,21 +78,21 @@ describe('tables', () => {
       'After.'
     ].join('\n')
     expect(parseMarkdown(md)).toEqual([
-      { type: 'heading', level: 2, children: t('Downloads') },
+      { type: 'heading', level: 2, children: txt('Downloads') },
       {
         type: 'table',
         align: ['left', 'center', 'right'],
-        head: [t('System'), t('File'), t('Size')],
+        head: [txt('System'), txt('File'), txt('Size')],
         rows: [
           [
-            t('macOS'),
+            txt('macOS'),
             [{ type: 'code', text: 'a.dmg' }, { type: 'text', text: ' (the ' }, { type: 'code', text: '.zip' }, { type: 'text', text: ' is used by the updater)' }],
-            t('1 MB')
+            txt('1 MB')
           ],
-          [t('Linux'), [{ type: 'code', text: 'b|c.AppImage' }], []]
+          [txt('Linux'), [{ type: 'code', text: 'b|c.AppImage' }], []]
         ]
       },
-      { type: 'paragraph', children: t('After.') }
+      { type: 'paragraph', children: txt('After.') }
     ])
   })
 
