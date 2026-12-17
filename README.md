@@ -2,22 +2,104 @@
 
 A game launcher and home game library. Connect a catalog by URL or as a local file; each game is described inline, by a manifest, or by a game folder on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
-> Status: catalogs, the library, installing, launching (with playtime), adding games from disk and save-file backups work on real files.
-
-## Try it
-
-Open **Catalogs** and press **Connect demo catalog**, or paste a catalog URL. The demo catalog lives in [`catalog/demo`](catalog/demo): fictional games with generated art, a working example of the [catalog and manifest formats](docs/storage.md#catalog-and-manifest). Its games install and run: each is a tiny script that writes a save file and shows a message.
-
 ![Home](docs/screenshots/home-dark.jpg)
 
-## Stack
+## Installation
 
-- Electron (main process: windows, IPC; later disk, downloads, processes)
+### Download a release
+
+Installers are published on the [Releases](https://github.com/criticmind/launchplay/releases) page of this repository. Pick the file for your system:
+
+| System | File | How to install |
+| --- | --- | --- |
+| macOS (Apple Silicon and Intel) | `LaunchPlay-X.Y.Z-macos-universal.dmg` | Open the `.dmg` and drag **LaunchPlay** into **Applications**. |
+| Windows (x64 and arm64) | `LaunchPlay-X.Y.Z-windows-setup.exe` | Run the installer; it picks the right build and lets you choose the folder. |
+| Linux (x86_64) | `LaunchPlay-X.Y.Z-linux-x86_64.AppImage` | `chmod +x LaunchPlay-*.AppImage`, then run it. A `.tar.gz` is there too, for unpacking by hand. |
+
+Builds are not signed yet, so the first launch needs one extra step:
+
+- **macOS:** right click the app in Applications → **Open** → **Open**. Run it from Applications, not straight from Downloads, or it cannot update itself.
+- **Windows:** SmartScreen shows "Windows protected your PC": press **More info** → **Run anyway**.
+
+`SHA256SUMS.txt` in every release lists the checksums of the files (`shasum -a 256 -c SHA256SUMS.txt` on macOS, `sha256sum -c` on Linux).
+
+Once installed, LaunchPlay finds new releases by itself: the sidebar shows **New version X.Y.Z**, and **Update now** on that page downloads, checks and installs it, then restarts the app. The macOS `.dmg`/`.zip`, the Windows installer and the AppImage update this way; the Linux `.tar.gz` and a copy run from source get a **Download from GitHub** link instead. See [docs/updates.md](docs/updates.md).
+
+> While the repository is private, the Releases page and update checks need access to it: set `LAUNCHPLAY_UPDATE_TOKEN` to a GitHub token that can read the repository, or build from source.
+
+### Build from source
+
+Requires [Node.js](https://nodejs.org) 22.13 or newer (pinned in `.nvmrc`; with nvm: `nvm install && nvm use`), `git` and `make`.
+
+```bash
+git clone https://github.com/criticmind/launchplay.git
+cd launchplay
+make dev        # installs dependencies on the first run, then starts the app
+make package    # or build an installer for this OS into dist/
+```
+
+## Usage
+
+### Add games from a catalog
+
+A catalog is a JSON, YAML or TOML file, online or on your disk, that lists games with their descriptions, art and download links.
+
+1. Open **Catalogs**. To try it, press **Connect the demo catalog**. Otherwise, on the **Sources** tab paste a catalog link (`https://…`) or press **Choose file…** for a catalog on this computer.
+2. The **Games** tab lists the games of all connected catalogs; chips filter by catalog. Open a game to see its description, screenshots, which build fits your system and what the catalog says about its safety.
+3. Press **Install**. The game is downloaded into the library folder, checked and unpacked; progress shows on the game and in the sidebar.
+
+Catalogs refresh in the background (hourly, or as the catalog asks; local files as soon as they change) and with **Refresh now**. When a catalog ships a new build of an installed game, the game shows **Update**. Removing a catalog keeps the games already in your library.
+
+The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with generated art; each is a tiny script that writes a save file and shows a message. To publish your own catalog, see [docs/catalogs.md](docs/catalogs.md) for the format and [`catalog/test/catalog.json`](catalog/test/catalog.json) for an example of every feature.
+
+### Add games from disk
+
+Drop a file or folder onto the window, or press **Add game** in the sidebar. It accepts an archive (`.zip`, `.7z`, `.tar.gz`, …), a single executable (`.exe`, `.AppImage`, …), a macOS `.app`, a folder with an unpacked game, or a console ROM (Super Nintendo, Sega Genesis / Mega Drive, Master System, Game Gear).
+
+The dialog guesses the title and version from the file name and matches it against connected catalogs. Check the details, optionally pick a result of the game details lookup (below) for a description and art, and choose **Copy into the library** or **Keep where it is**. Installers (`.msi`, `.dmg`, `.pkg`) are opened for you to run; add the installed folder afterwards.
+
+### Play
+
+**Home** shows what you played recently. **Library** lists all your games, filtered by installed, favorites, not installed or hidden, and by genre, sorted by recent play, title, playtime or date added. A game page has **Play**, playtime, screenshots and videos, a **Saves** tab, and under **More** the game details lookup, hiding and removing.
+
+LaunchPlay tracks each session's playtime. Windows games on macOS and Linux run through **Wine**, console ROMs through **RetroArch**; both are found automatically when installed and set up in **Settings → Plugins**. When nothing on this computer can run a game, its page says what is missing. Emulators such as DuckStation or DOSBox can be added as external plugins ([`plugins/`](plugins), [docs/plugins.md](docs/plugins.md)).
+
+### Save backups
+
+For games whose manifest lists save locations, LaunchPlay backs up save files after each play session and before uninstalling, and offers to restore them when the game is installed again, even on another computer. The **Saves** tab of a game lists backups and makes or restores one by hand; a restore first backs up the current files, so it can be undone. **Settings → Saves** sets how many backups to keep and when to make them.
+
+### Game details lookup
+
+Games added from disk start with little more than a name. **Settings → Plugins → Game details lookup** takes links to sources of game details (titles, descriptions, genres, posters, screenshots, videos), one per line. Then the import dialog searches them, and **More → Find game details…** on any game page fills in or refreshes its details. A working source for the demo games:
+
+```
+https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/metadata/{{slug}}.json
+```
+
+The source format is in [docs/metadata.md](docs/metadata.md).
+
+### Settings and where data lives
+
+**Settings** has the theme, language, library folder (where games are installed, can be another drive), downloads (speed limit, parallel downloads), saves, plugins and updates.
+
+Everything else is plain files in the data folder, so it can be backed up or synced:
+
+- macOS: `~/Library/Application Support/LaunchPlay`
+- Windows: `%APPDATA%\LaunchPlay`
+- Linux: `~/.config/LaunchPlay`
+
+Set `LAUNCHPLAY_DATA=/some/folder` to use another one. The layout is in [docs/storage.md](docs/storage.md).
+
+## Development
+
+### Stack
+
+- Electron (main process: windows, IPC, disk, downloads, processes)
 - React 19 + Vite via `electron-vite`, TypeScript
 - Theme follows the OS (`prefers-color-scheme` + `nativeTheme`); on macOS the sidebar uses vibrancy and the system accent color
 - UI in English, Russian, Spanish, German, Italian, French, Japanese, Korean, Simplified Chinese and Vietnamese (`src/renderer/src/i18n`). By default it follows the system language (English when the system language is not one of these); Settings → Language picks a fixed one
 
-## Running
+### Running
 
 Requires Node.js 22.13 or newer (the catalog index uses the built-in `node:sqlite`) (pinned in `.nvmrc`). With nvm: `nvm install && nvm use`. Every `make` target checks the Node version first.
 
@@ -50,13 +132,13 @@ npm run lint
 npm run package  # electron-builder for the current OS
 ```
 
-## Translations
+### Translations
 
 UI strings go through `t()` from `src/renderer/src/i18n`. The key is the English text itself (`t('Install «{title}»', { title })`), so English needs no dictionary (`en.ts` holds only plurals); `ru.ts`, `de.ts`, `ja.ts` and the other files map each key to that language. Plurals are tables keyed by `Intl.PluralRules` categories (`one`, `few`, `many`, `other`) with the number in `{count}`. A `#context` suffix separates keys that are the same in English but not in another language (`'Installed#status'`). A test fails when a key used in the code is missing from any language, when a translated string is no longer used, or when placeholders differ. Error messages from the main process are English.
 
 To add a language: add its code and name to `src/shared/languages.ts`, add `xx.ts` next to `ru.ts` and register it in `DICTS` in `i18n/index.ts`, and translate the native file dialog strings in `DIALOG_TEXT` in `src/main/index.ts`. The Settings picker lists `UI_LANGUAGES` by itself.
 
-## Tests, lint and packaging
+### Tests, lint and packaging
 
 - Tests use [Vitest](https://vitest.dev) and live next to the code in `__tests__` folders (`src/**/*.test.ts`). The disk backend is tested end to end against temp folders, with a fetcher that serves `file:` URLs.
 - Lint uses [oxlint](https://oxc.rs) (`.oxlintrc.json`): typescript-eslint does not support TypeScript 7 yet.
@@ -64,7 +146,7 @@ To add a language: add its code and name to `src/shared/languages.ts`, add `xx.t
 - CI (`.github/workflows/ci.yml`) runs `make check` on every push to `main` and on every pull request.
 - Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway". Installed copies find new releases and update themselves in one click ([docs/updates.md](docs/updates.md)).
 
-## Layout
+### Layout
 
 ```
 src/
