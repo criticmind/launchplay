@@ -1,6 +1,6 @@
 /**
  * A small Markdown reader for release notes (GitHub flavour, the parts release notes use):
- * headings, paragraphs, bullet and numbered lists, code blocks, quotes, rules, and inline
+ * headings, paragraphs, bullet and numbered lists, code blocks, quotes, rules, tables, and inline
  * code, bold, italic, links and bare URLs. Raw HTML is shown as text, never rendered.
  */
 
@@ -18,6 +18,9 @@ export type Block =
   | { type: 'code'; text: string }
   | { type: 'quote'; children: Inline[] }
   | { type: 'hr' }
+  | { type: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+
+export type Align = 'left' | 'center' | 'right' | null
 
 const SAFE_HREF = /^(https?:|mailto:)/i
 
@@ -69,6 +72,54 @@ export function parseInline(text: string): Inline[] {
   return out
 }
 
+/**
+ * Cells of a table row. Pipes inside inline code and escaped pipes (\\|) stay in the cell;
+ * the outer pipes are optional.
+ */
+export function splitRow(line: string): string[] {
+  const cells: string[] = []
+  let cell = ''
+  let tick = 0
+  const s = line.trim()
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]
+    if (ch === '\\' && s[i + 1] === '|') {
+      cell += '|'
+      i++
+    } else if (ch === '`') {
+      let run = 1
+      while (s[i + run] === '`') run++
+      if (!tick) tick = run
+      else if (tick === run) tick = 0
+      cell += s.slice(i, i + run)
+      i += run - 1
+    } else if (ch === '|' && !tick) {
+      cells.push(cell)
+      cell = ''
+    } else cell += ch
+  }
+  cells.push(cell)
+  if (s.startsWith('|')) cells.shift()
+  if (s.endsWith('|') && !s.endsWith('\\|') && cells.length) cells.pop()
+  return cells.map((c) => c.trim())
+}
+
+const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+
+/** Whether lines[i] and lines[i + 1] start a table: a header row and a row of dashes. */
+function tableStart(lines: string[], i: number): Align[] | null {
+  const head = lines[i]
+  const delim = lines[i + 1]
+  if (delim === undefined || !head.includes('|') || !delim.includes('|')) return null
+  if (!TABLE_DELIMITER.test(delim)) return null
+  const align = splitRow(delim).map((c): Align => {
+    const l = c.startsWith(':')
+    const r = c.endsWith(':')
+    return l && r ? 'center' : r ? 'right' : l ? 'left' : null
+  })
+  return align.length === splitRow(head).length ? align : null
+}
+
 export function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n').split('\n')
   const blocks: Block[] = []
@@ -97,6 +148,17 @@ export function parseMarkdown(source: string): Block[] {
     }
     if (!line.trim()) {
       flush()
+      continue
+    }
+    const align = tableStart(lines, i)
+    if (align) {
+      flush()
+      const fit = (cells: string[]) => align.map((_, k) => parseInline(cells[k] ?? ''))
+      const head = fit(splitRow(line))
+      const rows: Inline[][][] = []
+      i++
+      while (i + 1 < lines.length && lines[i + 1].trim() && lines[i + 1].includes('|')) rows.push(fit(splitRow(lines[++i])))
+      blocks.push({ type: 'table', align, head, rows })
       continue
     }
     const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
