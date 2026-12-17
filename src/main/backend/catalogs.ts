@@ -8,6 +8,7 @@ import { CatalogIndex, type SourceRow } from './catalog-index'
 import { fetchDocument, fetchFirst } from './documents'
 import { cacheImage, urlKey } from './media'
 import type { Fetcher } from './net'
+import { loadDescriptions } from './texts'
 import { hostName, META_FILES, parseCatalog, parseManifest, type ParsedCatalog } from './schema'
 import { safeSegment, type Storage } from './storage'
 
@@ -26,6 +27,8 @@ export interface ResolvedManifest {
   /** URL the document was read from (links in it are relative to it); for inline games, catalog URL + #id. */
   url: string
   manifest: GameManifest
+  /** sha256 of the description files read with it, by URL (see texts.ts); absent when it has none. */
+  texts?: Record<string, string>
 }
 
 /**
@@ -206,8 +209,11 @@ export class Catalogs {
     return out
   }
 
-  /** Reads an entry's metadata (manifest file, inline game, folder or GitHub folder) and validates it. */
-  async resolve(entry: CatalogEntry): Promise<ResolvedManifest> {
+  /**
+   * Reads an entry's metadata (manifest file, inline game, folder or GitHub folder) and validates it.
+   * Description files are read too, unless `texts` is false (a catalog sync needs only titles and art).
+   */
+  async resolve(entry: CatalogEntry, opts: { texts?: boolean } = {}): Promise<ResolvedManifest> {
     const ref = entry.ref
     let raw: unknown
     let url: string
@@ -226,7 +232,9 @@ export class Catalogs {
     const data = raw && typeof raw === 'object' && !Array.isArray(raw) && !('id' in raw) ? { ...raw, id: entry.id } : raw
     const manifest = parseManifest(data, url)
     if (manifest.id !== entry.id) throw new Error(`Manifest id "${manifest.id}" does not match catalog entry "${entry.id}"`)
-    return { raw, url, manifest: withClaims(manifest, entry.security) }
+    if (opts.texts === false) return { raw, url, manifest: withClaims(manifest, entry.security) }
+    const loaded = await loadDescriptions(this.fetcher, manifest)
+    return { raw, url, manifest: withClaims(loaded.manifest, entry.security), ...(Object.keys(loaded.files).length ? { texts: loaded.files } : {}) }
   }
 
   /** Completes entries from their metadata where the catalog omits title/poster, caches art, saves. */
@@ -271,9 +279,10 @@ export class Catalogs {
       // Claims about a file hash can only be matched against the builds, which are in the metadata.
       if (!e.title || !e.poster || !e.genres || e.security?.some((c) => c.sha256)) {
         try {
-          const { manifest: m } = await this.resolve(e)
+          const { manifest: m } = await this.resolve(e, { texts: false })
           const hashes = hashesOf(m.builds)
-          entry = { ...e, title: e.title ?? m.title, poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres, ...(e.security ? { buildHashes: hashes } : {}) }
+          const titles = e.titles ?? titlesOf(m)
+          entry = { ...e, title: e.title ?? m.title, ...(titles ? { titles } : {}), poster: e.poster ?? m.media.poster, genres: e.genres ?? m.genres, ...(e.security ? { buildHashes: hashes } : {}) }
         } catch (err) {
           console.warn(`[${where}] ${e.id}: ${(err as Error).message}`)
           entry = { ...e, unresolved: (err as Error).message }
@@ -433,4 +442,10 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
     })
   )
   return out
+}
+
+/** A manifest's titles in other languages, for its catalog entry. */
+function titlesOf(m: GameManifest): Record<string, string> | undefined {
+  const out = Object.fromEntries(Object.entries(m.locales ?? {}).flatMap(([k, t]) => (t.title ? [[k, t.title]] : [])))
+  return Object.keys(out).length ? out : undefined
 }

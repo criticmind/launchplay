@@ -250,8 +250,8 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         schema: 'launchplay.game/v1',
         id,
         title: req.title,
-        description: 'Игра добавлена с диска. Описание можно дополнить позже.',
-        developer: req.developer || 'Неизвестный разработчик',
+        description: 'Added from disk. The description can be filled in later.',
+        developer: req.developer || 'Unknown developer',
         genres: req.genres,
         media: {
           poster: req.poster ?? makeArt(style, 'poster', h, req.title),
@@ -348,7 +348,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
         try {
           return new URL(url).hostname
         } catch {
-          return 'Новый каталог'
+          return 'New catalog'
         }
       })()
       const src: CatalogSource = { id: `c-${Date.now()}`, url, kind: url.startsWith('file:') || url.startsWith('/') ? 'file' : 'remote', name, enabled: true, lastSyncedAt: new Date().toISOString(), gameCount: 0, status: 'ok' }

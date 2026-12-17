@@ -57,7 +57,7 @@ Each entry has an `id` and exactly one of `manifest`, `game`, `folder` or `githu
 ]
 ```
 
-- The metadata is a game manifest ([`examples/manifest.example.json`](examples/manifest.example.json); builds, launch scenarios and plugins in [plugins.md](plugins.md)). Inside a `game`, `folder` or `github` entry the manifest may leave out `id`: the entry names the game. When it has one, it must match.
+- The metadata is a game manifest, described for game developers in [game-metadata.md](game-metadata.md) ([`examples/manifest.example.json`](examples/manifest.example.json); builds, launch scenarios and plugins in [plugins.md](plugins.md)). Inside a `game`, `folder` or `github` entry the manifest may leave out `id`: the entry names the game. When it has one, it must match.
 - **A game folder** holds the metadata file and the game's files next to it:
 
   ```
@@ -69,8 +69,10 @@ Each entry has an `id` and exactly one of `manifest`, `game`, `folder` or `githu
   ```
 
   Plain HTTP has no directory listing, so the launcher tries the four names in order. `"meta": "game.toml"` on the entry names the file instead.
+- **A manifest in another place.** `manifest` can be any URL: a file on another server, in a release, or in any GitHub repository, either as a github.com page (`https://github.com/owner/repo/blob/<ref>/path/game.yaml`) or as `github:owner/repo/path/game.yaml[@ref]`; both are read from `raw.githubusercontent.com`. A `github` value that ends with `.json`, `.yaml`, `.yml` or `.toml` is such a file too, and a `folder` that is a github.com folder link is read like `github`.
 - **GitHub:** `owner/repo`, `owner/repo/sub/folder`, `owner/repo/sub/folder@v1.2` (a branch, tag or commit), `github:owner/repo`, or a `https://github.com/owner/repo/tree/<ref>/sub/folder` link. Without a ref the repository's default branch is used. Files are read from `raw.githubusercontent.com`; large builds are better linked from a release (`builds[].url` can be any URL).
-- `title`, `poster` and `genres` on an entry are optional. When any is missing, the launcher reads the metadata while syncing to fill it in, so the catalog can be browsed before a game is added. An entry whose metadata cannot be read keeps its id as the title and a generated cover, records why (`unresolved`), and is read again on the next refresh even if the catalog itself did not change.
+- `title`, `poster` and `genres` on an entry are optional, and so are translated titles: `"titles": { "ru": "…" }` (or `"locales": { "ru": { "title": "…" } }`). Titles in the UI language are shown where they exist ([game-metadata.md](game-metadata.md#languages)).
+- When `title`, `poster` or `genres` is missing, the launcher reads the metadata while syncing to fill it in (with the translated titles of its `locales`), so the catalog can be browsed before a game is added. An entry whose metadata cannot be read keeps its id as the title and a generated cover, records why (`unresolved`), and is read again on the next refresh even if the catalog itself did not change.
 - Clicking a game in a catalog opens its preview (`previewCatalogGame`): art, description, screenshots, version, size and platforms, how it would run here, and **Install** (or **Download** for a single file without a setup step) next to **Add to library**. Its pictures are cached in `cache/previews/games/<id>/`; nothing is added until a button is pressed.
 - Per-OS steps that must run after downloading (an installer, a script) are the build's `setup`: see [plugins.md](plugins.md#setup-after-install).
 - **Private repositories.** Links are fetched without credentials. A `raw.githubusercontent.com/…?token=…` link only works for that one file and expires soon, so the files a catalog points to from a private repository (folders, manifests, pictures) cannot be read. Host catalogs publicly or use a local file for now.

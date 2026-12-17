@@ -182,7 +182,8 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   /** What is compared to tell whether a game's metadata changed upstream. */
-  const sourceRecord = (r: ResolvedManifest) => (r.manifest.security ? { document: r.raw, url: r.url, security: r.manifest.security } : r.raw)
+  const sourceRecord = (r: ResolvedManifest) =>
+    r.manifest.security || r.texts ? { document: r.raw, url: r.url, ...(r.manifest.security ? { security: r.manifest.security } : {}), ...(r.texts ? { texts: r.texts } : {}) } : r.raw
 
   /** Re-reads the metadata of a library game: through its link, its catalog entry, or the URL it came from. */
   async function resolveGame(g: LibraryGame): Promise<ResolvedManifest | null> {

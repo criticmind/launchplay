@@ -4,6 +4,17 @@
   "title": "Starfall Drift",
   "tagline": "Solar-sail racing through the asteroid belt",
   "description": "An arcade racer in open space. Catch the solar wind, cut corners through the debris field and race friends in split screen. Every track is generated anew, and your ship is assembled from a hundred parts.",
+  "descriptionFile": "description.md",
+  "locales": {
+    "ru": {
+      "title": "Звёздный дрифт",
+      "tagline": "Гонки на солнечных парусах сквозь пояс астероидов",
+      "descriptionFile": "description.ru.md"
+    },
+    "de": {
+      "tagline": "Sonnensegel-Rennen durch den Asteroidengürtel"
+    }
+  },
   "developer": "Northlight Games",
   "releaseDate": "2025-03-14",
   "genres": [

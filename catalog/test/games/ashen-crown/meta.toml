@@ -5,6 +5,9 @@ schema = "launchplay.game/v1"
 title = "Ashen Crown"
 tagline = "An RPG about a crown that burns its owners"
 description = "An open world, a branching story and stamina-driven combat. The crown grants power to whoever wears it, and slowly turns them to ash."
+# The description shown in the app is read from this Markdown file; "description" above is the
+# fallback when it cannot be read.
+descriptionFile = "description.md"
 developer = "Emberfall"
 publisher = "Anvil Publishing"
 releaseDate = "2026-04-13"
@@ -12,6 +15,16 @@ genres = ["RPG", "Action"]
 tags = ["Open world", "Hard"]
 ageRating = "18+"
 players = { min = 1, max = 1 }
+
+# Texts in other languages. Fields left out fall back to the ones above.
+[locales.ru]
+title = "Пепельная корона"
+tagline = "RPG о короне, которая сжигает своих владельцев"
+descriptionFile = "description.ru.md"
+
+[locales.de]
+title = "Aschenkrone"
+tagline = "Ein Rollenspiel über eine Krone, die ihre Träger verbrennt"
 
 [media]
 poster = "../../../demo/games/ashen-crown/poster.jpg"

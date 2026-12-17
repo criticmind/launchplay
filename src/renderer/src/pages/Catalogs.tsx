@@ -1,6 +1,7 @@
 import { BookOpen, Check, Compass, ExternalLink, FileText, Globe, Heart, Link2, Loader2, Mail, MessageCircle, Plus, RefreshCw, Rss, Scale, Search, Send, Server, Trash2, User, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { summarizeSecurity } from '../../../shared/security'
+import { localizedTitle } from '../../../shared/locales'
 import type { Catalog, CatalogEntry, CatalogInfo, CatalogLink, CatalogPreview, CatalogRef, CatalogSource } from '../../../shared/types'
 import { CatalogGameModal } from '../components/CatalogGameModal'
 import { Cover } from '../components/Cover'
@@ -9,7 +10,7 @@ import { Modal, Segmented } from '../components/ui'
 import { api, DEMO_CATALOG_URL, errorText } from '../api'
 import { dateTime, relativeTime } from '../format'
 import { useStore } from '../store'
-import { t } from '../i18n'
+import { language, t } from '../i18n'
 import { genreList } from '../genres'
 
 type Tab = 'games' | 'sources'
@@ -78,7 +79,8 @@ export function Catalogs({ selected }: { selected?: string }) {
       for (const e of catalogs[s.id]?.games ?? []) {
         const known = byId.get(e.id)
         if (known) known.catalogIds.push(s.id)
-        else byId.set(e.id, { entry: e, catalogId: s.id, catalogIds: [s.id] })
+        // The title in the UI language, where the catalog or the game has one.
+        else byId.set(e.id, { entry: { ...e, title: localizedTitle(e, language()) }, catalogId: s.id, catalogIds: [s.id] })
       }
     }
     return [...byId.values()]
@@ -626,7 +628,7 @@ export function CatalogPreviewModal({
                         </span>
                       )}
                     </div>
-                    <div className="mini-title">{g.title}</div>
+                    <div className="mini-title">{localizedTitle(g, language())}</div>
                     <div className="card-sub">{genreList(g.genres)}</div>
                   </>
                 )

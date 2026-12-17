@@ -15,7 +15,10 @@
       "genres": [
         "Racing",
         "Arcade"
-      ]
+      ],
+      "titles": {
+        "ru": "Звёздный дрифт"
+      }
     },
     {
       "id": "dev.mossbyte.hollow-pines",

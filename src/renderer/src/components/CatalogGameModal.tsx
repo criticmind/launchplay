@@ -1,13 +1,15 @@
 import { Download, ExternalLink, Library, Loader2, Plus, Puzzle, Users, Wrench, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { installMethodOf, platformName } from '../../../shared/plugins'
+import { localizedTitle, localizeManifest } from '../../../shared/locales'
 import { gameSecurity } from '../../../shared/security'
 import type { CatalogEntry, CatalogGamePreview, GameLink } from '../../../shared/types'
 import { api, errorText } from '../api'
 import { bytes, date } from '../format'
-import { t } from '../i18n'
+import { language, t } from '../i18n'
 import { isInstalled, useStore } from '../store'
 import { Cover } from './Cover'
+import { Markdown } from './Markdown'
 import { SecurityBadge } from './SecurityBadge'
 import { genreList } from '../genres'
 
@@ -26,7 +28,7 @@ export function CatalogGameModal({
 }: {
   catalogId?: string
   link?: GameLink
-  entry: Pick<CatalogEntry, 'id' | 'title' | 'poster' | 'genres'>
+  entry: Pick<CatalogEntry, 'id' | 'title' | 'titles' | 'poster' | 'genres'>
   /** The preview when it was already read (a game opened by a link). */
   initial?: CatalogGamePreview
   onClose(): void
@@ -55,8 +57,8 @@ export function CatalogGameModal({
     }
   }, [catalogId, linkUrl, linkGame, entry.id, initial, onClose])
 
-  const m = data?.manifest
-  const title = m?.title ?? entry.title ?? entry.id
+  const m = data && localizeManifest(data.manifest, language())
+  const title = m?.title ?? localizedTitle(entry, language())
   const inLibrary = games.find((g) => g.manifest.id === entry.id)
   const plan = data?.run
   const build = plan?.ok ? plan.build : undefined
@@ -168,7 +170,7 @@ export function CatalogGameModal({
           ) : (
             <div className="overview">
               <div className="overview-main">
-                {m.description && <p className="description">{m.description}</p>}
+                {m.description && <Markdown className="description" source={m.description} />}
                 {m.media.screenshots.length > 0 && (
                   <div className="shots-strip">
                     {m.media.screenshots.slice(0, 3).map((s) => (

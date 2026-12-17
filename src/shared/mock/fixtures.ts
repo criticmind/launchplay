@@ -16,6 +16,8 @@ interface Seed {
   title: string
   tagline: string
   description: string
+  /** The same texts in Russian, shown when the UI is in Russian (GameManifest.locales). */
+  ru?: { title?: string; tagline: string; description: string }
   developer: string
   publisher?: string
   year: number
@@ -36,13 +38,18 @@ const SEEDS: Seed[] = [
   {
     id: 'io.northlight.starfall-drift',
     title: 'Starfall Drift',
-    tagline: 'Гонки на солнечных парусах через пояс астероидов',
+    tagline: 'Solar-sail racing through the asteroid belt',
     description:
-      'Аркадные гонки в открытом космосе. Ловите солнечный ветер, срезайте путь через обломки и соревнуйтесь с друзьями в разделённом экране. Каждая трасса генерируется заново, а корабль собирается из сотни деталей.',
+      'An arcade racer in open space. Catch the solar wind, cut corners through the debris and race friends in split screen. Every track is generated anew, and your ship is assembled from a hundred parts.',
+    ru: {
+      tagline: 'Гонки на солнечных парусах через пояс астероидов',
+      description:
+        'Аркадные гонки в открытом космосе. Ловите солнечный ветер, срезайте путь через обломки и соревнуйтесь с друзьями в разделённом экране. Каждая трасса генерируется заново, а корабль собирается из сотни деталей.'
+    },
     developer: 'Northlight Games',
     year: 2025,
     genres: ['racing', 'arcade'],
-    tags: ['Кооператив', 'Сплит-скрин', 'Контроллер'],
+    tags: ['Co-op', 'Split screen', 'Controller'],
     style: { hue: 28, hue2: 260, motif: 'sun' },
     sizeGb: 6.4,
     version: '1.4.2',
@@ -55,13 +62,18 @@ const SEEDS: Seed[] = [
     // On a Mac the game's own script starts it through whichever Wine is installed.
     launch: { macos: { requires: [['wine', 'whisky']], runner: 'direct', executable: 'wine/run.sh', args: ['--option=100'] } },
     title: 'Hollow Pines',
-    tagline: 'Тихий хоррор в заснеженном лесу',
+    tagline: 'A quiet horror story in a snowbound forest',
     description:
-      'Вы смотритель лесной станции, на которой перестала работать связь. Исследуйте лес, чините оборудование и разбирайтесь, что за огни появляются между деревьями по ночам.',
+      'You are the keeper of a forest station that has lost all contact with the outside world. Explore the woods, repair the equipment and find out what the lights between the trees are at night.',
+    ru: {
+      tagline: 'Тихий хоррор в заснеженном лесу',
+      description:
+        'Вы смотритель лесной станции, на которой перестала работать связь. Исследуйте лес, чините оборудование и разбирайтесь, что за огни появляются между деревьями по ночам.'
+    },
     developer: 'Mossbyte',
     year: 2024,
     genres: ['horror', 'adventure'],
-    tags: ['Атмосферная', 'Сюжетная'],
+    tags: ['Atmospheric', 'Story rich'],
     style: { hue: 200, hue2: 190, motif: 'forest' },
     sizeGb: 11.2,
     version: '2.0.1',
@@ -71,13 +83,18 @@ const SEEDS: Seed[] = [
   {
     id: 'io.parcelpunk.neon-courier',
     title: 'Neon Courier',
-    tagline: 'Доставка за 30 секунд или бесплатно',
+    tagline: 'Delivered in 30 seconds or it is free',
     description:
-      'Паркур-платформер в ночном мегаполисе. Бегайте по крышам, уходите от дронов и доставляйте посылки, пока не закончилось время. Таблицы рекордов для каждого района.',
+      'A parkour platformer in a megacity at night. Run across rooftops, dodge drones and deliver parcels before the clock runs out. Leaderboards for every district.',
+    ru: {
+      tagline: 'Доставка за 30 секунд или бесплатно',
+      description:
+        'Паркур-платформер в ночном мегаполисе. Бегайте по крышам, уходите от дронов и доставляйте посылки, пока не закончилось время. Таблицы рекордов для каждого района.'
+    },
     developer: 'Parcel Punk',
     year: 2026,
     genres: ['action', 'platformer'],
-    tags: ['Спидран', 'Киберпанк'],
+    tags: ['Speedrun', 'Cyberpunk'],
     style: { hue: 310, hue2: 240, motif: 'city' },
     sizeGb: 4.1,
     version: '0.9.7',
@@ -87,14 +104,19 @@ const SEEDS: Seed[] = [
   {
     id: 'com.ironworks.ironbound-tactics',
     title: 'Ironbound Tactics',
-    tagline: 'Пошаговая стратегия о последнем гарнизоне',
+    tagline: 'Turn-based strategy about the last garrison',
     description:
-      'Командуйте отрядом механических стражей в пошаговых боях на гексагональных картах. Улучшайте броню, захватывайте мастерские и защищайте город от осады.',
+      'Command a squad of mechanical guardians in turn-based battles on hex maps. Upgrade armor, capture workshops and defend the city under siege.',
+    ru: {
+      tagline: 'Пошаговая стратегия о последнем гарнизоне',
+      description:
+        'Командуйте отрядом механических стражей в пошаговых боях на гексагональных картах. Улучшайте броню, захватывайте мастерские и защищайте город от осады.'
+    },
     developer: 'Ironworks Studio',
     publisher: 'Anvil Publishing',
     year: 2023,
     genres: ['strategy', 'tactics'],
-    tags: ['Пошаговая', 'Реиграбельность'],
+    tags: ['Turn-based', 'Replayable'],
     style: { hue: 18, hue2: 10, motif: 'grid' },
     sizeGb: 8.9,
     version: '3.2.0',
@@ -104,13 +126,18 @@ const SEEDS: Seed[] = [
   {
     id: 'dev.saltwind.tidecaller',
     title: 'Tidecaller',
-    tagline: 'Управляйте приливами, чтобы спасти архипелаг',
+    tagline: 'Command the tides to save the archipelago',
     description:
-      'Головоломка-приключение о хранительнице маяка, которая умеет поднимать и опускать море. Открывайте затонувшие острова, помогайте жителям и собирайте карту древнего мира.',
+      'A puzzle adventure about a lighthouse keeper who can raise and lower the sea. Uncover sunken islands, help the islanders and piece together a map of the ancient world.',
+    ru: {
+      tagline: 'Управляйте приливами, чтобы спасти архипелаг',
+      description:
+        'Головоломка-приключение о хранительнице маяка, которая умеет поднимать и опускать море. Открывайте затонувшие острова, помогайте жителям и собирайте карту древнего мира.'
+    },
     developer: 'Saltwind',
     year: 2025,
     genres: ['puzzle', 'adventure'],
-    tags: ['Расслабляющая', 'Рисованная'],
+    tags: ['Relaxing', 'Hand-drawn'],
     style: { hue: 185, hue2: 215, motif: 'waves' },
     sizeGb: 2.7,
     version: '1.1.0',
@@ -120,13 +147,18 @@ const SEEDS: Seed[] = [
   {
     id: 'io.crumbs.pixel-kitchen',
     title: 'Pixel Kitchen',
-    tagline: 'Хаотичная готовка на четверых',
+    tagline: 'Chaotic cooking for four',
     description:
-      'Кооперативный симулятор кухни, где плиты переезжают, а заказы сыплются без остановки. Играйте вчетвером на одном экране или по сети.',
+      'A co-op kitchen simulator where the stoves move around and the orders never stop. Play with four people on one screen or online.',
+    ru: {
+      tagline: 'Хаотичная готовка на четверых',
+      description:
+        'Кооперативный симулятор кухни, где плиты переезжают, а заказы сыплются без остановки. Играйте вчетвером на одном экране или по сети.'
+    },
     developer: 'Crumbs Collective',
     year: 2024,
     genres: ['party', 'simulation'],
-    tags: ['Кооператив', 'Сплит-скрин', 'Семейная'],
+    tags: ['Co-op', 'Split screen', 'Family'],
     style: { hue: 45, hue2: 350, motif: 'orbs' },
     sizeGb: 1.8,
     version: '1.7.3',
@@ -136,14 +168,19 @@ const SEEDS: Seed[] = [
   {
     id: 'com.emberfall.ashen-crown',
     title: 'Ashen Crown',
-    tagline: 'Ролевая игра о короне, которая сжигает своих владельцев',
+    tagline: 'An RPG about a crown that burns its owners',
     description:
-      'Открытый мир, нелинейный сюжет и бои, построенные на выносливости. Найдите наследника выжженного королевства или заберите корону себе.',
+      'An open world, a branching story and stamina-driven combat. Find the heir of the scorched kingdom or take the crown for yourself.',
+    ru: {
+      tagline: 'Ролевая игра о короне, которая сжигает своих владельцев',
+      description:
+        'Открытый мир, нелинейный сюжет и бои, построенные на выносливости. Найдите наследника выжженного королевства или заберите корону себе.'
+    },
     developer: 'Emberfall',
     publisher: 'Anvil Publishing',
     year: 2026,
     genres: ['rpg', 'action', 'Soulslike'],
-    tags: ['Открытый мир', 'Сложная'],
+    tags: ['Open world', 'Hard'],
     style: { hue: 12, hue2: 280, motif: 'mountains' },
     sizeGb: 42.5,
     version: '1.0.3',
@@ -153,13 +190,18 @@ const SEEDS: Seed[] = [
   {
     id: 'dev.verdant.orbital-gardens',
     title: 'Orbital Gardens',
-    tagline: 'Вырастите сад на станции у далёкой звезды',
+    tagline: 'Grow a garden on a station by a distant star',
     description:
-      'Неторопливый симулятор строительства: проектируйте оранжереи на орбите, выводите новые растения и обеспечивайте экипаж кислородом и едой.',
+      'A relaxed building sim: design greenhouses in orbit, breed new plants and keep the crew supplied with oxygen and food.',
+    ru: {
+      tagline: 'Вырастите сад на станции у далёкой звезды',
+      description:
+        'Неторопливый симулятор строительства: проектируйте оранжереи на орбите, выводите новые растения и обеспечивайте экипаж кислородом и едой.'
+    },
     developer: 'Verdant Labs',
     year: 2025,
     genres: ['simulation', 'strategy'],
-    tags: ['Строительство', 'Расслабляющая'],
+    tags: ['Building', 'Relaxing'],
     style: { hue: 140, hue2: 230, motif: 'rings' },
     sizeGb: 3.3,
     version: '0.6.0',
@@ -170,13 +212,18 @@ const SEEDS: Seed[] = [
     id: 'io.slipstream.frostline-rally',
     platforms: ['sega-genesis'],
     title: 'Frostline Rally',
-    tagline: 'Раллийные спецучастки за полярным кругом',
+    tagline: 'Rally stages above the Arctic Circle',
     description:
-      'Реалистичное ралли на льду и снегу. Настраивайте шипы и подвеску, следите за погодой и проходите ночные спецучастки вместе со штурманом.',
+      'Realistic rally on ice and snow. Tune studs and suspension, watch the weather and drive night stages with your co-driver.',
+    ru: {
+      tagline: 'Раллийные спецучастки за полярным кругом',
+      description:
+        'Реалистичное ралли на льду и снегу. Настраивайте шипы и подвеску, следите за погодой и проходите ночные спецучастки вместе со штурманом.'
+    },
     developer: 'Slipstream',
     year: 2024,
     genres: ['racing', 'simulation'],
-    tags: ['Руль', 'Реализм'],
+    tags: ['Steering wheel', 'Realistic'],
     style: { hue: 205, hue2: 220, motif: 'mountains' },
     sizeGb: 18.0,
     version: '2.3.1',
@@ -187,13 +234,18 @@ const SEEDS: Seed[] = [
     id: 'dev.lantern.quiet-lighthouse',
     platforms: ['ps1'],
     title: 'The Quiet Lighthouse',
-    tagline: 'Короткая история об одном шторме',
+    tagline: 'A short story about one storm',
     description:
-      'Двухчасовое повествовательное приключение. Восстановите события одной ночи по письмам, звукам и следам, оставленным в старом маяке.',
+      'A two-hour narrative adventure. Reconstruct the events of one night from letters, sounds and traces left in an old lighthouse.',
+    ru: {
+      tagline: 'Короткая история об одном шторме',
+      description:
+        'Двухчасовое повествовательное приключение. Восстановите события одной ночи по письмам, звукам и следам, оставленным в старом маяке.'
+    },
     developer: 'Lantern House',
     year: 2023,
     genres: ['adventure', 'puzzle'],
-    tags: ['Сюжетная', 'Короткая'],
+    tags: ['Story rich', 'Short'],
     style: { hue: 40, hue2: 215, motif: 'waves' },
     sizeGb: 0.9,
     version: '1.0.0',
@@ -203,13 +255,18 @@ const SEEDS: Seed[] = [
   {
     id: 'io.deepcore.rune-miners',
     title: 'Rune Miners',
-    tagline: 'Копайте глубже, пока шахта не проснулась',
+    tagline: 'Dig deeper before the mine wakes up',
     description:
-      'Рогалик про кооперативную добычу. Каждая вылазка меняет шахту, а найденные руны дают отряду новые умения.',
+      'A co-op mining roguelike. Every run changes the mine, and the runes you find give the team new skills.',
+    ru: {
+      tagline: 'Копайте глубже, пока шахта не проснулась',
+      description:
+        'Рогалик про кооперативную добычу. Каждая вылазка меняет шахту, а найденные руны дают отряду новые умения.'
+    },
     developer: 'Deepcore',
     year: 2026,
     genres: ['roguelike', 'action'],
-    tags: ['Кооператив', 'Процедурная генерация'],
+    tags: ['Co-op', 'Procedural'],
     style: { hue: 265, hue2: 300, motif: 'grid' },
     sizeGb: 2.2,
     version: '0.4.1',
@@ -219,13 +276,18 @@ const SEEDS: Seed[] = [
   {
     id: 'com.cloudline.skyward',
     title: 'Skyward',
-    tagline: 'Летающие острова и почтовые дирижабли',
+    tagline: 'Floating islands and mail airships',
     description:
-      'Исследуйте небо на собственном дирижабле, доставляйте почту между островами и узнайте, почему земля внизу скрыта облаками.',
+      'Explore the sky in your own airship, deliver mail between islands and find out why the ground below is hidden by clouds.',
+    ru: {
+      tagline: 'Летающие острова и почтовые дирижабли',
+      description:
+        'Исследуйте небо на собственном дирижабле, доставляйте почту между островами и узнайте, почему земля внизу скрыта облаками.'
+    },
     developer: 'Cloudline',
     year: 2025,
     genres: ['adventure', 'open-world'],
-    tags: ['Исследование', 'Расслабляющая'],
+    tags: ['Exploration', 'Relaxing'],
     style: { hue: 195, hue2: 30, motif: 'orbs' },
     sizeGb: 7.5,
     version: '1.2.0',
@@ -253,6 +315,7 @@ export function manifestFor(seed: Seed): GameManifest {
     title: seed.title,
     tagline: seed.tagline,
     description: seed.description,
+    ...(seed.ru ? { locales: { ru: seed.ru } } : {}),
     developer: seed.developer,
     publisher: seed.publisher,
     releaseDate: `${seed.year}-0${(h % 9) + 1}-1${h % 9}`,
@@ -269,7 +332,7 @@ export function manifestFor(seed: Seed): GameManifest {
       ),
       videos: [
         {
-          title: 'Трейлер',
+          title: 'Trailer',
           url: `https://github.com/example/${slug}/releases/download/media/trailer.mp4`,
           thumbnail: makeArt(seed.style, 'shot', h + 99)
         }
@@ -361,7 +424,7 @@ export const CATALOG_SOURCES: CatalogSource[] = [
   },
   {
     id: 'home',
-    name: 'Домашний сервер',
+    name: 'Home server',
     url: 'http://nas.local:8080/games/catalog.json',
     kind: 'remote',
     enabled: true,
@@ -399,8 +462,8 @@ export function retroCatalog(): Catalog {
     schema: 'launchplay.catalog/v2',
     id: 'retro-shelf',
     name: 'Retro Shelf',
-    description: 'Старые игры и демо из девяностых',
-    info: { name: 'Retro Shelf', description: 'Старые игры и демо из девяностых', maintainer: { name: 'Retro Shelf' } },
+    description: 'Old games and demos from the nineties',
+    info: { name: 'Retro Shelf', description: 'Old games and demos from the nineties', maintainer: { name: 'Retro Shelf' } },
     updatedAt: ago(60 * 24),
     games: ids.map((id) => {
       const m = MANIFESTS.find((g) => g.id === id)!
@@ -412,14 +475,14 @@ export function retroCatalog(): Catalog {
 export function catalogFor(source: CatalogSource): Catalog {
   const ids = CATALOG_MEMBERS[source.id] ?? []
   const home = source.id === 'home'
-  const description = home ? 'Игры с NAS в локальной сети' : 'Подборка инди-игр от сообщества'
+  const description = home ? 'Games from the NAS on the local network' : 'Indie games picked by the community'
   return {
     schema: 'launchplay.catalog/v2',
     id: source.id,
     name: source.name,
     description,
     info: home
-      ? { name: source.name, description, maintainer: { name: 'Дима' } }
+      ? { name: source.name, description, maintainer: { name: 'Dima' } }
       : {
           name: source.name,
           description,
@@ -436,8 +499,8 @@ export function catalogFor(source: CatalogSource): Catalog {
       ? {}
       : {
           catalogs: [
-            { url: 'http://nas.local:8080/games/catalog.json', name: 'Домашний сервер', description: 'Игры с NAS в локальной сети' },
-            { url: RETRO_URL, name: 'Retro Shelf', description: 'Старые игры и демо из девяностых' }
+            { url: 'http://nas.local:8080/games/catalog.json', name: 'Home server', description: 'Games from the NAS on the local network' },
+            { url: RETRO_URL, name: 'Retro Shelf', description: 'Old games and demos from the nineties' }
           ]
         }),
     updatedAt: source.lastSyncedAt ?? ago(0),
@@ -457,16 +520,16 @@ export function catalogFor(source: CatalogSource): Catalog {
 
 export const SAVE_BACKUPS: SaveBackup[] = [
   { id: 'b-001', gameId: 'com.emberfall.ashen-crown', createdAt: ago(60 * 26), reason: 'auto', gameVersion: '1.0.3', sizeBytes: 48_300_000, fileCount: 12 },
-  { id: 'b-002', gameId: 'com.emberfall.ashen-crown', createdAt: ago(60 * 24 * 5), reason: 'manual', gameVersion: '1.0.2', sizeBytes: 45_100_000, fileCount: 11, note: 'Перед финальным боссом' },
+  { id: 'b-002', gameId: 'com.emberfall.ashen-crown', createdAt: ago(60 * 24 * 5), reason: 'manual', gameVersion: '1.0.2', sizeBytes: 45_100_000, fileCount: 11, note: 'Before the final boss' },
   { id: 'b-003', gameId: 'io.northlight.starfall-drift', createdAt: ago(100), reason: 'auto', gameVersion: '1.4.2', sizeBytes: 2_400_000, fileCount: 3 },
   { id: 'b-004', gameId: 'dev.mossbyte.hollow-pines', createdAt: ago(60 * 24 * 40), reason: 'before-uninstall', gameVersion: '2.0.1', sizeBytes: 9_800_000, fileCount: 6 },
   { id: 'b-005', gameId: 'dev.lantern.quiet-lighthouse', createdAt: ago(60 * 24 * 199), reason: 'before-uninstall', gameVersion: '1.0.0', sizeBytes: 640_000, fileCount: 2 }
 ]
 
 export const FRIENDS: Friend[] = [
-  { peerId: 'k7f3…q2ma', displayName: 'Аня', avatarColor: '#ff7a59', addedAt: ago(60 * 24 * 60), online: true, nowPlaying: 'io.crumbs.pixel-kitchen' },
-  { peerId: 'p9x1…w8tz', displayName: 'Миша', avatarColor: '#5b8cff', addedAt: ago(60 * 24 * 30), online: true },
-  { peerId: 'c2v8…n4re', displayName: 'Лёша', avatarColor: '#3ecf8e', addedAt: ago(60 * 24 * 10), online: false, lastSeenAt: ago(60 * 7) }
+  { peerId: 'k7f3…q2ma', displayName: 'Anna', avatarColor: '#ff7a59', addedAt: ago(60 * 24 * 60), online: true, nowPlaying: 'io.crumbs.pixel-kitchen' },
+  { peerId: 'p9x1…w8tz', displayName: 'Mike', avatarColor: '#5b8cff', addedAt: ago(60 * 24 * 30), online: true },
+  { peerId: 'c2v8…n4re', displayName: 'Alex', avatarColor: '#3ecf8e', addedAt: ago(60 * 24 * 10), online: false, lastSeenAt: ago(60 * 7) }
 ]
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -495,7 +558,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     prerelease: false
   },
   social: {
-    displayName: 'Дмитрий',
+    displayName: 'Dmitry',
     shareLibraryWithFriends: false
   },
   plugins: {}
