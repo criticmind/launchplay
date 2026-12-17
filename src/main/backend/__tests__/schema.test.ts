@@ -20,14 +20,14 @@ describe('parseCatalog', () => {
         games: [
           { id: 'a', manifest: 'a.json', poster: 'a.jpg' },
           { id: 'a', manifest: 'dup.json' },
-          { id: 'b', manifest: 'https://cdn.dev/b.json', genres: ['RPG', 3] }
+          { id: 'b', manifest: 'https://cdn.dev/b.json', genres: ['RPG', 3, 'Soulslike'] }
         ]
       },
       'https://x.dev/catalog.json'
     )
     expect(c.games).toHaveLength(2)
     expect(c.games[0]).toMatchObject({ ref: { kind: 'manifest', url: 'https://x.dev/a.json' }, poster: 'https://x.dev/a.jpg' })
-    expect(c.games[1].genres).toEqual(['RPG'])
+    expect(c.games[1].genres).toEqual(['rpg', 'Soulslike'])
   })
   it('falls back to the host name', () => {
     expect(parseCatalog({ games: [] }, 'http://nas.local:8080/catalog.json').info.name).toBe('nas.local')

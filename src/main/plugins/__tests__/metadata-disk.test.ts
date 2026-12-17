@@ -80,7 +80,7 @@ describe('game details lookup on the disk backend', () => {
     ])
 
     const g = await importFolder('hollow_pines', { candidate: hit, fields: ['info', 'genres', 'images'], query: 'Hollow pines' })
-    expect(g.manifest).toMatchObject({ title: 'Hollow Pines', developer: 'Mossbyte', genres: ['Horror', 'Adventure'], tags: ['Atmospheric', 'Story rich'] })
+    expect(g.manifest).toMatchObject({ title: 'Hollow Pines', developer: 'Mossbyte', genres: ['horror', 'adventure'], tags: ['Atmospheric', 'Story rich'] })
     expect(g.manifest.description).toMatch(/forest station/)
     // Images are downloaded into the game's folder.
     const poster = mediaPath(storage(), g.manifest.media.poster)

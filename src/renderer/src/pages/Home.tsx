@@ -7,6 +7,7 @@ import { FavoriteButton, PrimaryAction, UpdateButton } from '../components/GameA
 import { playtime, relativeTime } from '../format'
 import { byLastPlayed, isInstalled, useStore, visible } from '../store'
 import { t } from '../i18n'
+import { genreList } from '../genres'
 
 export function Home() {
   const { games, navigate, loading, pickAndImport } = useStore()
@@ -54,7 +55,7 @@ export function Home() {
               <div key={e.id} className="poster-card" onClick={() => navigate({ page: 'catalogs' })}>
                 <div className="poster">{e.poster && <img src={e.poster} alt="" loading="lazy" />}</div>
                 <div className="card-title">{e.title}</div>
-                <div className="card-sub">{e.genres?.join(' · ')}</div>
+                <div className="card-sub">{genreList(e.genres)}</div>
               </div>
             ))}
           </Shelf>
@@ -80,7 +81,7 @@ export function Home() {
           <h1 className="hero-title">{hero.manifest.title}</h1>
           <p className="hero-tagline">{hero.manifest.tagline}</p>
           <div className="hero-meta">
-            <span>{hero.manifest.genres.join(' · ')}</span>
+            <span>{genreList(hero.manifest.genres)}</span>
             {hero.state.playtimeMinutes > 0 && <span>{t('{time} played', { time: playtime(hero.state.playtimeMinutes) })}</span>}
           </div>
           <div className="hero-actions">
@@ -156,7 +157,7 @@ export function Home() {
                   <img src={e.poster} alt="" loading="lazy" />
                 </div>
                 <div className="card-title">{e.title}</div>
-                <div className="card-sub">{e.genres?.join(' · ')}</div>
+                <div className="card-sub">{genreList(e.genres)}</div>
               </div>
             ))}
           </Shelf>

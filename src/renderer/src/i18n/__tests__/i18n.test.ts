@@ -2,12 +2,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
+import { STANDARD_GENRES } from '../../../../shared/genres'
 import { matchLanguage, resolveLanguage, UI_LANGUAGES } from '../../../../shared/languages'
 import { DICTS } from '..'
 import { en } from '../en'
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url))
-const PLUGIN_STRINGS = ['../../../../shared/builtin-plugins.ts', '../../../../main/plugins/wine.ts', '../../../../main/plugins/retroarch.ts', '../../../../shared/retroarch.ts', '../../../../main/plugins/metadata.ts', '../../../../main/backend/disk.ts'].map((p) => fileURLToPath(new URL(p, import.meta.url)))
+const PLUGIN_STRINGS = ['../../../../shared/builtin-plugins.ts', '../../../../main/plugins/wine.ts', '../../../../main/plugins/retroarch.ts', '../../../../shared/retroarch.ts', '../../../../main/plugins/metadata.ts', '../../../../main/backend/disk.ts', '../../../../shared/genres.ts'].map((p) => fileURLToPath(new URL(p, import.meta.url)))
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -38,6 +39,10 @@ describe('translations', () => {
 
   it.each(translated)('has a %s string for every key used in the UI', (lang) => {
     expect([...used].filter((k) => !(k in DICTS[lang]))).toEqual([])
+  })
+
+  it.each(translated)('translates every standard genre into %s', (lang) => {
+    expect(STANDARD_GENRES.map((g) => g.label).filter((k) => !(k in DICTS[lang]))).toEqual([])
   })
 
   it.each(translated)('has no %s strings that the UI no longer uses', (lang) => {

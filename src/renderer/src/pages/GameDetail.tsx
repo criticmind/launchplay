@@ -30,6 +30,7 @@ import { buildOf } from '../platform'
 import { canInstallAgain, isKeptInPlace } from '../../../shared/library'
 import { isInstalled, useStore, type GameTab } from '../store'
 import { t } from '../i18n'
+import { genreList } from '../genres'
 
 const REASON: Record<SaveBackup['reason'], string> = {
   manual: 'Manual',
@@ -193,7 +194,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               )}
               {m.ageRating && <span className="rating">{m.ageRating}</span>}
               <SecurityBadge summary={gameSecurity(m)} size="md" label />
-              <span>{m.genres.join(' · ')}</span>
+              <span>{genreList(m.genres)}</span>
               <span>{m.releaseDate?.slice(0, 4)}</span>
               {m.players && (
                 <span>
@@ -284,7 +285,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Info label={t('Developer')} value={m.developer} />
               {m.publisher && <Info label={t('Publisher')} value={m.publisher} />}
               <Info label={t('Release date')} value={date(m.releaseDate)} />
-              <Info label={t('Genres')} value={m.genres.join(', ')} />
+              <Info label={t('Genres')} value={genreList(m.genres, ', ')} />
               <Info label={t('Version')} value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
               <Info label={t('Size')} value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
               <Info label={t('Source')} value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? t('From disk') : t('Manual'))} />

@@ -50,7 +50,7 @@ All sources are asked at once with a `GET` request (Electron's network stack: sy
       "developer": "Mossbyte",
       "publisher": "Mossbyte",
       "releaseDate": "2024-10-31",
-      "genres": ["Horror", "Adventure"],
+      "genres": ["horror", "adventure"],
       "tags": ["Atmospheric", "Story rich"],
       "ageRating": "16+",
       "players": { "min": 1, "max": 1, "online": false },
@@ -77,7 +77,7 @@ Only `title` is required in a result (`name` is accepted too). The fields mean t
 | Field | Meaning |
 | --- | --- |
 | `id` | The source's own id of the game. Used to find the same result again on refresh; without it the title is compared. Numbers are accepted. |
-| `genres`, `tags` | Lists of strings. `categories` is read as more genres. |
+| `genres`, `tags` | Lists of strings. `categories` is read as more genres. Standard genres are best sent as slugs (`"horror"`), see [storage.md](storage.md#genres); other genres are kept as written. |
 | `releaseDate` | `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. |
 | `media.poster` | 2:3 cover. `hero` is the 16:9 backdrop; without it the first screenshot (or the poster) is used. |
 | `media.videos` | Objects as above, or plain URLs. |

@@ -27,6 +27,7 @@ import { defaultDirs, expandVars, type KnownDirs } from './paths'
 import { loadSettings, saveSettings, type StoredSettings } from './settings'
 import { copyIn, copyOut, newBackupId, resolveLocations, type StoredBackup } from './saves'
 import { safeSegment, Storage } from './storage'
+import { normalizeGenres } from '../../shared/genres'
 
 /** What the backend needs from the app shell (Electron in production, stubs in tests). */
 export interface Host {
@@ -830,7 +831,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
           title: req.title,
           description: '',
           developer: req.developer,
-          genres: req.genres,
+          genres: normalizeGenres(req.genres),
           media: {
             poster: await writeImage(id, 'poster', req.poster ?? makeArt(style, 'poster', seed, req.title)),
             hero: await writeImage(id, 'hero', makeArt(style, 'hero', seed)),
@@ -852,7 +853,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
           const poster = g.manifest.media.poster
           await attachMetadata(g, candidate, fields, query, pluginId)
           // What the user saw in the dialog wins over the result.
-          Object.assign(g.manifest, { title: req.title, developer: req.developer, genres: req.genres.length ? req.genres : g.manifest.genres })
+          Object.assign(g.manifest, { title: req.title, developer: req.developer, genres: req.genres.length ? normalizeGenres(req.genres) : g.manifest.genres })
           if (req.poster) g.manifest.media.poster = poster
         } catch (e) {
           console.warn(`[metadata] import ${g.state.id}: ${(e as Error).message}`)

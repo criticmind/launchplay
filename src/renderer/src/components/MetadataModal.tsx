@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import { t } from '../i18n'
 import { MetadataFieldPicker, MetadataSearch } from './MetadataSearch'
 import { Modal } from './ui'
+import { genreList } from '../genres'
 
 /**
  * "Find game details" on the game page: search the sources, pick a result, choose which parts
@@ -83,7 +84,7 @@ export function MetadataModal({ game, refreshed, onClose }: { game: LibraryGame;
             <div className="meta-preview-head">
               <b>{selected.title}</b>
               <span className="muted small">
-                {[selected.releaseDate?.slice(0, 4), selected.developer, selected.genres?.join(', ')].filter(Boolean).join(' · ')}
+                {[selected.releaseDate?.slice(0, 4), selected.developer, genreList(selected.genres, ', ')].filter(Boolean).join(' · ')}
               </span>
               {selected.url && (
                 <a className="link small" href={selected.url} target="_blank" rel="noreferrer">

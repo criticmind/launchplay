@@ -7,6 +7,7 @@ import { bytes, playtime, relativeTime } from '../format'
 import { byLastPlayed, isInstalled, useStore, visible, type LibraryFilter } from '../store'
 import { t } from '../i18n'
 import { api } from '../api'
+import { genreIds, genreLabel, genreList } from '../genres'
 
 type Sort = 'recent' | 'title' | 'playtime' | 'added'
 
@@ -21,15 +22,16 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
   const hiddenCount = games.length - visible(games).length
   const showingHidden = filter === 'hidden'
   const lib = showingHidden ? games.filter((g) => g.state.hidden) : visible(games)
-  const genres = useMemo(() => [...new Set(lib.flatMap((g) => g.manifest.genres))].sort(), [lib])
+  // Standard and custom genres in one list, sorted by the name shown.
+  const genres = useMemo(() => [...new Set(lib.flatMap((g) => genreIds(g.manifest.genres)))].sort((a, b) => genreLabel(a).localeCompare(genreLabel(b))), [lib])
 
   const q = (query ?? '').trim().toLowerCase()
   const list = lib
     .filter((g) =>
       filter === 'installed' ? isInstalled(g) : filter === 'favorites' ? g.state.favorite : filter === 'not-installed' ? !isInstalled(g) : true
     )
-    .filter((g) => !genre || g.manifest.genres.includes(genre))
-    .filter((g) => !q || [g.manifest.title, g.manifest.developer, ...g.manifest.genres].some((s) => s.toLowerCase().includes(q)))
+    .filter((g) => !genre || genreIds(g.manifest.genres).includes(genre))
+    .filter((g) => !q || [g.manifest.title, g.manifest.developer, ...g.manifest.genres, genreList(g.manifest.genres)].some((s) => s.toLowerCase().includes(q)))
     .sort((a, b) =>
       sort === 'title'
         ? a.manifest.title.localeCompare(b.manifest.title)
@@ -84,7 +86,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
         </button>
         {genres.map((g) => (
           <button key={g} className={`chip ${genre === g ? 'active' : ''}`} onClick={() => setGenre(genre === g ? null : g)}>
-            {g}
+            {genreLabel(g)}
           </button>
         ))}
       </div>
@@ -112,7 +114,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
               <div className="row-main">
                 <div className="row-title">{g.manifest.title}</div>
                 <div className="row-sub">
-                  {g.manifest.developer} · {g.manifest.genres.join(', ')}
+                  {g.manifest.developer} · {genreList(g.manifest.genres, ', ')}
                 </div>
               </div>
               <div className="row-col">{relativeTime(g.state.lastPlayedAt)}</div>

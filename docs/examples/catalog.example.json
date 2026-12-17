@@ -22,7 +22,7 @@
       "manifest": "https://raw.githubusercontent.com/indie-collective/catalog/main/games/ashen-crown/manifest.json",
       "title": "Ashen Crown",
       "poster": "https://raw.githubusercontent.com/indie-collective/catalog/main/games/ashen-crown/poster.jpg",
-      "genres": ["RPG", "Action"],
+      "genres": ["rpg", "action"],
       "security": {
         "scanner": "VirusTotal",
         "result": "clean",
@@ -45,7 +45,7 @@
         "title": "Quiet Lighthouse",
         "description": "A short walking story about a lighthouse keeper.",
         "developer": "Lantern",
-        "genres": ["Adventure"],
+        "genres": ["adventure", "Walking simulator"],
         "media": { "poster": "https://nas.local/art/quiet-lighthouse.jpg" },
         "builds": [
           {

@@ -9,6 +9,7 @@ import { t } from '../i18n'
 import { isInstalled, useStore } from '../store'
 import { Cover } from './Cover'
 import { SecurityBadge } from './SecurityBadge'
+import { genreList } from '../genres'
 
 /**
  * A catalog game before it is added: the same details as the game page (art, description,
@@ -77,7 +78,7 @@ export function CatalogGameModal({ catalogId, entry, onClose }: { catalogId: str
               <div className="hero-meta">
                 {m?.ageRating && <span className="rating">{m.ageRating}</span>}
                 <SecurityBadge summary={security} size="md" label />
-                <span>{(m?.genres ?? entry.genres ?? []).join(' · ')}</span>
+                <span>{genreList(m?.genres ?? entry.genres)}</span>
                 {m?.releaseDate && <span>{m.releaseDate.slice(0, 4)}</span>}
                 {m?.players && (
                   <span>
