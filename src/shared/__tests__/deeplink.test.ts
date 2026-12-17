@@ -14,7 +14,7 @@ describe('deep links', () => {
     expect(parseDeepLink('launchplay:open?url=owner/repo')).toBe('owner/repo')
     expect(parseDeepLink('LaunchPlay://Open?url=github:o/r')).toBe('github:o/r')
     expect(parseDeepLink('launchplay://add?url=owner/repo')).toBe('owner/repo')
-    expect(parseDeepLink('https://criticmind.github.io/launchplay/open?url=owner/repo')).toBe('owner/repo')
+    expect(parseDeepLink('https://criticmind.ai/launchplay/open?url=owner/repo')).toBe('owner/repo')
   })
 
   it('ignores other links and actions', () => {

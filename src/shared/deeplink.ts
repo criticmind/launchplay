@@ -14,8 +14,11 @@
 
 export const DEEP_LINK_SCHEME = 'launchplay'
 
-/** The https page that hands a link over to the app (site/open in this repository, on GitHub Pages). */
-export const OPEN_PAGE_URL = 'https://criticmind.github.io/launchplay/open/'
+/**
+ * The https page that hands a link over to the app (site/open in this repository, on GitHub Pages
+ * under the organization's custom domain criticmind.ai).
+ */
+export const OPEN_PAGE_URL = 'https://criticmind.ai/launchplay/open/'
 
 /** Where people without the app get it. */
 export const INSTALL_URL = 'https://github.com/criticmind/launchplay/releases/latest'

@@ -59,7 +59,7 @@ The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with gener
 A game or catalog can have a **Play on LaunchPlay** button in its README; it opens the game (or catalog) right in the app, in the same preview as **Add by link**, and nothing is installed until you press **Install**. Badges, a ready-to-paste code and the link format are in [docs/badges.md](docs/badges.md):
 
 ```markdown
-[![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.github.io/launchplay/open/?url=owner/repo)
+[![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.ai/launchplay/open/?url=owner/repo)
 [![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install.svg)](https://github.com/criticmind/launchplay/releases/latest)
 ```
 
