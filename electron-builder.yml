@@ -1,13 +1,14 @@
 # Packaging config for electron-builder. `make package` builds for the current OS into dist/.
 appId: dev.criticmind.launchplay
 productName: LaunchPlay
-copyright: Copyright © 2026 criticmind
+copyright: Copyright © 2026 Criticmind, Inc.
 directories:
   output: dist
   buildResources: build
 files:
   - out/**
   - package.json
+  - LICENSE
 asarUnpack: []
 mac:
   category: public.app-category.games

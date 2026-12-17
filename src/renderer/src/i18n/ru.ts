@@ -480,4 +480,6 @@ export const ru: Dict = {
   "Console": "Консоль",
   "Runs through {plugin}": "Запускается через {plugin}",
   "No plugin runs {platform} games yet": "Пока нет плагина для игр {platform}",
+  "Made by": "Автор:",
+  "Free to use, share and modify with credit to the author": "Свободно для использования, распространения и изменений с указанием автора",
 }

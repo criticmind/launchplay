@@ -39,7 +39,8 @@
     "smol-toml": "^1.9.1",
     "yaml": "^2.9.1"
   },
-  "author": "criticmind",
+  "author": "Criticmind, Inc. (https://criticmind.ai)",
+  "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/criticmind/launchplay",
   "desktopName": "launchplay.desktop"
 }
