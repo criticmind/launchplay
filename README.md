@@ -1,5 +1,7 @@
 # LaunchPlay
 
+[![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install-large.svg)](https://github.com/criticmind/launchplay/releases/latest)
+
 A game launcher and home game library. Connect a catalog by URL or as a local file; each game is described inline, by a manifest, or by a game folder on GitHub or your own file server, and the launcher keeps posters, metadata and save-file backups on your disk.
 
 ![Home](docs/screenshots/home-dark.jpg)

@@ -212,6 +212,17 @@ launchplay/
 - Links are fetched without credentials: files in private repositories cannot be read. A `raw.githubusercontent.com/…?token=…` link expires soon.
 - Metadata of added games is read again after every catalog refresh (and every hour for games added by link). A new `version` in a build offers players an update; the rest (texts, art) is updated silently.
 
+## A badge for your README
+
+Once the manifest is published, add a **Play on LaunchPlay** button to your repository's README: it opens the game in LaunchPlay (the same preview as **Add by link**; nothing installs without the player's click). Put the manifest's location after `?url=`: `owner/repo` when `meta.yaml` is in the repository root, `owner/repo/launchplay` for a folder, `owner/repo/launchplay@main` for a branch, or an https link to the manifest. An **Install LaunchPlay** button next to it helps players who do not have the app yet.
+
+```markdown
+[![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.github.io/launchplay/open/?url=owner/repo/launchplay)
+[![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install.svg)](https://github.com/criticmind/launchplay/releases/latest)
+```
+
+Large buttons, HTML for a centered block and the link format are in [badges.md](badges.md); the [badge builder](https://criticmind.github.io/launchplay/) writes the code for your link.
+
 ## Checklist
 
 - [ ] `id` is reverse-domain, lowercase, and will never change.
@@ -221,6 +232,7 @@ launchplay/
 - [ ] `saves` lists where saves are on each platform.
 - [ ] Translations under `locales`, and description files exist at the linked paths.
 - [ ] The game opens in **Add game → Link to a game or catalog…** with the right title, art, description and "how it runs here".
+- [ ] The README has the **Play on LaunchPlay** and **Install LaunchPlay** badges, and the Play badge opens the game ([A badge for your README](#a-badge-for-your-readme)).
 
 ## A prompt for an LLM
 
@@ -289,6 +301,14 @@ DESCRIPTION FILES (Markdown)
 
 FINALLY
 - Print the files, then a list of every TODO and every assumption you made.
+- Then give the Markdown to paste at the top of my README: a "Play on LaunchPlay" badge
+  that opens the game, and an "Install LaunchPlay" badge for players without the app.
+  Replace <owner>/<repo>/launchplay with where meta.yaml lives (owner/repo for the
+  repository root, add @<branch> for a branch other than the default):
+    [![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.github.io/launchplay/open/?url=<owner>/<repo>/launchplay)
+    [![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install.svg)](https://github.com/criticmind/launchplay/releases/latest)
+  Larger buttons: play-large.svg and install-large.svg instead of play.svg and
+  install.svg.
 - Then show the line a catalog maintainer adds to their catalog, e.g.
   { "id": "<id>", "github": "<owner>/<repo>/launchplay" }
   and remind me to test the folder link in LaunchPlay via
