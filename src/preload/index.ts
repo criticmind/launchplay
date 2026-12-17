@@ -3,7 +3,7 @@ import { API_CHANNEL, API_EVENT_CHANNEL, type ApiEvent, type LaunchPlayApi } fro
 
 const methods = [
   'listGames', 'getGame', 'setFavorite', 'setHidden', 'removeFromLibrary',
-  'install', 'uninstall', 'launch', 'revealInFolder',
+  'install', 'uninstall', 'checkGameUpdates', 'updateGame', 'launch', 'revealInFolder',
   'inspectImport', 'importGame', 'pickImportPath', 'pickFolder', 'pickFile', 'revealPath',
   'saveLocations', 'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
   'listCatalogs', 'addCatalog', 'syncCatalog', 'removeCatalog', 'getCatalog', 'previewCatalog', 'previewCatalogGame', 'addFromCatalog',
@@ -14,6 +14,11 @@ const methods = [
   'getUpdateStatus', 'checkForUpdates', 'installUpdate',
   'getIdentity', 'createShare', 'saveShareFile', 'openShare', 'listFriends', 'getInvite', 'addFriend', 'renameFriend', 'removeFriend', 'friendLibrary', 'listFriendRequests', 'acceptFriendRequest', 'declineFriendRequest', 'platform', 'takeOpenLink'
 ] as const satisfies readonly Exclude<keyof LaunchPlayApi, 'onEvent'>[]
+
+// Every API method must be listed above, or the renderer gets "api.x is not a function".
+// A method left out fails the type check here: "Property 'x' is missing".
+const unlisted: Record<Exclude<Exclude<keyof LaunchPlayApi, 'onEvent'>, (typeof methods)[number]>, never> = {}
+void unlisted
 
 const api = Object.fromEntries(
   methods.map((m) => [m, (...args: unknown[]) => ipcRenderer.invoke(API_CHANNEL, m, args)])
