@@ -115,6 +115,7 @@ make preview     # run the production build in Electron
 make test        # Vitest suite (make test-watch for watch mode)
 make lint        # oxlint + type-check
 make check       # lint + test + build, what CI runs
+make icons       # regenerate app icons for all OSes (scripts/icons.mjs)
 make package     # installers for this OS into dist/ (make package-dir: unpacked app only)
 make clean       # remove out/ and dist/ (make distclean also removes node_modules)
 ```
@@ -142,7 +143,7 @@ To add a language: add its code and name to `src/shared/languages.ts`, add `xx.t
 
 - Tests use [Vitest](https://vitest.dev) and live next to the code in `__tests__` folders (`src/**/*.test.ts`). The disk backend is tested end to end against temp folders, with a fetcher that serves `file:` URLs.
 - Lint uses [oxlint](https://oxc.rs) (`.oxlintrc.json`): typescript-eslint does not support TypeScript 7 yet.
-- Packaging uses [electron-builder](https://www.electron.build) (`electron-builder.yml`, icon in `build/icon.png`). macOS builds are unsigned until a Developer ID is configured (`CSC_LINK`, `CSC_KEY_PASSWORD`); unsigned apps need right-click → Open the first time.
+- Packaging uses [electron-builder](https://www.electron.build) (`electron-builder.yml`). App icons for every OS (`build/icon.icns`, `build/icon.ico`, `build/icons/*.png`, plus the runtime window icon in `src/main/assets/`) are generated from one vector design in `scripts/icons.mjs`: edit it and run `make icons`. macOS builds are unsigned until a Developer ID is configured (`CSC_LINK`, `CSC_KEY_PASSWORD`); unsigned apps need right-click → Open the first time.
 - CI (`.github/workflows/ci.yml`) runs `make check` on every push to `main` and on every pull request.
 - Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway". Installed copies find new releases and update themselves in one click ([docs/updates.md](docs/updates.md)).
 

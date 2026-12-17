@@ -94,6 +94,10 @@ test-watch: install ## Run tests in watch mode
 .PHONY: check
 check: lint test build ## Everything CI runs: lint, type-check, tests and build
 
+.PHONY: icons
+icons: install ## Regenerate app icons for all OSes from scripts/icons.mjs (build/, src/main/assets/)
+	$(NPM) run icons
+
 .PHONY: package
 package: install ## Build installers for this OS into dist/ (macOS: dmg+zip, Windows: nsis, Linux: AppImage+tar.gz)
 	$(NPM) run package

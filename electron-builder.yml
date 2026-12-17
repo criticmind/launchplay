@@ -11,6 +11,7 @@ files:
   - LICENSE
 asarUnpack: []
 mac:
+  icon: build/icon.icns
   category: public.app-category.games
   artifactName: ${productName}-${version}-macos-${arch}.${ext}
   target:
@@ -23,6 +24,7 @@ mac:
 dmg:
   writeUpdateInfo: false
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64, arm64]
@@ -32,6 +34,8 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 linux:
+  # Hicolor PNG set (16-1024); electron-builder picks sizes by file name.
+  icon: build/icons
   category: Game
   artifactName: ${productName}-${version}-linux-${arch}.${ext}
   target:
