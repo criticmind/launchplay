@@ -16,9 +16,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "oxlint",
+    "icons": "node scripts/icons.mjs",
     "package": "electron-vite build && electron-builder --publish never"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
