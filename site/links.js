@@ -1,6 +1,6 @@
 // Shared by the LaunchPlay web pages. Keep in step with src/shared/deeplink.ts.
 export const SCHEME = 'launchplay'
-export const OPEN_PAGE_URL = 'https://criticmind.github.io/launchplay/open/'
+export const OPEN_PAGE_URL = 'https://criticmind.ai/launchplay/open/'
 export const INSTALL_URL = 'https://github.com/criticmind/launchplay/releases/latest'
 export const BADGE_BASE = 'https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/'
 

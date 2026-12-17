@@ -217,11 +217,11 @@ launchplay/
 Once the manifest is published, add a **Play on LaunchPlay** button to your repository's README: it opens the game in LaunchPlay (the same preview as **Add by link**; nothing installs without the player's click). Put the manifest's location after `?url=`: `owner/repo` when `meta.yaml` is in the repository root, `owner/repo/launchplay` for a folder, `owner/repo/launchplay@main` for a branch, or an https link to the manifest. An **Install LaunchPlay** button next to it helps players who do not have the app yet.
 
 ```markdown
-[![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.github.io/launchplay/open/?url=owner/repo/launchplay)
+[![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.ai/launchplay/open/?url=owner/repo/launchplay)
 [![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install.svg)](https://github.com/criticmind/launchplay/releases/latest)
 ```
 
-Large buttons, HTML for a centered block and the link format are in [badges.md](badges.md); the [badge builder](https://criticmind.github.io/launchplay/) writes the code for your link.
+Large buttons, HTML for a centered block and the link format are in [badges.md](badges.md); the [badge builder](https://criticmind.ai/launchplay/) writes the code for your link.
 
 ## Checklist
 
@@ -305,7 +305,7 @@ FINALLY
   that opens the game, and an "Install LaunchPlay" badge for players without the app.
   Replace <owner>/<repo>/launchplay with where meta.yaml lives (owner/repo for the
   repository root, add @<branch> for a branch other than the default):
-    [![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.github.io/launchplay/open/?url=<owner>/<repo>/launchplay)
+    [![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.ai/launchplay/open/?url=<owner>/<repo>/launchplay)
     [![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install.svg)](https://github.com/criticmind/launchplay/releases/latest)
   Larger buttons: play-large.svg and install-large.svg instead of play.svg and
   install.svg.
