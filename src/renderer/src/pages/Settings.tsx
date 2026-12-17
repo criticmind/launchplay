@@ -191,7 +191,16 @@ export function SettingsPage() {
         </Row>
       </Group>
 
-      <p className="about">LaunchPlay {__APP_VERSION__}</p>
+      <p className="about">
+        LaunchPlay {__APP_VERSION__}
+        <br />
+        {t('Made by')}{' '}
+        <a href="https://criticmind.ai" target="_blank" rel="noreferrer">
+          Criticmind, Inc.
+        </a>
+        {' · '}
+        {t('Free to use, share and modify with credit to the author')}
+      </p>
     </div>
   )
 }

@@ -92,3 +92,9 @@ catalog/
 ```
 
 Storage is described in [docs/storage.md](docs/storage.md); the catalog format, game folders, security claims and the local catalog index in [docs/catalogs.md](docs/catalogs.md); plugins (Wine, emulators) and their options format in [docs/plugins.md](docs/plugins.md); the game details lookup and its source format in [docs/metadata.md](docs/metadata.md).
+
+## License
+
+Free to use, copy, modify and distribute, including commercially, under the [LaunchPlay License](LICENSE) (MIT with attribution). Any copy or derived program must credit the original author: show "Based on LaunchPlay by Criticmind, Inc. (https://criticmind.ai)" in its About screen, or in the README if it has no user interface.
+
+Author: [Criticmind, Inc.](https://criticmind.ai)

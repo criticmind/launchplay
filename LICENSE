@@ -1,0 +1,44 @@
+LaunchPlay License (MIT with attribution)
+
+Copyright (c) 2026 Criticmind, Inc. (https://criticmind.ai)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+1. The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+2. Attribution. Any distributed copy of the Software, modified or not, and any
+   work based on it must credit the original author clearly and visibly:
+
+   a) Programs with a user interface must show the following notice in their
+      "About" screen (or, if they have none, in an equivalent place the user
+      can easily reach, such as a settings, credits or help screen):
+
+          Based on LaunchPlay by Criticmind, Inc. (https://criticmind.ai)
+
+      An unmodified copy may show "LaunchPlay by Criticmind, Inc.
+      (https://criticmind.ai)" instead.
+
+   b) Programs without a user interface, libraries and source distributions
+      must include the same notice in their README or accompanying
+      documentation.
+
+   The notice may be translated, but it must not be removed, hidden or made
+   less prominent than other credits.
+
+3. The names "Criticmind" and "LaunchPlay" may not be used to endorse or
+   promote products derived from the Software without prior written
+   permission, other than in the notice required above.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
