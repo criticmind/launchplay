@@ -4,6 +4,7 @@ import { detectKind, parseName, slugify } from '../naming'
 import { resolveRun, type PluginInfo } from '../plugins'
 import { applyPatch, resolveConfig } from '../settings-schema'
 import { mockPlugins } from './plugins'
+import { createMockUpdater } from './updates'
 import { makeArt, styleForTitle } from './art'
 import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } from '../metadata'
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
@@ -461,6 +462,8 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       delete s.metadata
       return changed(s)
     },
+
+    ...createMockUpdater((update) => emit({ type: 'update-changed', update })),
 
     async listFriends() {
       return structuredClone(FRIENDS)

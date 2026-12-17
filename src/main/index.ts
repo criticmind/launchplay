@@ -1,11 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
-import { API_CHANNEL, API_EVENT_CHANNEL, type ApiMethod, type LaunchPlayApi } from '../shared/api'
+import { API_CHANNEL, API_EVENT_CHANNEL, UPDATER_METHODS, type ApiEvent, type ApiMethod, type BackendApi, type LaunchPlayApi } from '../shared/api'
 import { resolveLanguage, type UiLanguage } from '../shared/languages'
 import { createMockBackend } from '../shared/mock/backend'
 import { createDiskBackend } from './backend/disk'
 import { handleMediaScheme, registerMediaScheme } from './backend/protocol'
 import { Storage } from './backend/storage'
+import { UPDATE_REPO } from '../shared/updates'
+import { createUpdater } from './updater'
 
 // LAUNCHPLAY_DATA overrides the data folder (tests, portable setups).
 // LAUNCHPLAY_MOCK=1 runs the UI on the in-memory mock backend instead of the disk.
@@ -28,7 +30,7 @@ const DIALOG_TEXT: Record<UiLanguage, { addGame: string; gamesAndArchives: strin
   vi: { addGame: 'Thêm trò chơi', gamesAndArchives: 'Trò chơi và tệp nén', allFiles: 'Tất cả tệp' }
 }
 
-const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
+const backend: BackendApi & Partial<LaunchPlayApi> & { ready?: Promise<void> } = useMock
   ? createMockBackend(process.platform)
   : createDiskBackend({
       dataDir,
@@ -60,6 +62,33 @@ const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
         return net.fetch(url, init)
       }
     })
+
+const broadcast = (event: ApiEvent) => {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(API_EVENT_CHANNEL, event)
+}
+
+// Updates of LaunchPlay itself from GitHub Releases (docs/updates.md). The mock backend fakes them.
+const updater = createUpdater({
+  repo: process.env.LAUNCHPLAY_UPDATE_REPO || UPDATE_REPO,
+  token: process.env.LAUNCHPLAY_UPDATE_TOKEN || undefined,
+  currentVersion: app.getVersion(),
+  platform: process.platform,
+  arch: process.arch,
+  packaged: app.isPackaged,
+  exePath: process.execPath,
+  env: process.env,
+  fetch: async (url, init) => {
+    await app.whenReady()
+    return net.fetch(url, init)
+  },
+  settings: async () => (await backend.getSettings()).updates,
+  onChange: (update) => broadcast({ type: 'update-changed', update }),
+  host: {
+    tempDir: app.getPath('temp'),
+    quit: () => app.quit(),
+    relaunch: (execPath) => app.relaunch({ execPath, args: [] })
+  }
+})
 
 function createWindow() {
   const isMac = process.platform === 'darwin'
@@ -129,6 +158,10 @@ ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
     return r.canceled ? null : r.filePaths[0]
   }
   if (useMock && method === 'setTheme') nativeTheme.themeSource = args[0] as 'system' | 'light' | 'dark'
+  if (!useMock && (UPDATER_METHODS as readonly string[]).includes(method)) {
+    const fn = updater[method as (typeof UPDATER_METHODS)[number]] as (...a: unknown[]) => Promise<unknown>
+    return fn(...args)
+  }
   await backend.ready
   const fn = backend[method] as (...a: unknown[]) => Promise<unknown>
   if (typeof fn !== 'function') throw new Error(`Unknown API method ${String(method)}`)
@@ -143,13 +176,12 @@ ipcMain.handle('launchplay:accent-color', () => {
   }
 })
 
-backend.onEvent((event) => {
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(API_EVENT_CHANNEL, event)
-})
+backend.onEvent(broadcast)
 
 app.whenReady().then(() => {
   handleMediaScheme(new Storage(dataDir))
   createWindow()
+  if (!useMock && process.env.LAUNCHPLAY_UPDATE_CHECK !== '0') updater.start()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

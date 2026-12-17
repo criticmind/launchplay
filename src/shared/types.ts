@@ -428,6 +428,13 @@ export interface AppSettings {
     maxConcurrent: number
     limitKbps: number | null
   }
+  /** Updates of LaunchPlay itself from GitHub Releases (docs/updates.md). */
+  updates: {
+    /** Look for a new version at start and every few hours. */
+    autoCheck: boolean
+    /** Offer pre-releases (betas) too. */
+    prerelease: boolean
+  }
   /** Reserved for the P2P feature. */
   social: {
     displayName: string

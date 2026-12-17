@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PluginInfo } from '../../shared/plugins'
 import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
+import type { UpdateStatus } from '../../shared/updates'
 import { api, errorText } from './api'
 import { t } from './i18n'
 
@@ -15,6 +16,8 @@ export type Route =
   | { page: 'settings' }
   /** A plugin's settings; `sub` is the id of a nested settings page of its schema. */
   | { page: 'plugin'; id: string; sub?: string }
+  /** A new version of LaunchPlay: release notes and the update button. */
+  | { page: 'update' }
 
 export type LibraryFilter = 'all' | 'installed' | 'favorites' | 'not-installed' | 'hidden'
 export type GameTab = 'overview' | 'media' | 'saves' | 'files'
@@ -59,6 +62,8 @@ interface Store {
   running: string | null
   /** Games whose process is running. */
   playing: string[]
+  /** Updates of LaunchPlay itself. */
+  update: UpdateStatus | null
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -81,6 +86,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [running, setRunning] = useState<string | null>(null)
   const [playing, setPlaying] = useState<string[]>([])
   const [importState, setImportState] = useState<Store['importState']>(null)
+  const [update, setUpdate] = useState<UpdateStatus | null>(null)
 
   const refresh = useCallback(async () => {
     setGames(await api.listGames())
@@ -91,7 +97,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     refresh()
     api.getSettings().then(setSettings)
     api.listPlugins().then(setPlugins)
+    api.getUpdateStatus().then(setUpdate)
     return api.onEvent((e) => {
+      if (e.type === 'update-changed') setUpdate(e.update)
       if (e.type === 'plugins-changed') setPlugins(e.plugins)
       if (e.type === 'game-updated') setGames((gs) => gs.map((g) => (g.manifest.id === e.game.manifest.id ? e.game : g)))
       else if (e.type === 'library-changed') refresh()
@@ -197,9 +205,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toasts,
       toast,
       running,
-      playing
+      playing,
+      update
     }
-  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport])
+  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport, update])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

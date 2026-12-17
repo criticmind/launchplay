@@ -490,6 +490,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
     maxConcurrent: 2,
     limitKbps: null
   },
+  updates: {
+    autoCheck: true,
+    prerelease: false
+  },
   social: {
     displayName: 'Дмитрий',
     shareLibraryWithFriends: false

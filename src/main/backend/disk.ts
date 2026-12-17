@@ -1,7 +1,7 @@
 import { chmod, mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { ApiEvent, LaunchPlayApi } from '../../shared/api'
+import type { ApiEvent, BackendApi } from '../../shared/api'
 import { pickBuild, toPlatform } from '../../shared/builds'
 import { applyMetadata as mergeMetadata, METADATA_FIELDS, type MetadataCandidate, type MetadataField, type MetadataLink, type MetadataResult } from '../../shared/metadata'
 import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
@@ -56,7 +56,7 @@ export interface DiskBackendOptions {
   refreshTickMs?: number
 }
 
-export type DiskBackend = LaunchPlayApi & {
+export type DiskBackend = BackendApi & {
   /** Loads the data folder. Must be awaited before the first API call. */
   ready: Promise<void>
   /** Stops background refreshes and closes the catalog index. */

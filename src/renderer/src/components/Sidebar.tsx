@@ -2,6 +2,7 @@ import { Compass, Download, File, Folder, Heart, House, LibraryBig, Plus, Settin
 import type { ReactNode } from 'react'
 import { byLastPlayed, useStore, visible, type Route } from '../store'
 import { Menu } from './ui'
+import { UpdateChip } from './UpdateChip'
 import { t } from '../i18n'
 
 function Item({ icon, label, active, onClick, badge }: { icon: ReactNode; label: string; active: boolean; onClick(): void; badge?: ReactNode }) {
@@ -66,6 +67,7 @@ export function Sidebar() {
       )}
 
       <div className="sidebar-bottom">
+        <UpdateChip />
         {downloading.map((g) => {
           const st = g.state.install as Extract<typeof g.state.install, { kind: 'installing' }>
           return (

@@ -3129,3 +3129,244 @@ select.native.wide,
   border-radius: 12px;
   padding: 0 18px;
 }
+
+/* ───────── App updates ───────── */
+
+.update-chip {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  transition: background 0.15s;
+}
+.update-chip:hover,
+.update-chip.active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.update-chip .download-title {
+  margin-bottom: 3px;
+}
+.update-chip .progress {
+  margin: 5px 0 1px;
+}
+.update-chip.failed > svg {
+  color: var(--danger);
+}
+.update-sub {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.update-chip.failed .update-sub {
+  color: var(--danger);
+}
+
+.progress.indeterminate div {
+  width: 35%;
+  animation: progress-slide 1.2s var(--ease) infinite;
+}
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.update-page {
+  max-width: 980px;
+}
+.update-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 32px;
+  border-radius: 22px;
+  color: #fff;
+  background:
+    radial-gradient(120% 160% at 0% 0%, var(--accent) 0%, transparent 60%),
+    radial-gradient(120% 160% at 100% 100%, #7a5cff 0%, transparent 55%),
+    #101a33;
+}
+.update-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  margin-bottom: 8px;
+}
+.update-hero h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.update-hero h1 .pill {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.update-meta {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.update-action {
+  flex: none;
+  min-width: 280px;
+  display: flex;
+  justify-content: flex-end;
+}
+.update-action a.btn {
+  text-decoration: none;
+}
+.update-progress {
+  width: 320px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.update-progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.update-progress-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.update-progress .muted {
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 500;
+}
+.update-progress .progress {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.update-progress .progress div {
+  background: #fff;
+}
+.update-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.update-note.error {
+  color: var(--danger);
+}
+.update-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.update-notes-head .btn {
+  text-decoration: none;
+  color: inherit;
+}
+.release-notes {
+  padding: 8px 28px;
+  border-radius: var(--r-lg);
+  background: var(--bg-elev);
+  box-shadow: var(--card-shadow);
+}
+.update-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+.update-current {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 28px;
+  border-radius: var(--r-lg);
+  background: var(--bg-elev);
+  box-shadow: var(--card-shadow);
+}
+.update-current > svg {
+  color: var(--ok);
+  flex: none;
+}
+.update-current > div {
+  flex: 1;
+}
+.update-current h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.update-current p {
+  margin: 0;
+}
+
+.markdown {
+  line-height: 1.6;
+  font-size: 14px;
+}
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 20px 0 8px;
+  font-size: 16px;
+}
+.markdown h2 {
+  font-size: 18px;
+}
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown pre,
+.markdown blockquote {
+  margin: 10px 0;
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 22px;
+}
+.markdown li + li {
+  margin-top: 4px;
+}
+.markdown a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.markdown a:hover {
+  text-decoration: underline;
+}
+.markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--fill-2);
+}
+.markdown pre {
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  overflow-x: auto;
+}
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+.markdown blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--sep);
+  color: var(--text-2);
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--sep);
+  margin: 16px 0;
+}
