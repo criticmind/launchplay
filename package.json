@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "lint": "oxlint",
     "icons": "node scripts/icons.mjs",
+    "badges": "node scripts/badges.mjs",
     "package": "electron-vite build && electron-builder --publish never"
   },
   "devDependencies": {

@@ -118,6 +118,11 @@ export interface LaunchPlayApi {
 
   // Environment
   platform(): Promise<NodeJS.Platform | 'web'>
+  /**
+   * The link LaunchPlay was opened with (launchplay://open?url=…, docs/badges.md), once: later
+   * calls return null. Links that arrive while the app runs come as open-link events.
+   */
+  takeOpenLink(): Promise<string | null>
 
   /** Push events from the backend (install progress, library changes). Returns unsubscribe. */
   onEvent(listener: (event: ApiEvent) => void): () => void
@@ -138,6 +143,8 @@ export type ApiEvent =
   | { type: 'install-finished'; id: GameId; error?: string }
   /** New version found, download progress, errors of the app updater. */
   | { type: 'update-changed'; update: UpdateStatus }
+  /** LaunchPlay was asked to open a game or catalog link from a web page or badge (launchplay://). */
+  | { type: 'open-link'; url: string }
 
 /** Methods served by the app updater in main (src/main/updater.ts), not by the library backend. */
 export const UPDATER_METHODS = ['getUpdateStatus', 'checkForUpdates', 'installUpdate'] as const

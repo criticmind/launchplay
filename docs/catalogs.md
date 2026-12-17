@@ -92,6 +92,7 @@ A game or a catalog can also be added from a single link, without connecting any
 - **A catalog** opens the catalog preview: **Add catalog** connects it as usual, and clicking one of its games (up to the first 60) opens that game's preview to add only it, without connecting the catalog.
 - A game added by link keeps the link in its state (`link: { url, gameId? }`, `gameId` when it is a game of a catalog) and is read again from it every hour, like games of connected catalogs; a changed build version shows an **Update**.
 - **Add catalog** on the Sources tab also takes a folder or repository link and looks for `catalog.json` in it. A link to a game is refused there with a hint to add it as a game.
+- The same dialog opens from a web page or a README badge through `launchplay://open?url=<link>` ([badges.md](badges.md)).
 - Implementation: [`src/main/backend/links.ts`](../src/main/backend/links.ts) (`detectLink`, `linkEntry`); API `inspectLink`, `previewLinkGame`, `addFromLink`.
 
 ## Links to other catalogs

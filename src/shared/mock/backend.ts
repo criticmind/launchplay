@@ -10,6 +10,7 @@ import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } f
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
 import { importRecord } from '../library'
 import { romPlatformByName } from '../roms'
+import { parseDeepLink } from '../deeplink'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
 
 /**
@@ -31,6 +32,7 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   settings.plugins[METADATA_PLUGIN_ID] = { enabled: true, config: { sources: [MOCK_METADATA_SOURCE] } }
   let catalogs: CatalogSource[] = structuredClone(CATALOG_SOURCES)
   const listeners = new Set<(e: ApiEvent) => void>()
+  let openLinkTaken = false
   const timers = new Map<string, ReturnType<typeof setInterval>>()
 
   const emit = (e: ApiEvent) => listeners.forEach((l) => l(e))
@@ -500,6 +502,15 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
 
     async platform() {
       return platform
+    },
+
+    async takeOpenLink() {
+      // `npm run web` takes the link from the page address: ?open=launchplay%3A%2F%2Fopen%3Furl%3D…
+      const search = (globalThis as { location?: { search?: string } }).location?.search
+      const deep = search ? new URLSearchParams(search).get('open') : null
+      if (openLinkTaken || !deep) return null
+      openLinkTaken = true
+      return parseDeepLink(deep)
     },
 
     onEvent(listener) {

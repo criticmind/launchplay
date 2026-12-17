@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LaunchPlay badges</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main>
+  <div class="brand"><img src="icon.png" alt="">LaunchPlay</div>
+
+  <section class="card">
+    <h1>Badges for your game</h1>
+    <p>Put a button in your README that opens your game or catalog in LaunchPlay, and one that leads to the LaunchPlay download.</p>
+    <label for="link">Game or catalog</label>
+    <input type="text" id="link" placeholder="owner/repo, owner/repo/path@branch or https://…/meta.json" spellcheck="false" autocomplete="off">
+    <p class="hint">A GitHub repository or folder with meta.json (a game) or catalog.json (a catalog), a github.com link to a file, or an https link to a manifest or catalog.</p>
+    <div class="styles">
+      <label><input type="radio" name="style" value="" checked> Small</label>
+      <label><input type="radio" name="style" value="-large"> Large</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Play on LaunchPlay</h2>
+    <div class="preview"><a id="play-preview"><img id="play-img" alt="Play on LaunchPlay"></a></div>
+    <div id="play-snippets"></div>
+  </section>
+
+  <section class="card">
+    <h2>Install LaunchPlay</h2>
+    <div class="preview"><a id="install-preview"><img id="install-img" alt="Install LaunchPlay"></a></div>
+    <div id="install-snippets"></div>
+  </section>
+
+  <p class="hint">How it works and the link format: <a href="https://github.com/criticmind/launchplay/blob/main/docs/badges.md">docs/badges.md</a>.</p>
+</main>
+<script type="module">
+  import { BADGE_BASE, INSTALL_URL, isRemoteLink, openPageFor } from './links.js'
+
+  const input = document.getElementById('link')
+  const params = new URLSearchParams(location.search)
+  input.value = params.get('url') || 'owner/repo'
+
+  function snippets(box, img, alt, href) {
+    box.replaceChildren()
+    const items = [
+      ['Markdown', `[![${alt}](${img})](${href})`],
+      ['HTML', `<a href="${href}"><img src="${img}" alt="${alt}"></a>`]
+    ]
+    for (const [tag, code] of items) {
+      const wrap = document.createElement('div')
+      wrap.className = 'snippet'
+      wrap.innerHTML = `<div class="tag">${tag}</div><pre></pre><button class="btn" type="button">Copy</button>`
+      wrap.querySelector('pre').textContent = code
+      wrap.querySelector('button').onclick = async (e) => {
+        await navigator.clipboard.writeText(code)
+        e.target.textContent = 'Copied'
+        setTimeout(() => (e.target.textContent = 'Copy'), 1500)
+      }
+      box.append(wrap)
+    }
+  }
+
+  function render() {
+    const style = document.querySelector('input[name=style]:checked').value
+    const link = input.value.trim()
+    const ok = isRemoteLink(link)
+    input.style.borderColor = ok || !link ? '' : '#ff453a'
+    const play = openPageFor(ok ? link : 'owner/repo')
+    // Previews use the copies on this site; snippets point at the files on GitHub.
+    document.getElementById('play-img').src = `badges/play${style}.svg`
+    document.getElementById('install-img').src = `badges/install${style}.svg`
+    document.getElementById('play-preview').href = play
+    document.getElementById('install-preview').href = INSTALL_URL
+    snippets(document.getElementById('play-snippets'), `${BADGE_BASE}play${style}.svg`, 'Play on LaunchPlay', play)
+    snippets(document.getElementById('install-snippets'), `${BADGE_BASE}install${style}.svg`, 'Install LaunchPlay', INSTALL_URL)
+  }
+  input.addEventListener('input', render)
+  for (const r of document.querySelectorAll('input[name=style]')) r.addEventListener('change', render)
+  render()
+</script>
+</body>
+</html>

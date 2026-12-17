@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open in LaunchPlay</title>
+  <link rel="icon" href="../icon.png">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<main>
+  <div class="brand"><img src="../icon.png" alt="">LaunchPlay</div>
+
+  <section class="card" id="ok" hidden>
+    <h1>Opening LaunchPlay…</h1>
+    <p>LaunchPlay shows this game or catalog first; nothing is installed until you press a button there.</p>
+    <div class="link" id="link"></div>
+    <div class="actions">
+      <a class="btn primary" id="open">Open in LaunchPlay</a>
+      <a class="btn" id="get">Get LaunchPlay</a>
+      <button class="btn" id="copy" type="button">Copy link</button>
+    </div>
+    <p class="hint">Nothing happened? Install LaunchPlay and press <b>Open in LaunchPlay</b> again, or copy the link and paste it into <b>Add by link</b> in the app.</p>
+  </section>
+
+  <section class="card" id="bad" hidden>
+    <h1>Nothing to open</h1>
+    <p class="error" id="why"></p>
+    <p>This page opens a game or a catalog in LaunchPlay: <code>?url=owner/repo</code>, a github.com link, or an https link to a manifest, a game folder or a catalog.</p>
+    <div class="actions">
+      <a class="btn primary" href="../">Make a badge</a>
+      <a class="btn" id="get2">Get LaunchPlay</a>
+    </div>
+  </section>
+</main>
+<script type="module">
+  import { INSTALL_URL, deepLinkFor, isRemoteLink } from '../links.js'
+
+  const link = new URLSearchParams(location.search).get('url') || ''
+  for (const id of ['get', 'get2']) document.getElementById(id).href = INSTALL_URL
+
+  if (isRemoteLink(link)) {
+    const deep = deepLinkFor(link)
+    document.getElementById('ok').hidden = false
+    document.getElementById('link').textContent = link.trim()
+    document.getElementById('open').href = deep
+    document.getElementById('copy').onclick = async (e) => {
+      await navigator.clipboard.writeText(link.trim())
+      e.target.textContent = 'Copied'
+    }
+    // Ask the browser to hand the link to the app once the page is shown; the button repeats it.
+    setTimeout(() => (location.href = deep), 300)
+  } else {
+    document.getElementById('bad').hidden = false
+    document.getElementById('why').textContent = link ? 'This link cannot be opened from a web page: ' + link : 'The page was opened without a link.'
+  }
+</script>
+</body>
+</html>
