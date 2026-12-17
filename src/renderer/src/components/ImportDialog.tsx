@@ -14,6 +14,7 @@ import { bytes } from '../format'
 import { useStore } from '../store'
 import { Segmented, Toggle } from './ui'
 import { t } from '../i18n'
+import { genreId, genreIds, genreLabel } from '../genres'
 
 const KIND: Record<ImportKind, { label: string; icon: typeof Archive }> = {
   archive: { label: 'Archive', icon: Archive },
@@ -24,8 +25,8 @@ const KIND: Record<ImportKind, { label: string; icon: typeof Archive }> = {
   rom: { label: 'ROM', icon: Gamepad2 }
 }
 
-// Suggested genres, offered (and stored) in the UI language.
-const GENRES = ['Action', 'Adventure', 'RPG', 'Strategy', 'Puzzle', 'Racing', 'Simulation', 'Platformer', 'Roguelike', 'Horror', 'Party']
+// Standard genres offered as chips; any other genre can be typed in. Stored as slugs, shown translated.
+const SUGGESTED_GENRES = ['action', 'adventure', 'rpg', 'strategy', 'shooter', 'puzzle', 'racing', 'simulation', 'platformer', 'roguelike', 'horror', 'party']
 
 export function ImportDialog() {
   const { importState, closeImport } = useStore()
@@ -57,6 +58,7 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
   const [developer, setDeveloper] = useState(c.suggested.developer ?? '')
   const [version, setVersion] = useState(c.suggested.version ?? '')
   const [genres, setGenres] = useState<string[]>([])
+  const [customGenre, setCustomGenre] = useState('')
   const [executable, setExecutable] = useState(c.executables[0] ?? '')
   const [poster, setPoster] = useState<string | undefined>()
   const [mode, setMode] = useState<'copy' | 'in-place'>('copy')
@@ -97,8 +99,15 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
     if (!d) return
     setTitle(d.title)
     if (d.developer) setDeveloper(d.developer)
-    // Known genres are shown (and stored) in the UI language, like the suggested ones.
-    if (d.genres?.length) setGenres([...new Set(d.genres.map((g) => t(g)))])
+    // Standard genres become slugs (shown translated); others are kept as the source wrote them.
+    if (d.genres?.length) setGenres(genreIds(d.genres))
+  }
+
+  /** A typed genre joins the list; the name of a standard genre, in any UI language, becomes its slug. */
+  function addCustomGenre() {
+    const id = genreId(customGenre)
+    if (id) setGenres((gs) => genreIds([...gs, id]))
+    setCustomGenre('')
   }
 
   const target = mode === 'in-place' && canStayInPlace ? c.path : `${settings?.libraryPath ?? '~/Games/LaunchPlay'}/${useCatalog && c.catalogMatch ? c.catalogMatch.entry.id : c.suggested.id}`
@@ -241,15 +250,27 @@ function ImportForm({ candidate: c }: { candidate: ImportCandidate }) {
               </div>
               <Field label={t('Genres')}>
                 <div className="chips tight">
-                  {[...new Set([...GENRES.map((key) => t(key)), ...genres])].map((g) => (
+                  {[...new Set([...SUGGESTED_GENRES, ...genres])].map((g) => (
                     <button
                       key={g}
                       className={`chip sm ${genres.includes(g) ? 'active' : ''}`}
                       onClick={() => setGenres((gs) => (gs.includes(g) ? gs.filter((x) => x !== g) : [...gs, g]))}
                     >
-                      {g}
+                      {genreLabel(g)}
                     </button>
                   ))}
+                  <input
+                    className="native genre-input"
+                    value={customGenre}
+                    placeholder={t('Other genre…')}
+                    onChange={(e) => setCustomGenre(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ',') return
+                      e.preventDefault()
+                      addCustomGenre()
+                    }}
+                    onBlur={addCustomGenre}
+                  />
                 </div>
               </Field>
             </>

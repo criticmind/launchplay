@@ -10,6 +10,7 @@ import { api, DEMO_CATALOG_URL, errorText } from '../api'
 import { dateTime, relativeTime } from '../format'
 import { useStore } from '../store'
 import { t } from '../i18n'
+import { genreList } from '../genres'
 
 type Tab = 'games' | 'sources'
 
@@ -86,7 +87,7 @@ export function Catalogs({ selected }: { selected?: string }) {
   const q = query.trim().toLowerCase()
   const shown = listed
     .filter((g) => !filter || g.catalogIds.includes(filter))
-    .filter((g) => !q || [g.entry.title ?? g.entry.id, ...(g.entry.genres ?? [])].some((s) => s.toLowerCase().includes(q)))
+    .filter((g) => !q || [g.entry.title ?? g.entry.id, ...(g.entry.genres ?? []), genreList(g.entry.genres)].some((s) => s.toLowerCase().includes(q)))
     .sort((a, b) => (a.entry.title ?? a.entry.id).localeCompare(b.entry.title ?? b.entry.id))
 
   // Catalogs that the connected ones recommend, each once.
@@ -243,7 +244,7 @@ export function Catalogs({ selected }: { selected?: string }) {
                     <div className="card-title">{e.title ?? e.id}</div>
                     <div className="card-foot">
                       <span className="card-sub" title={g.catalogIds.map(sourceName).join(', ')}>
-                        {sources.length > 1 && !filter ? sourceName(g.catalogId) + (g.catalogIds.length > 1 ? ` +${g.catalogIds.length - 1}` : '') : e.genres?.join(' · ')}
+                        {sources.length > 1 && !filter ? sourceName(g.catalogId) + (g.catalogIds.length > 1 ? ` +${g.catalogIds.length - 1}` : '') : genreList(e.genres)}
                       </span>
                       {has ? (
                         <span className="badge ok">
@@ -609,7 +610,7 @@ function CatalogPreviewModal({
                     </div>
                   </div>
                   <div className="mini-title">{g.title}</div>
-                  <div className="card-sub">{g.genres?.join(' · ')}</div>
+                  <div className="card-sub">{genreList(g.genres)}</div>
                 </div>
               ))}
             </div>

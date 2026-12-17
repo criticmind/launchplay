@@ -1,4 +1,5 @@
 import type { GameManifest, GameMedia, ISODate, Url } from './types'
+import { normalizeGenres } from './genres'
 
 /**
  * Game metadata lookup: titles, descriptions, posters, screenshots, videos and genres from
@@ -202,7 +203,7 @@ function parseResult(raw: unknown, base: string): MetadataResult | null {
     if (v) out[k] = v
   }
   if (release && /^\d{4}(-\d{2}(-\d{2})?)?/.test(release)) out.releaseDate = release
-  if (genres) out.genres = genres
+  if (genres) out.genres = normalizeGenres(genres)
   const tags = strList(r.tags)
   if (tags) out.tags = tags
   const platforms = strList(r.platforms)

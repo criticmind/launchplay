@@ -62,7 +62,7 @@ describe('parseMetadataResponse', () => {
       id: '42',
       title: 'Hollow Pines',
       releaseDate: '2024-10-31',
-      genres: ['Horror', 'Adventure'],
+      genres: ['horror', 'adventure'],
       players: { min: 1, max: 2 },
       media: {
         poster: 'https://meta.example.com/img/poster.jpg',

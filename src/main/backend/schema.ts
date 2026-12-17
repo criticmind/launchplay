@@ -1,4 +1,5 @@
 import { splitCommand } from '../../shared/command'
+import { normalizeGenres } from '../../shared/genres'
 import type { CatalogEntry, CatalogInfo, CatalogRef, CatalogLink, GameBuild, GameManifest, GameRef, LaunchScenario, Platform, SaveLocation, SecurityClaim } from '../../shared/types'
 
 /**
@@ -85,7 +86,7 @@ export function parseCatalog(data: unknown, url: string): ParsedCatalog {
       ref: gameRefOf(g, url, `Catalog games[${i}] (${id})`),
       title: optStr(g, 'title'),
       poster: optUrl(optStr(g, 'poster'), url),
-      genres: Array.isArray(g.genres) ? strList(g, 'genres') : undefined,
+      genres: Array.isArray(g.genres) ? normalizeGenres(strList(g, 'genres')) : undefined,
       ...(security ? { security } : {})
     })
   }
@@ -307,7 +308,7 @@ export function parseManifest(data: unknown, url: string): GameManifest {
     developer: optStr(data, 'developer') ?? '',
     publisher: optStr(data, 'publisher'),
     releaseDate: optStr(data, 'releaseDate'),
-    genres: strList(data, 'genres'),
+    genres: normalizeGenres(strList(data, 'genres')),
     tags: Array.isArray(data.tags) ? strList(data, 'tags') : undefined,
     ageRating: optStr(data, 'ageRating'),
     players,

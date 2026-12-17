@@ -7,6 +7,7 @@ import { gameSecurity } from '../../../shared/security'
 import { FavoriteButton } from './GameActions'
 import { SecurityBadge } from './SecurityBadge'
 import { t } from '../i18n'
+import { genreList } from '../genres'
 
 function StatusBadge({ game }: { game: LibraryGame }) {
   const st = game.state.install
@@ -54,7 +55,7 @@ export function PosterCard({ game, subtitle }: { game: LibraryGame; subtitle?: R
         </div>
       </div>
       <div className="card-title">{game.manifest.title}</div>
-      <div className="card-sub">{subtitle ?? game.manifest.genres.join(' · ')}</div>
+      <div className="card-sub">{subtitle ?? genreList(game.manifest.genres)}</div>
     </div>
   )
 }

@@ -109,8 +109,42 @@ A local manifest can later be linked to a catalog entry if one appears.
 - Documents are validated on fetch. A manifest needs `id` (inside a game folder the catalog entry supplies it), `title` and `media.poster` (`hero` falls back to the poster). The manifest `id` must match the catalog entry. Builds without a `platform` id, `url` or `executable` are dropped. `install` (`archive` | `file`) and `runner` (a plugin id) are optional; see [plugins.md](plugins.md).
 - Working examples in this repository: the demo catalog [`catalog/demo`](../catalog/demo) (`https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/demo/catalog.json`) and the local test catalog [`catalog/test`](../catalog/test).
 - Game manifest: [`examples/manifest.example.json`](examples/manifest.example.json): description, genres, developer, media, per-platform builds, save paths and security claims. It can be JSON, YAML or TOML.
+- Genres (`genres` in a manifest, a catalog entry or a metadata result) are one list that mixes standard and custom genres; see [Genres](#genres).
 
 A manifest or game folder can live in a GitHub repository, in a release, or on any HTTP server, including a NAS on the local network.
+
+## Genres
+
+`genres` is a plain list of strings. Two kinds of values can be mixed in it:
+
+- **Standard genres** are written as an English slug and shown translated into the UI language: `"rpg"` reads *RPG*, *Rollenspiel*, *角色扮演*… Their English name and a few common aliases are read as the slug too (`"Action"`, `"Role-playing"`, `"Open World"`), and so is a translated name typed in the UI (`"Экшен"`).
+- **Custom genres** are any other string, shown exactly as written in every language: `"Soulslike"`, `"Космосим"`.
+
+```json
+"genres": ["rpg", "open-world", "Soulslike"]
+```
+
+Duplicates in any spelling are merged. The library genre filter shows standard and custom genres in one list.
+
+| Slug | Name | Slug | Name |
+| --- | --- | --- | --- |
+| `action` | Action | `survival` | Survival |
+| `adventure` | Adventure | `horror` | Horror |
+| `rpg` | RPG | `stealth` | Stealth |
+| `strategy` | Strategy | `roguelike` | Roguelike |
+| `tactics` | Tactics | `metroidvania` | Metroidvania |
+| `shooter` | Shooter | `arcade` | Arcade |
+| `fighting` | Fighting | `rhythm` | Rhythm |
+| `platformer` | Platformer | `party` | Party |
+| `puzzle` | Puzzle | `card` | Card game |
+| `racing` | Racing | `board` | Board game |
+| `sports` | Sports | `visual-novel` | Visual novel |
+| `simulation` | Simulation | `casual` | Casual |
+| `management` | Management | `educational` | Educational |
+| `sandbox` | Sandbox | `mmo` | MMO |
+| `open-world` | Open world | | |
+
+The list lives in [`src/shared/genres.ts`](../src/shared/genres.ts); a new standard genre needs a translation in every UI language.
 
 ## Later: P2P between friends
 
