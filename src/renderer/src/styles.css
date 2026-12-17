@@ -3455,3 +3455,14 @@ button.mini-game {
   border-top: 1px solid var(--sep);
   margin: 16px 0;
 }
+
+/* A game's description: Markdown at the size of body text. */
+.markdown.description {
+  font-size: 16px;
+}
+.markdown.description > :first-child {
+  margin-top: 0;
+}
+.markdown.description > :last-child {
+  margin-bottom: 0;
+}

@@ -24,6 +24,7 @@ import { platformName } from '../../../shared/plugins'
 import { FavoriteButton, PrimaryAction, RunNote, UpdateButton } from '../components/GameActions'
 import { Menu, Modal, Segmented, Toggle } from '../components/ui'
 import { MetadataModal } from '../components/MetadataModal'
+import { Markdown } from '../components/Markdown'
 import type { MetadataCandidate } from '../../../shared/metadata'
 import { bytes, date, dateTime, playtime, relativeTime } from '../format'
 import { buildOf } from '../platform'
@@ -265,7 +266,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
         {tab === 'overview' && (
           <div className="overview">
             <div className="overview-main">
-              <p className="description">{m.description}</p>
+              <Markdown className="description" source={m.description} />
               <div className="shots-strip">
                 {m.media.screenshots.slice(0, 3).map((s) => (
                   <img key={s} src={s} alt="" onClick={() => setLightbox(s)} />

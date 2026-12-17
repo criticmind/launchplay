@@ -1,6 +1,7 @@
 import { splitCommand } from '../../shared/command'
 import { normalizeGenres } from '../../shared/genres'
-import type { CatalogEntry, CatalogInfo, CatalogRef, CatalogLink, GameBuild, GameManifest, GameRef, LaunchScenario, Platform, SaveLocation, SecurityClaim } from '../../shared/types'
+import { LOCALE_KEY } from '../../shared/locales'
+import type { CatalogEntry, CatalogInfo, CatalogRef, CatalogLink, GameBuild, GameManifest, GameRef, GameText, LaunchScenario, Platform, SaveLocation, SecurityClaim } from '../../shared/types'
 
 /**
  * Validation of remote documents. Catalogs and manifests come from arbitrary servers,
@@ -81,10 +82,12 @@ export function parseCatalog(data: unknown, url: string): ParsedCatalog {
     if (seen.has(id)) continue
     seen.add(id)
     const security = securityOf(g.security, url)
+    const titles = entryTitles(g)
     games.push({
       id,
       ref: gameRefOf(g, url, `Catalog games[${i}] (${id})`),
       title: optStr(g, 'title'),
+      ...(titles ? { titles } : {}),
       poster: optUrl(optStr(g, 'poster'), url),
       genres: Array.isArray(g.genres) ? normalizeGenres(strList(g, 'genres')) : undefined,
       ...(security ? { security } : {})
@@ -150,6 +153,17 @@ function clean<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
 }
 
+/**
+ * Titles of an entry in other languages: `titles: { ru: "…" }`, or `locales: { ru: { title: "…" } }`
+ * like in a manifest. Keys that are not locales are dropped.
+ */
+function entryTitles(g: Obj): Record<string, string> | undefined {
+  const out: Record<string, string> = {}
+  if (isObj(g.locales)) for (const [k, v] of Object.entries(g.locales)) if (LOCALE_KEY.test(k) && isObj(v) && optStr(v, 'title')) out[k] = optStr(v, 'title')!
+  if (isObj(g.titles)) for (const [k, v] of Object.entries(g.titles)) if (LOCALE_KEY.test(k) && typeof v === 'string' && v.trim()) out[k] = v
+  return Object.keys(out).length ? out : undefined
+}
+
 /** Exactly one of manifest | game | folder | github says where the entry's metadata is. */
 function gameRefOf(g: Obj, url: string, where: string): GameRef {
   const keys = (['manifest', 'game', 'folder', 'github'] as const).filter((k) => g[k] !== undefined)
@@ -157,19 +171,51 @@ function gameRefOf(g: Obj, url: string, where: string): GameRef {
   const meta = optStr(g, 'meta')
   if (meta !== undefined && !META_FILE.test(meta)) throw new SchemaError(`${where}: "meta" must be a file name like meta.yaml`)
   switch (keys[0]) {
-    case 'manifest':
-      return { kind: 'manifest', url: resolveUrl(str(g, 'manifest', where), url) }
+    case 'manifest': {
+      // A manifest in a GitHub repository may be linked as a github.com page or as github:owner/repo/file.json.
+      const link = str(g, 'manifest', where)
+      return { kind: 'manifest', url: gitHubFileUrl(link) ?? resolveUrl(link, url) }
+    }
     case 'game':
       if (!isObj(g.game)) throw new SchemaError(`${where}: "game" must be an object (the full manifest)`)
       return { kind: 'inline', base: url, game: g.game }
-    case 'folder':
-      return { kind: 'folder', url: folderUrl(resolveUrl(str(g, 'folder', where), url)), ...(meta ? { meta } : {}) }
-    case 'github':
-      return { ...parseGitHubRef(str(g, 'github', where)), ...(meta ? { meta } : {}) }
+    case 'folder': {
+      const link = str(g, 'folder', where)
+      // A github.com folder link is read like a "github" entry.
+      if (/^(github:|https?:\/\/(www\.)?github\.com\/)/i.test(link)) return { ...parseGitHubRef(link), ...(meta ? { meta } : {}) }
+      return { kind: 'folder', url: folderUrl(resolveUrl(link, url)), ...(meta ? { meta } : {}) }
+    }
+    case 'github': {
+      const link = str(g, 'github', where)
+      // A path that ends with a document name is the manifest file itself, not a folder.
+      const file = gitHubFileUrl(link.includes(':') || link.includes('github.com') ? link : `github:${link}`)
+      if (file) return { kind: 'manifest', url: file }
+      return { ...parseGitHubRef(link), ...(meta ? { meta } : {}) }
+    }
   }
 }
 
 const META_FILE = /^[\w.-]+\.(json|ya?ml|toml)$/i
+const DOC_FILE = /\.(json|ya?ml|toml)$/i
+
+/**
+ * A manifest file in a GitHub repository, as a raw.githubusercontent.com link:
+ *   https://github.com/owner/repo/blob/<ref>/path/game.yaml (or /raw/),
+ *   github:owner/repo/path/game.yaml[@ref] (default branch without a ref).
+ * Undefined for anything else, folders included.
+ */
+export function gitHubFileUrl(input: string): string | undefined {
+  const s = input.trim()
+  const web = s.match(/^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+?)\/?(?:[?#].*)?$/)
+  if (web) return DOC_FILE.test(web[3]) ? `https://raw.githubusercontent.com/${web[1]}/${web[2]}/${web[3]}` : undefined
+  if (!/^github:/i.test(s)) return undefined
+  const at = s.lastIndexOf('@')
+  const path = at > 0 ? s.slice(0, at) : s
+  if (!DOC_FILE.test(path)) return undefined
+  const gh = parseGitHubRef(s)
+  // parseGitHubRef reads the file as a folder: drop the trailing slash.
+  return gh.path ? gh.url.replace(/\/$/, '') : undefined
+}
 
 /** Names tried, in order, in a game folder that does not name its metadata file. */
 export const META_FILES = ['meta.json', 'meta.yaml', 'meta.yml', 'meta.toml']
@@ -305,6 +351,8 @@ export function parseManifest(data: unknown, url: string): GameManifest {
     title: str(data, 'title', where),
     tagline: optStr(data, 'tagline'),
     description: optStr(data, 'description') ?? '',
+    descriptionFile: optUrl(optStr(data, 'descriptionFile'), url),
+    locales: localesOf(data.locales, url),
     developer: optStr(data, 'developer') ?? '',
     publisher: optStr(data, 'publisher'),
     releaseDate: optStr(data, 'releaseDate'),
@@ -325,6 +373,23 @@ export function parseManifest(data: unknown, url: string): GameManifest {
     saves: saves.length ? saves : undefined,
     security: securityOf(data.security, url)
   }
+}
+
+/** locales: texts by locale key. Unknown keys and empty entries are dropped, not fatal. */
+function localesOf(v: unknown, url: string): Record<string, GameText> | undefined {
+  if (!isObj(v)) return undefined
+  const out: Record<string, GameText> = {}
+  for (const [key, raw] of Object.entries(v)) {
+    if (!LOCALE_KEY.test(key) || !isObj(raw)) continue
+    const t: GameText = clean({
+      title: optStr(raw, 'title'),
+      tagline: optStr(raw, 'tagline'),
+      description: optStr(raw, 'description'),
+      descriptionFile: optUrl(optStr(raw, 'descriptionFile'), url)
+    })
+    if (Object.keys(t).length) out[key.replace(/_/g, '-')] = t
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 const SCENARIO_KEY = /^(\*|(macos|windows|linux)(-(x64|arm64))?)$/

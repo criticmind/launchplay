@@ -50,7 +50,7 @@ A catalog is a JSON, YAML or TOML file, online or on your disk, that lists games
 
 Catalogs refresh in the background (hourly, or as the catalog asks; local files as soon as they change) and with **Refresh now**. When a catalog ships a new build of an installed game, the game shows **Update**. Removing a catalog keeps the games already in your library.
 
-The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with generated art; each is a tiny script that writes a save file and shows a message. To publish your own catalog, see [docs/catalogs.md](docs/catalogs.md) for the format and [`catalog/test/catalog.json`](catalog/test/catalog.json) for an example of every feature.
+The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with generated art; each is a tiny script that writes a save file and shows a message. To publish your own catalog, see [docs/catalogs.md](docs/catalogs.md) for the format and [`catalog/test/catalog.json`](catalog/test/catalog.json) for an example of every feature. To describe your own game (titles and Markdown descriptions in several languages, art, builds, saves), see [docs/game-metadata.md](docs/game-metadata.md); it ends with a prompt you can give an LLM to write the manifest for you.
 
 ### Add games from disk
 

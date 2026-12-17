@@ -254,6 +254,9 @@ export function applyMetadata(manifest: GameManifest, r: MetadataResult, fields:
     if (r.description) m.description = r.description
     if (r.developer) m.developer = r.developer
     if (r.players) m.players = r.players
+    // The chosen title and description replace the game's translations too, or they would still be shown.
+    delete m.locales
+    delete m.descriptionFile
   }
   if (fields.includes('genres')) {
     if (r.genres?.length) m.genres = r.genres

@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { localizeManifest } from '../../shared/locales'
 import type { PluginInfo } from '../../shared/plugins'
 import type { AppSettings, ImportCandidate, LibraryGame, ThemePreference } from '../../shared/types'
 import type { UpdateStatus } from '../../shared/updates'
 import { api, errorText } from './api'
-import { t } from './i18n'
+import { systemLanguage, t } from './i18n'
 
 /* ───────────── Navigation ───────────── */
 
@@ -83,7 +84,7 @@ let toastId = 0
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [history, setHistory] = useState<Route[]>([{ page: 'home' }])
-  const [games, setGames] = useState<LibraryGame[]>([])
+  const [rawGames, setGames] = useState<LibraryGame[]>([])
   const [loading, setLoading] = useState(true)
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [plugins, setPlugins] = useState<PluginInfo[]>([])
@@ -93,6 +94,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [importState, setImportState] = useState<Store['importState']>(null)
   const [linkState, setLinkState] = useState<Store['linkState']>(null)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
+
+  // Titles and descriptions in the UI language, where the game has them (docs/game-metadata.md).
+  const lang = settings && settings.language !== 'system' ? settings.language : systemLanguage()
+  const games = useMemo(() => rawGames.map((g) => (g.manifest.locales ? { ...g, manifest: localizeManifest(g.manifest, lang) } : g)), [rawGames, lang])
 
   const refresh = useCallback(async () => {
     setGames(await api.listGames())

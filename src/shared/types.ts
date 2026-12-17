@@ -120,6 +120,8 @@ export interface CatalogEntry {
   ref: GameRef
   /** Optional denormalized fields, so the catalog can be browsed before metadata is fetched. */
   title?: string
+  /** Titles in other languages, by locale ("ru", "pt-BR"); from the entry or the game's `locales`. */
+  titles?: Record<string, string>
   poster?: Url
   genres?: string[]
   /** Security scan claims made by the catalog. Never verified by LaunchPlay. */
@@ -186,7 +188,18 @@ export interface GameManifest {
   id: GameId
   title: string
   tagline?: string
+  /**
+   * Description in Markdown. When `descriptionFile` is set, this is the text read from that
+   * file (the manifest's own `description` stays only as a fallback when the file cannot be read).
+   */
   description: string
+  /** Link to a Markdown file with the description, as resolved against the manifest. */
+  descriptionFile?: Url
+  /**
+   * Title, tagline and description in other languages, by locale: "ru", "de", "pt-BR", "zh-Hant".
+   * The top-level fields are the default. See docs/game-metadata.md, "Languages".
+   */
+  locales?: Record<string, GameText>
   developer: string
   publisher?: string
   releaseDate?: ISODate
@@ -202,6 +215,15 @@ export interface GameManifest {
   saves?: SaveLocation[]
   /** Security scan claims of the catalog or the manifest's author; shown, never trusted. */
   security?: SecurityClaim[]
+}
+
+/** A manifest's texts in one language. Any field left out falls back to the default one. */
+export interface GameText {
+  title?: string
+  tagline?: string
+  /** Markdown; read from `descriptionFile` when that is set. */
+  description?: string
+  descriptionFile?: Url
 }
 
 export interface GameMedia {
