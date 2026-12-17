@@ -1,4 +1,4 @@
-import { ChevronRight, FolderOpen, Monitor, Moon, Plus, Puzzle, RefreshCw, Sun } from 'lucide-react'
+import { ChevronRight, CircleArrowUp, FolderOpen, Monitor, Moon, Plus, Puzzle, RefreshCw, Sun } from 'lucide-react'
 import { LANGUAGE_NAMES, UI_LANGUAGES, type LanguagePreference } from '../../../shared/languages'
 import type { AppSettings } from '../../../shared/types'
 import { Group, Row } from '../components/SettingsForm'
@@ -7,10 +7,11 @@ import { platformsText, pluginStatus } from './PluginPage'
 import { relativeTime } from '../format'
 import { api, errorText } from '../api'
 import { useStore } from '../store'
+import { CheckForUpdates, lastCheckText } from './UpdatePage'
 import { systemLanguage, t } from '../i18n'
 
 export function SettingsPage() {
-  const { settings, plugins, updateSettings, setTheme, navigate, toast } = useStore()
+  const { settings, plugins, updateSettings, setTheme, navigate, toast, update } = useStore()
   if (!settings) return null
   const set = <K extends keyof AppSettings>(k: K, patch: Partial<AppSettings[K]>) =>
     updateSettings({ [k]: { ...(settings[k] as object), ...patch } } as Partial<AppSettings>)
@@ -42,6 +43,29 @@ export function SettingsPage() {
               </option>
             ))}
           </select>
+        </Row>
+      </Group>
+
+      <Group title={t('Updates')} note={t('New versions come from LaunchPlay releases on GitHub. Nothing is installed until you press Update.')}>
+        <Row label={`LaunchPlay ${update?.currentVersion ?? __APP_VERSION__}`} hint={update ? lastCheckText(update) : undefined}>
+          {update?.latest && (
+            <button className="btn primary sm" onClick={() => navigate({ page: 'update' })}>
+              <CircleArrowUp size={14} /> {t('New version {version}', { version: update.latest.version })}
+            </button>
+          )}
+          {update && <CheckForUpdates update={update} />}
+        </Row>
+        <Row label={t('Check for updates automatically')}>
+          <Toggle checked={settings.updates.autoCheck} onChange={(v) => set('updates', { autoCheck: v })} />
+        </Row>
+        <Row label={t('Offer beta versions')} hint={t('Pre-releases get new features first but may have bugs')}>
+          <Toggle
+            checked={settings.updates.prerelease}
+            onChange={async (v) => {
+              await set('updates', { prerelease: v })
+              void api.checkForUpdates()
+            }}
+          />
         </Row>
       </Group>
 

@@ -14,6 +14,7 @@ import type {
 } from './types'
 import type { MetadataCandidate, MetadataField, MetadataQuery, MetadataSearchResult } from './metadata'
 import type { PluginInfo } from './plugins'
+import type { UpdateStatus } from './updates'
 
 /**
  * Bridge between the renderer (UI) and the main process (disk, downloads, processes).
@@ -95,6 +96,13 @@ export interface LaunchPlayApi {
   /** Forgets where the details came from (the details stay). */
   unlinkMetadata(id: GameId): Promise<LibraryGame>
 
+  // Updates of LaunchPlay itself from GitHub Releases (docs/updates.md)
+  getUpdateStatus(): Promise<UpdateStatus>
+  /** Asks GitHub for a newer release now. Errors end up in the status, the promise does not reject. */
+  checkForUpdates(): Promise<UpdateStatus>
+  /** Downloads the newest release, checks it, installs it and restarts LaunchPlay. Progress comes as update-changed events. */
+  installUpdate(): Promise<void>
+
   // Friends (future P2P; mock only)
   listFriends(): Promise<Friend[]>
 
@@ -118,6 +126,14 @@ export type ApiEvent =
   | { type: 'plugins-changed'; plugins: PluginInfo[] }
   /** A background install finished; `error` is set when it failed. */
   | { type: 'install-finished'; id: GameId; error?: string }
+  /** New version found, download progress, errors of the app updater. */
+  | { type: 'update-changed'; update: UpdateStatus }
+
+/** Methods served by the app updater in main (src/main/updater.ts), not by the library backend. */
+export const UPDATER_METHODS = ['getUpdateStatus', 'checkForUpdates', 'installUpdate'] as const
+export type UpdaterApi = Pick<LaunchPlayApi, (typeof UPDATER_METHODS)[number]>
+/** What the library backend (disk or mock) implements. */
+export type BackendApi = Omit<LaunchPlayApi, keyof UpdaterApi>
 
 export const API_CHANNEL = 'launchplay:api'
 export const API_EVENT_CHANNEL = 'launchplay:event'

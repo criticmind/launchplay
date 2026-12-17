@@ -19,6 +19,7 @@ export function defaultSettings(storage: Storage, home: string): StoredSettings 
     saves: { backupBeforeUninstall: true, autoBackupAfterSession: true, restoreOnInstall: 'ask', keepBackups: 10 },
     launch: { minimizeOnLaunch: true, closeToTray: false, startAtLogin: false },
     downloads: { maxConcurrent: 2, limitKbps: null },
+    updates: { autoCheck: true, prerelease: false },
     social: { displayName: '', shareLibraryWithFriends: false },
     plugins: {}
   }
@@ -38,6 +39,7 @@ export async function loadSettings(storage: Storage, home: string): Promise<Stor
     saves: { ...d.saves, ...s.saves },
     launch: { ...d.launch, ...s.launch },
     downloads: { ...d.downloads, ...s.downloads },
+    updates: { ...d.updates, ...s.updates },
     social: { ...d.social, ...s.social },
     plugins: s.plugins && typeof s.plugins === 'object' ? s.plugins : {}
   }

@@ -62,7 +62,7 @@ To add a language: add its code and name to `src/shared/languages.ts`, add `xx.t
 - Lint uses [oxlint](https://oxc.rs) (`.oxlintrc.json`): typescript-eslint does not support TypeScript 7 yet.
 - Packaging uses [electron-builder](https://www.electron.build) (`electron-builder.yml`, icon in `build/icon.png`). macOS builds are unsigned until a Developer ID is configured (`CSC_LINK`, `CSC_KEY_PASSWORD`); unsigned apps need right-click → Open the first time.
 - CI (`.github/workflows/ci.yml`) runs `make check` on every push to `main` and on every pull request.
-- Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway".
+- Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway". Installed copies find new releases and update themselves in one click ([docs/updates.md](docs/updates.md)).
 
 ## Layout
 
@@ -84,6 +84,7 @@ docs/
   storage.md   on-disk storage layout
   plugins.md   plugins: manifest fields, plugin interface, plugin.json, options format
   metadata.md  game details lookup: source links, the launchplay.metadata/v1 response format
+  updates.md   app updates from GitHub Releases: checks, install per OS, release rules
   examples/    sample catalog and game manifest
 plugins/       example external plugins (RetroArch for Sega Genesis, DuckStation for PlayStation)
 catalog/
