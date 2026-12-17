@@ -2101,6 +2101,25 @@ input.native[type='number'] {
   color: #fff;
   background: rgba(255, 255, 255, 0.16);
 }
+.friend-online {
+  color: var(--ok);
+  font-weight: 600;
+}
+.friends-off {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 12px 16px;
+  border-radius: var(--r);
+  background: var(--fill);
+}
+.friends-off span {
+  flex: 1;
+}
+.friends + .section-title {
+  margin-top: 28px;
+}
 .friends-empty {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,7 @@
 
 Friends share their libraries with each other without a server of ours. What travels between launchers is only **links**: to catalogs and to games in catalogs or at their own addresses. Game files and save files are never sent; a friend's game downloads from its own source, exactly as if it were added from a catalog or by link.
 
-Status: sharing a library as a link or a file and the friend list work. Direct connections between friends (Hyperswarm / HyperDHT, plus mDNS on the local network) are the next stage.
+Status: sharing a library as a link or a file, the friend list and direct connections (online status, friend requests) work. Exchanging libraries and "now playing" over the connection is the next stage.
 
 ## Identity
 
@@ -20,9 +20,32 @@ A friend is a peer id this launcher trusts. **Friends → Copy invite link** giv
 launchplay://friend/<peerId>?name=<name>
 ```
 
-and **Add friend** takes such a link or a bare id (the name is then asked for). A library share opened from someone who is not a friend yet has **Add to friends**. Direct connections (next stage) are made only between two launchers that have added each other.
+and **Add friend** takes such a link or a bare id (the name is then asked for). A library share opened from someone who is not a friend yet has **Add to friends**. Direct connections are made only between two launchers that have added each other (see below).
 
 The list is `peers/friends.json`: peer id, the name the friend gives themselves (updated from their shares and, later, connections), an optional name given here (**Rename…**; only this user sees it), when they were added and last heard from. The last library each friend shared, once its signature checks out, is kept in `peers/libraries/<peerId>.json` and opens with **Library** on the friend's row; an older share never replaces a newer one. Removing a friend removes that file too; games added from it stay in the library.
+
+## Connections
+
+`src/main/p2p/`. Two ways to reach a friend, both end-to-end encrypted with the Noise handshake of [`@hyperswarm/secret-stream`](https://github.com/holepunchto/hyperswarm-secret-stream) and both authenticated by the friend's key:
+
+- **Internet: [HyperDHT](https://docs.pears.com/building-blocks/hyperdht)**. Each launcher listens on its own key pair (`DHT.keyPair(seed)`, the same ed25519 key as its peer id) and dials friends by their public key; the DHT punches holes through NATs. The only third-party machines are the public HyperDHT bootstrap nodes, which help peers find each other and see no content. Friends who are connected see each other's IP address. Two launchers that are both behind strict (symmetric) NATs may not connect; then sharing by link or file still works.
+- **Local network: mDNS**. With **Find friends on the local network** on, a launcher answers `_launchplay._tcp.local` queries with its peer id (TXT `id=…`) and a TCP port (SRV), and asks every 30 seconds. A friend found this way is dialed over TCP first, then the DHT if that fails.
+
+Friends who are not connected are dialed every 30 seconds at first, backing off to every 5 minutes while they stay unreachable; adding a friend or finding them on the local network dials at once. Keep-alives notice a friend who went away without closing (sleep, lost network) within about 30 seconds.
+
+**Who connects.** Anyone may open a connection, but each side first sends `hello` with its name and whether it has the other in its friend list. A session starts only when both have each other. A launcher that has us but we do not have it becomes a **friend request** (Accept adds it; Decline ignores it until restart; at most 20 are kept, in memory only, since the other side keeps asking). A friend who answers without having us is shown as **Has not added you yet**.
+
+**Protocol.** One JSON object per line, at most 4 MB per line; unknown message types are ignored so newer versions can add some:
+
+| Message | Meaning |
+| --- | --- |
+| `{"t":"hello","v":1,"name":"Anna","friend":true}` | First message on every connection |
+| `{"t":"presence","playing":"<gameId>"\|null}` | What the sender plays now (next stage) |
+| `{"t":"library-request"}` / `{"t":"library","share":{…}\|null}` | Library exchange (next stage) |
+
+When both sides dial at once, both keep the connection opened by the smaller peer id; a new connection from the same side replaces a stale one.
+
+**Settings → Friends**: **Connect to friends directly** (on by default; off stops the DHT and mDNS entirely) and **Find friends on the local network** (on by default). `LAUNCHPLAY_P2P=0` turns the network off for a run; `LAUNCHPLAY_DHT_BOOTSTRAP=host:port,…` uses other bootstrap nodes (a private or test DHT, e.g. `hyperdht/testnet`).
 
 ## Links that open the app
 
@@ -68,5 +91,6 @@ Both open with **Friends → Open a friend's library**, the **Add by link** dial
 - `src/shared/share.ts`: peer id encoding, canonical JSON, link encoding, `publicUrl` (secret stripping), `parseShare`.
 - `src/main/backend/peers.ts`: the key pair, signing and `verifyShare`.
 - `src/main/backend/friends.ts`: the friend list, invites and kept libraries.
+- `src/main/p2p/network.ts`: HyperDHT and local connections, hello, sessions; `lan.ts`: mDNS; `wire.ts`: messages.
 - `src/main/backend/disk.ts`: `getIdentity`, `createShare`, `openShare`; `saveShareFile` is the native save dialog in `src/main/index.ts`.
 - `src/renderer/src/components/SharedLibrary.tsx`: share dialog, open dialog, friend's library view.

@@ -1,7 +1,7 @@
-import { Copy, FolderOpen, Library, Link2, MoreHorizontal, Pencil, Radio, Share2, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
+import { Check, Copy, FolderOpen, Library, Link2, MoreHorizontal, Pencil, Radio, Share2, ShieldCheck, Trash2, UserPlus, Users, WifiOff, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { shortPeerId } from '../../../shared/share'
-import type { Friend, PeerIdentity, SharedLibrary } from '../../../shared/types'
+import type { Friend, FriendRequest, PeerIdentity, SharedLibrary } from '../../../shared/types'
 import { api, errorText } from '../api'
 import { AddFriendDialog, OpenShareDialog, PeerAvatar, ShareDialog, SharedLibraryModal, useCopy } from '../components/SharedLibrary'
 import { Menu, Modal } from '../components/ui'
@@ -17,9 +17,10 @@ type Dialog = { kind: 'share' } | { kind: 'open' } | { kind: 'add' } | { kind: '
  * a friend's. Only links travel, never game files.
  */
 export function Friends() {
-  const { settings, toast } = useStore()
+  const { settings, toast, navigate } = useStore()
   const [me, setMe] = useState<PeerIdentity | null>(null)
   const [friends, setFriends] = useState<Friend[] | null>(null)
+  const [requests, setRequests] = useState<FriendRequest[]>([])
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const copy = useCopy()
   const displayName = settings?.social.displayName
@@ -30,7 +31,10 @@ export function Friends() {
   }, [displayName, toast])
 
   useEffect(() => {
-    const load = () => api.listFriends().then(setFriends, (e) => toast(errorText(e)))
+    const load = () => {
+      api.listFriends().then(setFriends, (e) => toast(errorText(e)))
+      api.listFriendRequests().then(setRequests, () => {})
+    }
     load()
     return api.onEvent((e) => e.type === 'friends-changed' && load())
   }, [toast])
@@ -95,6 +99,50 @@ export function Friends() {
         </div>
       </div>
 
+      {settings && !settings.social.directConnections && (
+        <div className="notice friends-off">
+          <WifiOff size={16} />
+          <span>{t('Direct connections are off: friends see you offline, and you share libraries only as links or files.')}</span>
+          <button className="btn sm" onClick={() => navigate({ page: 'settings' })}>
+            {t('Settings')}
+          </button>
+        </div>
+      )}
+
+      {requests.length > 0 && (
+        <>
+          <h2 className="section-title">{t('Friend requests')}</h2>
+          <div className="friends">
+            {requests.map((r) => (
+              <div key={r.peerId} className="friend">
+                <PeerAvatar peer={r} online />
+                <div className="friend-main">
+                  <div className="friend-name">{r.displayName}</div>
+                  <div className="friend-sub">{t('Added you as a friend {when}', { when: relativeTime(r.at) })}</div>
+                </div>
+                <code className="peer" title={r.peerId}>
+                  {shortPeerId(r.peerId)}
+                </code>
+                <button
+                  className="btn sm primary"
+                  onClick={() =>
+                    api.acceptFriendRequest(r.peerId).then(
+                      (f) => toast(t('{name} is now in your friends', { name: f.displayName })),
+                      (e) => toast(errorText(e))
+                    )
+                  }
+                >
+                  <Check size={14} /> {t('Accept')}
+                </button>
+                <button className="btn sm" onClick={() => api.declineFriendRequest(r.peerId)}>
+                  <X size={14} /> {t('Decline')}
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <h2 className="section-title">{t('Friends')}</h2>
       {friends && friends.length === 0 ? (
         <div className="empty friends-empty">
@@ -105,16 +153,20 @@ export function Friends() {
         <div className="friends">
           {(friends ?? []).map((f) => (
             <div key={f.peerId} className="friend">
-              <PeerAvatar peer={f} />
+              <PeerAvatar peer={f} online={f.online} />
               <div className="friend-main">
                 <div className="friend-name">
                   {f.displayName}
                   {f.ownName && <span className="muted"> · {f.ownName}</span>}
                 </div>
                 <div className="friend-sub">
+                  <span className={f.online ? 'friend-online' : ''}>
+                    {f.online ? t('Online') : f.awaiting ? t('Has not added you yet: send them your invite link') : f.lastSeenAt ? t('Seen {when}', { when: relativeTime(f.lastSeenAt) }) : t('Not connected yet')}
+                  </span>
+                  {' · '}
                   {f.libraryAt
                     ? t('Shared {games} {when}', { games: t('{count} games', { count: f.libraryGames ?? 0 }), when: relativeTime(f.libraryAt) })
-                    : t('No library yet: ask them to share it')}
+                    : t('No library yet')}
                 </div>
               </div>
               <code className="peer" title={f.peerId}>

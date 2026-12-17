@@ -5,6 +5,7 @@ import type {
   CatalogPreview,
   CatalogSource,
   Friend,
+  FriendRequest,
   GameId,
   GameLink,
   ImportCandidate,
@@ -130,6 +131,11 @@ export interface LaunchPlayApi {
   getInvite(): Promise<string>
   /** Adds a friend by their invite link or id. `name` is used when the invite has none. */
   addFriend(invite: string, name?: string): Promise<Friend>
+  /** Launchers that added this one and connected, waiting to be added back. */
+  listFriendRequests(): Promise<FriendRequest[]>
+  acceptFriendRequest(peerId: string): Promise<Friend>
+  /** Ignores the request until LaunchPlay restarts. */
+  declineFriendRequest(peerId: string): Promise<void>
   /** Gives a friend another name here; null goes back to their own. */
   renameFriend(peerId: string, name: string | null): Promise<Friend>
   /** Removes a friend and the library they shared. */

@@ -211,12 +211,15 @@ export function SettingsPage() {
         </Row>
       </Group>
 
-      <Group title={t('Friends')} note={t('Direct, serverless connections to friends are coming in a later version.')}>
+      <Group title={t('Friends')} note={t('Only links to catalogs and games are shared with friends, never game files or saves.')}>
         <Row label={t('Name shown to friends')} hint={t('Your user name on this computer when empty')}>
           <input className="native" value={settings.social.displayName} maxLength={64} onChange={(e) => set('social', { displayName: e.target.value })} />
         </Row>
-        <Row label={t('Show my library to friends')}>
-          <Toggle checked={settings.social.shareLibraryWithFriends} onChange={() => {}} disabled />
+        <Row label={t('Connect to friends directly')} hint={t('Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.')}>
+          <Toggle checked={settings.social.directConnections} onChange={(v) => set('social', { directConnections: v })} />
+        </Row>
+        <Row label={t('Find friends on the local network')} hint={t('Announces your id on this network (mDNS), so friends nearby connect without the internet')}>
+          <Toggle checked={settings.social.localNetwork} disabled={!settings.social.directConnections} onChange={(v) => set('social', { localNetwork: v })} />
         </Row>
       </Group>
 

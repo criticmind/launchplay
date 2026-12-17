@@ -8,10 +8,12 @@ import { applyMetadata as mergeMetadata, METADATA_FIELDS, type MetadataCandidate
 import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { detectKind, parseName, slugify } from '../../shared/naming'
-import type { AppSettings, CatalogEntry, CatalogGamePreview, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
+import type { AppSettings, CatalogEntry, CatalogGamePreview, Friend, FriendRequest, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
 import { decodeShareText, encodeShareLink, isShareText, peerColor, publicLink, publicUrl, SHARE_SCHEMA } from '../../shared/share'
 import { Peers, verifyShare, type SecretBox } from './peers'
 import { FriendList, inviteLink, parseInvite } from './friends'
+import { FriendNetwork, type NetworkOptions } from '../p2p/network'
+import type { WireMessage } from '../p2p/wire'
 import { Catalogs, type ResolvedManifest } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
 import { detectLink, linkEntry } from './links'
@@ -60,6 +62,11 @@ export interface DiskBackendOptions {
   refreshTickMs?: number
   /** Keeps this launcher's private key encrypted with the OS keychain (Electron safeStorage). */
   secretBox?: SecretBox
+  /**
+   * Direct connections to friends (HyperDHT + mDNS), when settings allow them. Absent: never
+   * (tests); `{}`: the public HyperDHT network. Tests pass a local testnet in `dht`.
+   */
+  p2p?: Pick<NetworkOptions, 'dht' | 'dialIntervalMs' | 'lanIntervalMs'>
 }
 
 export type DiskBackend = BackendApi & {
@@ -97,6 +104,16 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const friends = new FriendList(storage)
   /** Verified shares opened in this session, by sender: kept as the library of a friend added afterwards. */
   const openedShares = new Map<string, LibraryShare>()
+  let network: FriendNetwork | null = null
+  let networkChange: Promise<void> = Promise.resolve()
+  /** Friends connected now. */
+  const online = new Set<string>()
+  /** Friends who have not added this launcher yet (they answered, but as strangers). */
+  const awaiting = new Set<string>()
+  /** Launchers that added this one but are not in the friend list; lost on restart, they ask again. */
+  const requests = new Map<string, FriendRequest>()
+  const declined = new Set<string>()
+  const MAX_REQUESTS = 20
 
   const plugins = new PluginRegistry({
     storage,
@@ -320,14 +337,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   async function identity(): Promise<PeerIdentity> {
     const { peerId } = await peers.identity()
-    let name = settings.social.displayName.trim()
-    if (!name)
-      try {
-        name = userInfo().username
-      } catch {
-        name = 'LaunchPlay'
-      }
-    return { peerId, displayName: name.slice(0, 64), avatarColor: peerColor(peerId) }
+    return { peerId, displayName: myName(), avatarColor: peerColor(peerId) }
   }
 
   /** Web link of a game's cover as its metadata gives it (the library keeps only a local copy). */
@@ -414,8 +424,85 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     const share = openedShares.get(peerId)
     await friends.add(peerId, invited ?? name ?? share?.from.displayName ?? '', me.peerId)
     if (share) await friends.saveLibrary(share)
-    emit({ type: 'friends-changed' })
-    return (await friends.get(peerId))!
+    requests.delete(peerId)
+    declined.delete(peerId)
+    network?.dial(peerId, true)
+    friendsChanged()
+    return withLive((await friends.get(peerId))!)
+  }
+
+  /* ───────────── Friends: direct connections (docs/friends.md, "Connections") ───────────── */
+
+  const withLive = (f: Friend): Friend => ({ ...f, online: online.has(f.peerId), ...(awaiting.has(f.peerId) ? { awaiting: true } : {}) })
+  const friendsChanged = () => emit({ type: 'friends-changed' })
+
+  /** Starts, restarts or stops the network to match the settings. Calls run one after another. */
+  function syncNetwork(): Promise<void> {
+    networkChange = networkChange.then(async () => {
+      const want = !!opts.p2p && settings.social.directConnections
+      if (network && (!want || network.lan !== settings.social.localNetwork)) {
+        const old = network
+        network = null
+        await old.stop()
+        online.clear()
+        friendsChanged()
+      }
+      if (!want || network) return
+      const { seed } = await peers.identity()
+      const net = new FriendNetwork({
+        seed,
+        lan: settings.social.localNetwork,
+        ...opts.p2p,
+        hooks: {
+          name: () => myName(),
+          isFriend: (id) => friends.has(id),
+          friends: () => friends.ids(),
+          onOnline(id, name) {
+            online.add(id)
+            awaiting.delete(id)
+            void friends.seen(id, name).then(friendsChanged)
+          },
+          onOffline(id) {
+            online.delete(id)
+            void friends.seen(id).then(friendsChanged)
+          },
+          onRequest(id, name) {
+            if (declined.has(id) || (requests.size >= MAX_REQUESTS && !requests.has(id))) return
+            const isNew = !requests.has(id)
+            requests.set(id, { peerId: id, displayName: name || id.slice(0, 4), avatarColor: peerColor(id), at: new Date().toISOString() })
+            if (isNew) friendsChanged()
+          },
+          onAwaiting(id, waiting) {
+            if (waiting === awaiting.has(id)) return
+            if (waiting) awaiting.add(id)
+            else awaiting.delete(id)
+            friendsChanged()
+          },
+          onMessage: (id, msg) => onFriendMessage(id, msg)
+        }
+      })
+      // Starting waits for the DHT, which takes long without internet: it goes on in the background.
+      network = net
+      net.start().catch((e: Error) => {
+        console.warn(`[friends] could not start direct connections: ${e.message}`)
+        if (network === net) network = null
+        void net.stop().catch(() => {})
+      })
+    })
+    return networkChange
+  }
+
+  /** Messages from connected friends; the library exchange and presence come in the next stage. */
+  function onFriendMessage(_id: string, _msg: WireMessage) {}
+
+  function myName() {
+    const name = settings.social.displayName.trim()
+    if (name) return name.slice(0, 64)
+    try {
+      return userInfo().username.slice(0, 64)
+    } catch {
+      return 'LaunchPlay'
+    }
   }
 
   /* ───────────── Install queue ───────────── */
@@ -874,6 +961,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   // Background refresh of catalogs; the UI works from the indexed copies meanwhile.
   let timer: ReturnType<typeof setInterval> | undefined
   const ready = load().then(() => {
+    void syncNetwork()
     const tick = opts.refreshTickMs ?? 60_000
     if (tick <= 0) return
     void refreshDue()
@@ -886,6 +974,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     close() {
       if (timer) clearInterval(timer)
       catalogs.close()
+      const net = network
+      network = null
+      void net?.stop()
     },
 
     async listGames() {
@@ -1115,6 +1206,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       const s = fullSettings()
       host.applySettings?.(s)
       emit({ type: 'settings-changed', settings: s })
+      if (patch.social) void syncNetwork()
       return s
     },
     async setTheme(theme) {
@@ -1183,7 +1275,20 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return null // handled by the Electron main process
     },
     openShare,
-    listFriends: () => friends.list(),
+    listFriends: async () => (await friends.list()).map(withLive),
+    async listFriendRequests() {
+      return [...requests.values()]
+    },
+    async acceptFriendRequest(peerId) {
+      const r = requests.get(peerId)
+      if (!r) throw new Error('This friend request is gone')
+      return addFriend(peerId, r.displayName)
+    },
+    async declineFriendRequest(peerId) {
+      requests.delete(peerId)
+      declined.add(peerId)
+      friendsChanged()
+    },
     async getInvite() {
       const me = await identity()
       return inviteLink(me.peerId, me.displayName)
@@ -1191,12 +1296,15 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     addFriend,
     async renameFriend(peerId, name) {
       await friends.rename(peerId, name)
-      emit({ type: 'friends-changed' })
-      return (await friends.get(peerId))!
+      friendsChanged()
+      return withLive((await friends.get(peerId))!)
     },
     async removeFriend(peerId) {
       await friends.remove(peerId)
-      emit({ type: 'friends-changed' })
+      network?.disconnect(peerId)
+      online.delete(peerId)
+      awaiting.delete(peerId)
+      friendsChanged()
     },
     async friendLibrary(peerId) {
       const share = await friends.library(peerId)
