@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { isUiLanguage } from '../../shared/languages'
 import type { AppSettings } from '../../shared/types'
 import type { StoredPluginSettings } from '../plugins/registry'
 import type { Storage } from './storage'
@@ -9,10 +10,10 @@ import type { Storage } from './storage'
  */
 export type StoredSettings = Omit<AppSettings, 'catalogs' | 'plugins'> & { plugins: StoredPluginSettings }
 
-export function defaultSettings(storage: Storage, home: string, language: AppSettings['language'] = 'en'): StoredSettings {
+export function defaultSettings(storage: Storage, home: string): StoredSettings {
   return {
     theme: 'system',
-    language,
+    language: 'system',
     libraryPath: join(home, 'Games', 'LaunchPlay'),
     dataPath: storage.root,
     saves: { backupBeforeUninstall: true, autoBackupAfterSession: true, restoreOnInstall: 'ask', keepBackups: 10 },
@@ -24,14 +25,16 @@ export function defaultSettings(storage: Storage, home: string, language: AppSet
 }
 
 /** settings.json merged over the defaults, so new settings get a value after an update. */
-export async function loadSettings(storage: Storage, home: string, language?: AppSettings['language']): Promise<StoredSettings> {
-  const d = defaultSettings(storage, home, language)
+export async function loadSettings(storage: Storage, home: string): Promise<StoredSettings> {
+  const d = defaultSettings(storage, home)
   const s = (await storage.readJson<Partial<StoredSettings>>(storage.path('settings.json'))) ?? {}
   return {
     ...d,
     ...s,
     // The data folder is where this file was read from, whatever the file says.
     dataPath: storage.root,
+    // A language this version does not know (or a broken value) falls back to following the system.
+    language: isUiLanguage(s.language) ? s.language : 'system',
     saves: { ...d.saves, ...s.saves },
     launch: { ...d.launch, ...s.launch },
     downloads: { ...d.downloads, ...s.downloads },

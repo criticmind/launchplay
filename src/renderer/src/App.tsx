@@ -37,7 +37,7 @@ function useTheme() {
 export function App() {
   const { route, settings } = useStore()
   // Switching language re-mounts the UI below (key={lang}) so every string is re-read.
-  const lang = settings?.language ?? systemLanguage()
+  const lang = settings && settings.language !== 'system' ? settings.language : systemLanguage()
   if (language() !== lang) setLanguage(lang)
   const [platform, setPlatform] = useState<string>('web')
   useTheme()

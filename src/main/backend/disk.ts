@@ -53,8 +53,6 @@ export interface DiskBackendOptions {
   syncAfterMs?: number
   /** How often due catalog refreshes are checked, in ms; 0 turns background refresh off. Default: 1 minute. */
   refreshTickMs?: number
-  /** UI language for a fresh install (no settings.json yet). Default: English. */
-  language?: () => Promise<AppSettings['language']>
 }
 
 export type DiskBackend = LaunchPlayApi & {
@@ -142,7 +140,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   async function load() {
-    settings = await loadSettings(storage, dirs.home, await opts.language?.())
+    settings = await loadSettings(storage, dirs.home)
     await catalogs.load()
     await plugins.load()
     // Directories are the source of truth; library.json only keeps the order.

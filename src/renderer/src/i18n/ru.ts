@@ -294,6 +294,7 @@ export const ru: Dict = {
   "Strategy": "Стратегия",
   "Synchronization": "Синхронизация",
   "System": "Системная",
+  "System language ({name})": "Как в системе ({name})",
   "TB": "ТБ",
   "Take from this result": "Взять из этого результата",
   "The answer is not JSON": "Ответ — не JSON",

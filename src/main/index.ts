@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { join } from 'node:path'
 import { API_CHANNEL, API_EVENT_CHANNEL, type ApiMethod, type LaunchPlayApi } from '../shared/api'
+import { resolveLanguage, type UiLanguage } from '../shared/languages'
 import { createMockBackend } from '../shared/mock/backend'
 import { createDiskBackend } from './backend/disk'
 import { handleMediaScheme, registerMediaScheme } from './backend/protocol'
@@ -14,9 +15,17 @@ const useMock = process.env.LAUNCHPLAY_MOCK === '1'
 registerMediaScheme()
 
 /** Native dialogs are shown by main, so their few strings are translated here. */
-const DIALOG_TEXT: Record<string, { addGame: string; gamesAndArchives: string; allFiles: string }> = {
+const DIALOG_TEXT: Record<UiLanguage, { addGame: string; gamesAndArchives: string; allFiles: string }> = {
   en: { addGame: 'Add game', gamesAndArchives: 'Games and archives', allFiles: 'All files' },
-  ru: { addGame: 'Добавить игру', gamesAndArchives: 'Игры и архивы', allFiles: 'Все файлы' }
+  ru: { addGame: 'Добавить игру', gamesAndArchives: 'Игры и архивы', allFiles: 'Все файлы' },
+  es: { addGame: 'Añadir juego', gamesAndArchives: 'Juegos y archivos comprimidos', allFiles: 'Todos los archivos' },
+  de: { addGame: 'Spiel hinzufügen', gamesAndArchives: 'Spiele und Archive', allFiles: 'Alle Dateien' },
+  it: { addGame: 'Aggiungi gioco', gamesAndArchives: 'Giochi e archivi', allFiles: 'Tutti i file' },
+  fr: { addGame: 'Ajouter un jeu', gamesAndArchives: 'Jeux et archives', allFiles: 'Tous les fichiers' },
+  ja: { addGame: 'ゲームを追加', gamesAndArchives: 'ゲームとアーカイブ', allFiles: 'すべてのファイル' },
+  ko: { addGame: '게임 추가', gamesAndArchives: '게임 및 압축 파일', allFiles: '모든 파일' },
+  zh: { addGame: '添加游戏', gamesAndArchives: '游戏和压缩包', allFiles: '所有文件' },
+  vi: { addGame: 'Thêm trò chơi', gamesAndArchives: 'Trò chơi và tệp nén', allFiles: 'Tất cả tệp' }
 }
 
 const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
@@ -25,11 +34,6 @@ const backend: LaunchPlayApi & { ready?: Promise<void> } = useMock
       dataDir,
       platform: process.platform,
       arch: process.arch,
-      // The system locale is known only once the app is ready.
-      language: async () => {
-        await app.whenReady()
-        return app.getLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en'
-      },
       dirs: { home: app.getPath('home'), appData: app.getPath('appData'), documents: app.getPath('documents') },
       host: {
         reveal: (path) => shell.showItemInFolder(path),
@@ -96,7 +100,7 @@ function createWindow() {
 ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
   if (method === 'pickImportPath') {
     const win = BrowserWindow.fromWebContents(e.sender)
-    const tr = DIALOG_TEXT[(await backend.getSettings()).language] ?? DIALOG_TEXT.en
+    const tr = DIALOG_TEXT[resolveLanguage((await backend.getSettings()).language, app.getPreferredSystemLanguages())]
     const opts: Electron.OpenDialogOptions = {
       title: tr.addGame,
       properties: args[0] === 'folder' ? ['openDirectory'] : ['openFile'],
