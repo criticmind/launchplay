@@ -1,3 +1,4 @@
+import { z32encode } from '../share'
 import type {
   AppSettings,
   Catalog,
@@ -526,10 +527,13 @@ export const SAVE_BACKUPS: SaveBackup[] = [
   { id: 'b-005', gameId: 'dev.lantern.quiet-lighthouse', createdAt: ago(60 * 24 * 199), reason: 'before-uninstall', gameVersion: '1.0.0', sizeBytes: 640_000, fileCount: 2 }
 ]
 
+/** A well-formed peer id made from a seed byte, for the mock friends. */
+const mockPeer = (seed: number) => z32encode(Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + seed * 29) & 255))
+
 export const FRIENDS: Friend[] = [
-  { peerId: 'k7f3…q2ma', displayName: 'Anna', avatarColor: '#ff7a59', addedAt: ago(60 * 24 * 60), online: true, nowPlaying: 'io.crumbs.pixel-kitchen' },
-  { peerId: 'p9x1…w8tz', displayName: 'Mike', avatarColor: '#5b8cff', addedAt: ago(60 * 24 * 30), online: true },
-  { peerId: 'c2v8…n4re', displayName: 'Alex', avatarColor: '#3ecf8e', addedAt: ago(60 * 24 * 10), online: false, lastSeenAt: ago(60 * 7) }
+  { peerId: mockPeer(1), displayName: 'Anna', addedAt: ago(60 * 24 * 60), online: false, lastSeenAt: ago(60 * 3), libraryAt: ago(60 * 5), libraryGames: 3 },
+  { peerId: mockPeer(2), displayName: 'Mike', addedAt: ago(60 * 24 * 30), online: false, lastSeenAt: ago(60 * 24 * 2) },
+  { peerId: mockPeer(3), displayName: 'Alex', addedAt: ago(60 * 24 * 10), online: false }
 ]
 
 export const DEFAULT_SETTINGS: AppSettings = {

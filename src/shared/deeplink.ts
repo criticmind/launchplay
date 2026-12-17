@@ -22,6 +22,8 @@ export const INSTALL_URL = 'https://github.com/criticmind/launchplay/releases/la
 
 /** Longest link accepted from outside, to keep junk out of the dialog. */
 const MAX_LINK = 2048
+/** A library share carries the whole list of games in the link. */
+const MAX_SHARE_LINK = 256 * 1024
 
 /** The deep link that opens `link` in the app. */
 export function deepLinkFor(link: string): string {
@@ -39,6 +41,9 @@ export function openPageFor(link: string): string {
  * when the URL is not one of ours or the link it carries is not allowed from outside.
  */
 export function parseDeepLink(input: string): string | null {
+  // A friend's library share or invite (docs/friends.md) is passed on whole: it only opens a dialog.
+  const friendly = friendLink(input)
+  if (friendly) return friendly
   let u: URL
   try {
     u = new URL(input.trim())
@@ -54,6 +59,15 @@ export function parseDeepLink(input: string): string | null {
   if (u.protocol !== 'https:' && action !== 'open' && action !== 'add') return null
   const link = u.searchParams.get('url')
   return link && isRemoteLink(link) ? link.trim() : null
+}
+
+/** launchplay://share/… (a library share) or launchplay://friend/<peerId> (an invite), as given. */
+function friendLink(input: string): string | null {
+  const s = input.trim()
+  if ([...s].some((c) => c.charCodeAt(0) < 32)) return null
+  if (/^launchplay:\/\/share\/[\w-]+\/?$/i.test(s) && s.length <= MAX_SHARE_LINK) return s
+  if (/^launchplay:\/\/friend\/[ybndrfg8ejkmcpqxot1uwisza345h769]{52}\/?(\?[^#]{0,300})?$/i.test(s)) return s
+  return null
 }
 
 /**

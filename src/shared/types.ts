@@ -505,11 +505,19 @@ export interface PeerIdentity {
   avatarColor?: string
 }
 
+/** A friend: a peer id this launcher trusts. `displayName` is the name given here, if any. */
 export interface Friend extends PeerIdentity {
+  /** The name the friend gives themselves, when it differs from the one given here. */
+  ownName?: string
   addedAt: ISODate
+  /** Connected right now (direct connection, stage 3). */
   online: boolean
   lastSeenAt?: ISODate
+  /** What the friend plays now, when they let friends see it. */
   nowPlaying?: GameId
+  /** When the last library they shared was made, and how many games it has. */
+  libraryAt?: ISODate
+  libraryGames?: number
 }
 
 /**
@@ -552,4 +560,6 @@ export interface SharedLibrary {
   share: LibraryShare
   /** The signature matches the sender's key: nobody changed the list on the way. */
   verified: boolean
+  /** The sender is in the friend list (their library is then kept and shown on the Friends page). */
+  friend: boolean
 }

@@ -1,4 +1,4 @@
-import { Check, Compass, Copy, FileDown, FolderOpen, Link2, Loader2, Plus, ShieldAlert, ShieldCheck, X } from 'lucide-react'
+import { Check, Compass, Copy, FileDown, FolderOpen, Link2, Loader2, Plus, ShieldAlert, ShieldCheck, User, UserCheck, UserPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { localizedTitle } from '../../../shared/locales'
 import { peerColor, shortPeerId, SHARE_FILE_EXT } from '../../../shared/share'
@@ -179,6 +179,8 @@ export function SharedLibraryModal({ library, onClose }: { library: SharedLibrar
   const [catalog, setCatalog] = useState<CatalogRef | null>(null)
   const [game, setGame] = useState<SharedGame | null>(null)
   const { share, verified } = library
+  const [friend, setFriend] = useState(library.friend)
+  const [adding, setAdding] = useState(false)
   const reloadSources = useCallback(() => {
     api.listCatalogs().then(setSources, () => {})
   }, [])
@@ -218,6 +220,35 @@ export function SharedLibraryModal({ library, onClose }: { library: SharedLibrar
                   )}
                   {share.createdAt && <span>{date(share.createdAt)}</span>}
                   <span>{t('{count} games', { count: share.games.length })}</span>
+                </div>
+                <div className="row-gap shared-actions">
+                  {friend ? (
+                    <span className="pill">
+                      <UserCheck size={13} /> {t('In your friends')}
+                    </span>
+                  ) : (
+                    verified && (
+                      <button
+                        className="btn primary sm"
+                        disabled={adding}
+                        title={t('Their library is kept on the Friends page, and you can connect directly once they add you too.')}
+                        onClick={async () => {
+                          setAdding(true)
+                          try {
+                            await api.addFriend(share.from.peerId, share.from.displayName)
+                            setFriend(true)
+                            toast(t('{name} is now in your friends', { name: share.from.displayName }))
+                          } catch (e) {
+                            toast(errorText(e))
+                          } finally {
+                            setAdding(false)
+                          }
+                        }}
+                      >
+                        {adding ? <Loader2 size={15} className="spin" /> : <UserPlus size={15} />} {t('Add to friends')}
+                      </button>
+                    )
+                  )}
                 </div>
               </div>
             </div>
@@ -301,5 +332,79 @@ export function SharedLibraryModal({ library, onClose }: { library: SharedLibrar
       )}
       {game && <CatalogGameModal key={`${game.link.url}#${game.link.gameId ?? ''}`} link={game.link} entry={{ id: game.link.gameId ?? game.title, title: game.title, titles: game.titles, poster: game.poster, genres: game.genres }} onClose={closeGame} />}
     </>
+  )
+}
+
+/** Add a friend by their invite link (launchplay://friend/…) or bare id. */
+export function AddFriendDialog({ initial = '', onClose }: { initial?: string; onClose(): void }) {
+  const { toast } = useStore()
+  const [invite, setInvite] = useState(initial)
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const copy = useCopy()
+  const hasName = /[?&]name=[^&]/.test(invite)
+
+  const add = async () => {
+    if (!invite.trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      const f = await api.addFriend(invite, name.trim() || undefined)
+      toast(t('{name} is now in your friends', { name: f.displayName }))
+      onClose()
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={t('Add friend')}
+      onClose={onClose}
+      actions={
+        <>
+          <button className="btn" onClick={async () => copy(await api.getInvite(), t('Invite link copied: send it to a friend'))}>
+            <Copy size={15} /> {t('Copy my invite link')}
+          </button>
+          <button className="btn primary" disabled={busy || !invite.trim()} onClick={add}>
+            {busy ? <Loader2 size={15} className="spin" /> : <UserPlus size={15} />} {t('Add')}
+          </button>
+        </>
+      }
+    >
+      <form
+        className="link-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void add()
+        }}
+      >
+        <label className="link-input">
+          <Link2 size={16} />
+          <input
+            autoFocus
+            value={invite}
+            onChange={(e) => {
+              setInvite(e.target.value)
+              setError(null)
+            }}
+            placeholder="launchplay://friend/…"
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </label>
+        {!hasName && (
+          <label className="link-input">
+            <User size={16} />
+            <input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} placeholder={t('Name (optional)')} />
+          </label>
+        )}
+        {error && <div className="form-error">{error}</div>}
+        <div className="muted small">{t('Paste the invite link your friend sent, or their id. Send them your invite link too: you connect once you have added each other.')}</div>
+      </form>
+    </Modal>
   )
 }

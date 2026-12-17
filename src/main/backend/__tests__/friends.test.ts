@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decodeShareText, isPeerId } from '../../../shared/share'
 import { createDiskBackend, type DiskBackend } from '../disk'
 import type { Fetcher } from '../net'
+import { inviteLink, parseInvite } from '../friends'
 import { Peers, verifyShare, type SecretBox } from '../peers'
 import { Storage } from '../storage'
 import { fileFetch, repoRoot, tempDir } from './helpers'
@@ -105,5 +106,45 @@ describe('friends: identity and shares', () => {
     await b.addCatalog(pathToFileURL(join(repoRoot, 'catalog', 'test', 'catalog.json')).href)
     const { share } = await b.createShare()
     expect(share.catalogs).toEqual([])
+  })
+
+  it('reads invite links and bare ids', () => {
+    const id = 'y'.repeat(52)
+    expect(parseInvite(inviteLink(id, 'Анна К.'))).toEqual({ peerId: id, name: 'Анна К.' })
+    expect(parseInvite(` ${id.toUpperCase()} `)).toEqual({ peerId: id })
+    expect(() => parseInvite('launchplay://share/abc')).toThrow('library link')
+    expect(() => parseInvite('hello')).toThrow('invite link')
+  })
+
+  it('adds, renames and removes friends, and keeps the library they share', async () => {
+    const anna = await backend('anna')
+    await anna.updateSettings({ social: { displayName: 'Anna', shareLibraryWithFriends: false } })
+    const src = await anna.addCatalog(CATALOG)
+    await anna.addFromCatalog(src.id, (await anna.getCatalog(src.id))!.games[0].id)
+    const annaId = (await anna.getIdentity()).peerId
+
+    const me = await backend('me')
+    await expect(me.addFriend(await me.getInvite())).rejects.toThrow('your own id')
+
+    // A share opened before adding its sender is kept once the sender is added.
+    const { link } = await anna.createShare()
+    expect((await me.openShare(link)).friend).toBe(false)
+    const friend = await me.addFriend(await anna.getInvite())
+    expect(friend).toMatchObject({ peerId: annaId, displayName: 'Anna', online: false, libraryGames: 1 })
+    expect((await me.friendLibrary(annaId))?.verified).toBe(true)
+    expect((await me.openShare(link)).friend).toBe(true)
+
+    expect(await me.renameFriend(annaId, 'Аня')).toMatchObject({ displayName: 'Аня', ownName: 'Anna' })
+    expect(await me.renameFriend(annaId, null)).toMatchObject({ displayName: 'Anna' })
+    expect((await me.listFriends()).map((f) => f.peerId)).toEqual([annaId])
+
+    // The list survives a restart.
+    me.close()
+    backends = backends.filter((b) => b !== me)
+    const again = await backend('me')
+    expect((await again.listFriends()).map((f) => f.peerId)).toEqual([annaId])
+    await again.removeFriend(annaId)
+    expect(await again.listFriends()).toEqual([])
+    expect(await again.friendLibrary(annaId)).toBeNull()
   })
 })
