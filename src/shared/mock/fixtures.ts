@@ -471,7 +471,7 @@ export const FRIENDS: Friend[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
-  language: 'ru',
+  language: 'system',
   libraryPath: LIB,
   dataPath: '~/Library/Application Support/LaunchPlay',
   catalogs: CATALOG_SOURCES,

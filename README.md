@@ -15,7 +15,7 @@ Open **Catalogs** and press **Connect demo catalog**, or paste a catalog URL. Th
 - Electron (main process: windows, IPC; later disk, downloads, processes)
 - React 19 + Vite via `electron-vite`, TypeScript
 - Theme follows the OS (`prefers-color-scheme` + `nativeTheme`); on macOS the sidebar uses vibrancy and the system accent color
-- UI in English and Russian (`src/renderer/src/i18n`); a fresh install picks the system language, Settings → Language switches it
+- UI in English, Russian, Spanish, German, Italian, French, Japanese, Korean, Simplified Chinese and Vietnamese (`src/renderer/src/i18n`). By default it follows the system language (English when the system language is not one of these); Settings → Language picks a fixed one
 
 ## Running
 
@@ -52,9 +52,9 @@ npm run package  # electron-builder for the current OS
 
 ## Translations
 
-UI strings go through `t()` from `src/renderer/src/i18n`. The key is the English text itself (`t('Install «{title}»', { title })`), so English needs no dictionary; `ru.ts` maps each key to Russian. Plurals are tables keyed by `Intl.PluralRules` categories (`one`, `few`, `many`, `other`) with the number in `{count}`. A `#context` suffix separates keys that are the same in English but not in another language (`'Installed#status'`). A test fails when a key used in the code has no Russian string, when a Russian string is no longer used, or when placeholders differ. Error messages from the main process are English.
+UI strings go through `t()` from `src/renderer/src/i18n`. The key is the English text itself (`t('Install «{title}»', { title })`), so English needs no dictionary (`en.ts` holds only plurals); `ru.ts`, `de.ts`, `ja.ts` and the other files map each key to that language. Plurals are tables keyed by `Intl.PluralRules` categories (`one`, `few`, `many`, `other`) with the number in `{count}`. A `#context` suffix separates keys that are the same in English but not in another language (`'Installed#status'`). A test fails when a key used in the code is missing from any language, when a translated string is no longer used, or when placeholders differ. Error messages from the main process are English.
 
-To add a language: add `xx.ts` next to `ru.ts`, register it in `i18n/index.ts` and `AppSettings.language`, and add it to the language picker in Settings.
+To add a language: add its code and name to `src/shared/languages.ts`, add `xx.ts` next to `ru.ts` and register it in `DICTS` in `i18n/index.ts`, and translate the native file dialog strings in `DIALOG_TEXT` in `src/main/index.ts`. The Settings picker lists `UI_LANGUAGES` by itself.
 
 ## Tests, lint and packaging
 

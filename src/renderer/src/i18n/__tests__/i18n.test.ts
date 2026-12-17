@@ -2,8 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
+import { matchLanguage, resolveLanguage, UI_LANGUAGES } from '../../../../shared/languages'
+import { DICTS } from '..'
 import { en } from '../en'
-import { ru } from '../ru'
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url))
 const PLUGIN_STRINGS = ['../../../../shared/builtin-plugins.ts', '../../../../main/plugins/wine.ts', '../../../../main/plugins/retroarch.ts', '../../../../shared/retroarch.ts', '../../../../main/plugins/metadata.ts', '../../../../main/backend/disk.ts'].map((p) => fileURLToPath(new URL(p, import.meta.url)))
@@ -32,22 +33,30 @@ function usedKeys(): Set<string> {
 describe('translations', () => {
   const used = usedKeys()
 
-  it('has a Russian string for every key used in the UI', () => {
-    expect([...used].filter((k) => !(k in ru))).toEqual([])
+  // English keys are their own text; every other language must translate each key.
+  const translated = UI_LANGUAGES.filter((l) => l !== 'en')
+
+  it.each(translated)('has a %s string for every key used in the UI', (lang) => {
+    expect([...used].filter((k) => !(k in DICTS[lang]))).toEqual([])
   })
 
-  it('has no Russian strings that the UI no longer uses', () => {
+  it.each(translated)('has no %s strings that the UI no longer uses', (lang) => {
     // Built-in plugins' option titles and status messages are translated by the UI too.
     const all = [...sources(SRC), ...PLUGIN_STRINGS]
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n')
-    expect(Object.keys(ru).filter((k) => !all.includes(`'${k}'`))).toEqual([])
+    expect(Object.keys(DICTS[lang]).filter((k) => !all.includes(`'${k}'`))).toEqual([])
   })
 
-  it('keeps the same placeholders in both languages', () => {
+  it.each(translated)('keeps the same placeholders in %s as in English', (lang) => {
     const vars = (s: unknown) => [...JSON.stringify(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
-    const mismatched = Object.entries(ru).filter(([k, v]) => [...new Set(vars(v))].join() !== [...new Set(vars(en[k] ?? k))].join())
+    const mismatched = Object.entries(DICTS[lang]).filter(([k, v]) => [...new Set(vars(v))].join() !== [...new Set(vars(en[k] ?? k))].join())
     expect(mismatched).toEqual([])
+  })
+
+  it.each(translated)('gives %s plural tables the "other" form', (lang) => {
+    const broken = Object.entries(DICTS[lang]).filter(([, v]) => typeof v !== 'string' && typeof v.other !== 'string')
+    expect(broken).toEqual([])
   })
 
   it('fills placeholders and picks plural forms', async () => {
@@ -62,6 +71,30 @@ describe('translations', () => {
     expect(t('{count} games', { count: 1 })).toBe('1 game')
     expect(t('Installed#status')).toBe('Installed')
     expect(t('Install «{title}»', { title: 'X' })).toBe('Install «X»')
+    setLanguage('de')
+    expect(t('{count} games', { count: 1 })).toBe('1 Spiel')
+    setLanguage('ja')
+    expect(t('Settings')).toBe('設定')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('language choice', () => {
+  it('follows the first supported system language', () => {
+    expect(matchLanguage(['de-AT', 'en-US'])).toBe('de')
+    expect(matchLanguage(['pt-BR', 'fr-CA'])).toBe('fr')
+    expect(matchLanguage(['zh-Hans-CN'])).toBe('zh')
+    expect(matchLanguage(['ko_KR'])).toBe('ko')
+  })
+
+  it('falls back to English for an unsupported system language', () => {
+    expect(matchLanguage(['pt-BR', 'pl'])).toBe('en')
+    expect(matchLanguage([])).toBe('en')
+  })
+
+  it('keeps a language picked in settings', () => {
+    expect(resolveLanguage('vi', ['ru-RU'])).toBe('vi')
+    expect(resolveLanguage('system', ['ru-RU'])).toBe('ru')
+    expect(resolveLanguage(undefined, ['it-IT'])).toBe('it')
   })
 })

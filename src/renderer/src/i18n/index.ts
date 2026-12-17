@@ -1,5 +1,14 @@
+import { matchLanguage, type UiLanguage } from '../../../shared/languages'
+import { de } from './de'
 import { en } from './en'
+import { es } from './es'
+import { fr } from './fr'
+import { it } from './it'
+import { ja } from './ja'
+import { ko } from './ko'
 import { ru } from './ru'
+import { vi } from './vi'
+import { zh } from './zh'
 
 /**
  * Minimal i18n. Keys are the English UI strings themselves, so the code stays readable
@@ -8,11 +17,12 @@ import { ru } from './ru'
  * count comes from `vars.count`.
  */
 
-export type Lang = 'en' | 'ru'
+export type Lang = UiLanguage
 export type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }
 export type Dict = Record<string, string | Plural>
 
-const DICTS: Record<Lang, Dict> = { en, ru }
+/** Every dictionary maps the same keys; a missing one falls back to English. */
+export const DICTS: Record<Lang, Dict> = { en, ru, es, de, it, fr, ja, ko, zh, vi }
 let lang: Lang = 'en'
 let plurals = new Intl.PluralRules(lang)
 
@@ -26,9 +36,9 @@ export function language(): Lang {
   return lang
 }
 
-/** Language for a fresh install: Russian for a Russian system, English otherwise. */
+/** The OS language if LaunchPlay has it, English otherwise. Used when settings say 'system'. */
 export function systemLanguage(): Lang {
-  return navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en'
+  return matchLanguage(navigator.languages?.length ? navigator.languages : [navigator.language])
 }
 
 /**

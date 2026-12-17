@@ -1,4 +1,5 @@
 import { ChevronRight, FolderOpen, Monitor, Moon, Plus, Puzzle, RefreshCw, Sun } from 'lucide-react'
+import { LANGUAGE_NAMES, UI_LANGUAGES, type LanguagePreference } from '../../../shared/languages'
 import type { AppSettings } from '../../../shared/types'
 import { Group, Row } from '../components/SettingsForm'
 import { Segmented, Toggle } from '../components/ui'
@@ -6,7 +7,7 @@ import { platformsText, pluginStatus } from './PluginPage'
 import { relativeTime } from '../format'
 import { api, errorText } from '../api'
 import { useStore } from '../store'
-import { t } from '../i18n'
+import { systemLanguage, t } from '../i18n'
 
 export function SettingsPage() {
   const { settings, plugins, updateSettings, setTheme, navigate, toast } = useStore()
@@ -33,9 +34,13 @@ export function SettingsPage() {
           />
         </Row>
         <Row label={t('Language')}>
-          <select className="native" value={settings.language} onChange={(e) => updateSettings({ language: e.target.value as 'ru' | 'en' })}>
-            <option value="ru">Русский</option>
-            <option value="en">English</option>
+          <select className="native" value={settings.language} onChange={(e) => updateSettings({ language: e.target.value as LanguagePreference })}>
+            <option value="system">{t('System language ({name})', { name: LANGUAGE_NAMES[systemLanguage()] })}</option>
+            {UI_LANGUAGES.map((l) => (
+              <option key={l} value={l}>
+                {LANGUAGE_NAMES[l]}
+              </option>
+            ))}
           </select>
         </Row>
       </Group>

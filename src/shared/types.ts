@@ -10,6 +10,7 @@
  *     never game binaries through a server.
  */
 
+import type { LanguagePreference } from './languages'
 import type { MetadataCandidate, MetadataField, MetadataLink } from './metadata'
 import type { InstallMethod, PluginSettings, RunPlan } from './plugins'
 
@@ -405,7 +406,8 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 /** settings.json */
 export interface AppSettings {
   theme: ThemePreference
-  language: 'ru' | 'en'
+  /** 'system' follows the OS language, English when it is not supported. */
+  language: LanguagePreference
   /** Where game files are installed. */
   libraryPath: string
   /** Where metadata, media cache and save backups live (app data). */
