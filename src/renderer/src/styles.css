@@ -3619,6 +3619,35 @@ button.mini-game {
   border-top: 1px solid var(--sep);
   margin: 16px 0;
 }
+/* Wide tables scroll sideways instead of stretching the page. */
+.markdown .md-table {
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid var(--sep);
+  border-radius: var(--r-sm);
+}
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown th {
+  font-weight: 600;
+  background: var(--fill);
+}
+.markdown tr + tr td,
+.markdown tbody tr:first-child td {
+  border-top: 1px solid var(--sep);
+}
+.markdown th + th,
+.markdown td + td {
+  border-left: 1px solid var(--sep);
+}
 
 /* A game's description: Markdown at the size of body text. */
 .markdown.description {

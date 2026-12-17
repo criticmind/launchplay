@@ -56,6 +56,33 @@ export function Markdown({ source, className }: { source: string; className?: st
             return <blockquote key={i}>{inline(b.children)}</blockquote>
           case 'hr':
             return <hr key={i} />
+          case 'table':
+            return (
+              <div key={i} className="md-table">
+                <table>
+                  <thead>
+                    <tr>
+                      {b.head.map((cell, j) => (
+                        <th key={j} style={{ textAlign: b.align[j] ?? undefined }}>
+                          {inline(cell)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((row, r) => (
+                      <tr key={r}>
+                        {row.map((cell, j) => (
+                          <td key={j} style={{ textAlign: b.align[j] ?? undefined }}>
+                            {inline(cell)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
         }
       })}
     </div>
