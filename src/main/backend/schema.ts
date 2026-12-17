@@ -316,6 +316,7 @@ export function parseManifest(data: unknown, url: string): GameManifest {
       ...(runner && PLUGIN_ID.test(runner) ? { runner } : {}),
       ...scenariosOf(b, 'launch'),
       ...scenariosOf(b, 'setup'),
+      ...scenariosOf(b, 'update'),
       arch: (['x64', 'arm64', 'universal'] as const).find((a) => a === b.arch),
       version: optStr(b, 'version') ?? '1.0',
       url: resolveUrl(bUrl, url),
@@ -400,8 +401,8 @@ function argList(v: unknown): string[] | undefined {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
 }
 
-/** build.launch / build.setup: scenarios by host. Unknown keys and malformed fields are dropped, not fatal. */
-function scenariosOf(b: Obj, field: 'launch' | 'setup'): { launch?: Record<string, LaunchScenario>; setup?: Record<string, LaunchScenario> } {
+/** build.launch / build.setup / build.update: scenarios by host. Unknown keys and malformed fields are dropped, not fatal. */
+function scenariosOf(b: Obj, field: 'launch' | 'setup' | 'update'): Partial<Record<'launch' | 'setup' | 'update', Record<string, LaunchScenario>>> {
   const raw0 = b[field]
   if (!isObj(raw0)) return {}
   const out: Record<string, LaunchScenario> = {}

@@ -126,7 +126,7 @@ export function pluginMatches(p: Pick<PluginDescriptor, 'id' | 'aliases'>, name:
 }
 
 /** The launch (or setup) scenario of a build for this host: "<os>-<arch>", then "<os>", then "*". */
-export function scenarioFor(build: GameBuild, host: Platform, arch?: string, field: 'launch' | 'setup' = 'launch'): { key: string; scenario: LaunchScenario } | undefined {
+export function scenarioFor(build: GameBuild, host: Platform, arch?: string, field: 'launch' | 'setup' | 'update' = 'launch'): { key: string; scenario: LaunchScenario } | undefined {
   const scenarios = build[field]
   if (!scenarios) return undefined
   const a = arch === 'arm64' || arch === 'x64' ? arch : arch === 'aarch64' ? 'arm64' : arch === 'x86_64' ? 'x64' : arch
@@ -135,11 +135,11 @@ export function scenarioFor(build: GameBuild, host: Platform, arch?: string, fie
 }
 
 /**
- * How the setup of an installed build runs on this host (build.setup), resolved like a launch:
- * null when the build has no setup for this host.
+ * How the setup of an installed build runs on this host (build.setup), or its update command
+ * (build.update), resolved like a launch: null when the build has none for this host.
  */
-export function resolveSetup(build: GameBuild, plugins: PluginInfo[], host: Platform, arch?: string): RunPlan | null {
-  const sc = scenarioFor(build, host, arch, 'setup')
+export function resolveSetup(build: GameBuild, plugins: PluginInfo[], host: Platform, arch?: string, field: 'setup' | 'update' = 'setup'): RunPlan | null {
+  const sc = scenarioFor(build, host, arch, field)
   if (!sc) return null
   // The setup runs from the same files; its scenario stands in for the launch scenario.
   return resolveRun({ builds: [{ ...build, launch: { [sc.key]: sc.scenario } }] }, plugins, host, arch)

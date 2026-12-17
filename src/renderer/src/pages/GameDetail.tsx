@@ -1,5 +1,6 @@
 import {
   ArchiveRestore,
+  CircleArrowUp,
   Clock,
   Eye,
   EyeOff,
@@ -37,11 +38,12 @@ const REASON: Record<SaveBackup['reason'], string> = {
   manual: 'Manual',
   auto: 'After playing',
   'before-uninstall': 'Before uninstall',
-  'before-restore': 'Before restore'
+  'before-restore': 'Before restore',
+  'before-update': 'Before update'
 }
 
 export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab }) {
-  const { game, navigate, settings, toast } = useStore()
+  const { game, navigate, settings, toast, checkUpdates, checkingUpdates } = useStore()
   const g = game(id)
   const [tab, setTab] = useState<GameTab>(initialTab ?? 'overview')
   const [backups, setBackups] = useState<SaveBackup[]>([])
@@ -133,6 +135,9 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
   const menu = [
     { label: t('Find game details…'), icon: <Sparkles size={16} />, onSelect: () => setDetails({}) },
     ...(st.metadata ? [{ label: t('Update details from {source}', { source: st.metadata.sourceName }), icon: <RefreshCw size={16} />, onSelect: refreshDetails }] : []),
+    ...(installed && (st.manifestUrl !== 'local:' || st.link)
+      ? [{ label: checkingUpdates ? t('Checking for updates…') : t('Check for updates'), icon: <CircleArrowUp size={16} />, disabled: checkingUpdates, onSelect: () => checkUpdates(id) }]
+      : []),
     'sep' as const,
     { label: t('Open game folder'), icon: <FolderOpen size={16} />, disabled: !installed, onSelect: () => api.revealInFolder(id) },
     { label: t('Back up saves'), icon: <Save size={16} />, onSelect: () => goTab('saves') },
@@ -242,7 +247,7 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <HardDrive size={16} />
               <div>
                 <div className="stat-value">{installed ? bytes((st.install as { sizeBytes: number }).sizeBytes) : '—'}</div>
-                <div className="stat-label">{installed ? t('on disk') : t('not installed')}</div>
+                <div className="stat-label">{installed ? t('on disk') : st.install.kind === 'installing' && st.install.from ? t('Updating…') : t('not installed')}</div>
               </div>
             </div>
           </div>
@@ -287,7 +292,16 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               {m.publisher && <Info label={t('Publisher')} value={m.publisher} />}
               <Info label={t('Release date')} value={date(m.releaseDate)} />
               <Info label={t('Genres')} value={genreList(m.genres, ', ')} />
-              <Info label={t('Version')} value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
+              <Info
+                label={t('Version')}
+                value={
+                  st.install.kind === 'update-available'
+                    ? `${st.install.version} → ${st.install.latest}`
+                    : installed
+                      ? (st.install as { version: string }).version
+                      : (build?.version ?? '—')
+                }
+              />
               <Info label={t('Size')} value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
               <Info
                 label={t('Source')}

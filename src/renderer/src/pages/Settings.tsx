@@ -11,7 +11,7 @@ import { CheckForUpdates, lastCheckText } from './UpdatePage'
 import { systemLanguage, t } from '../i18n'
 
 export function SettingsPage() {
-  const { settings, plugins, updateSettings, setTheme, navigate, toast, update } = useStore()
+  const { settings, plugins, updateSettings, setTheme, navigate, toast, update, checkUpdates, checkingUpdates } = useStore()
   if (!settings) return null
   const set = <K extends keyof AppSettings>(k: K, patch: Partial<AppSettings[K]>) =>
     updateSettings({ [k]: { ...(settings[k] as object), ...patch } } as Partial<AppSettings>)
@@ -128,6 +128,17 @@ export function SettingsPage() {
         </Row>
         <Row label={t('Open at login')}>
           <Toggle checked={settings.launch.startAtLogin} onChange={(v) => set('launch', { startAtLogin: v })} />
+        </Row>
+      </Group>
+
+      <Group title={t('Game updates')} note={t('New versions of games come from their catalogs and manifests. A game that has its own update command updates itself; otherwise the new version is downloaded and replaces the old files, keeping saves.')}>
+        <Row label={t('Look for new versions of installed games')} hint={t('Catalogs are also checked in the background, every hour by default')}>
+          <button className="btn sm" disabled={checkingUpdates} onClick={() => checkUpdates()}>
+            <RefreshCw size={14} className={checkingUpdates ? 'spin' : ''} /> {checkingUpdates ? t('Checking…') : t('Check for updates')}
+          </button>
+        </Row>
+        <Row label={t('Install game updates automatically')} hint={t('A game that is running is updated after you close it')}>
+          <Toggle checked={settings.gameUpdates.autoInstall} onChange={(v) => set('gameUpdates', { autoInstall: v })} />
         </Row>
       </Group>
 

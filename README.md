@@ -90,6 +90,10 @@ The dialog guesses the title and version from the file name and matches it again
 
 LaunchPlay tracks each session's playtime. Windows games on macOS and Linux run through **Wine**, console ROMs through **RetroArch**; both are found automatically when installed and set up in **Settings → Plugins**. When nothing on this computer can run a game, its page says what is missing. Emulators such as DuckStation or DOSBox can be added as external plugins ([`plugins/`](plugins), [docs/plugins.md](docs/plugins.md)).
 
+### Game updates
+
+When a game's catalog or manifest offers a new version, the game shows **Update to X** next to **Play**, and **Library** gets an **Updates** filter with **Update all**. Catalogs are checked in the background; **Check for updates** in Library, in Settings → Game updates or in a game's **More** menu checks right away. A game can name its own update command in the manifest; otherwise the new version is downloaded and replaces the old one, keeping saves, and the old version comes back if the update fails. Updates can also install automatically ([docs/plugins.md → Updates](docs/plugins.md#updates)).
+
 ### Save backups
 
 For games whose manifest lists save locations, LaunchPlay backs up save files after each play session and before uninstalling, and offers to restore them when the game is installed again, even on another computer. The **Saves** tab of a game lists backups and makes or restores one by hand; a restore first backs up the current files, so it can be undone. **Settings → Saves** sets how many backups to keep and when to make them.

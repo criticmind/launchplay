@@ -19,7 +19,13 @@ export function defaultDirs(platform: NodeJS.Platform, env: NodeJS.ProcessEnv = 
   return { home, appData, documents: join(home, 'Documents') }
 }
 
-/** Substitutes {home}, {appData}, {documents} and {installDir}. Unknown variables are left as is. */
-export function expandVars(s: string, dirs: KnownDirs & { installDir?: string }): string {
-  return s.replace(/\{(home|appData|documents|installDir)\}/g, (m, k: keyof typeof dirs) => dirs[k] ?? m)
+/**
+ * Substitutes {home}, {appData}, {documents} and {installDir}, and the `extra` variables given
+ * (an update command gets {version} and {previousVersion}). Unknown variables are left as is.
+ */
+export function expandVars(s: string, dirs: KnownDirs & { installDir?: string }, extra: Record<string, string> = {}): string {
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => {
+    if (k === 'home' || k === 'appData' || k === 'documents' || k === 'installDir') return dirs[k] ?? m
+    return Object.hasOwn(extra, k) ? extra[k] : m
+  })
 }

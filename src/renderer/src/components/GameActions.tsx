@@ -40,7 +40,8 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
     case 'installing':
       return (
         <button className={`${cls} installing`} disabled style={{ ['--p' as string]: `${st.progress * 100}%` }}>
-          <Loader2 className="spin" size={18} /> {st.step === 'setup' ? t('Running setup…') : `${Math.round(st.progress * 100)}%`}
+          <Loader2 className="spin" size={18} />{' '}
+          {st.step === 'setup' ? t('Running setup…') : st.step === 'update' ? t('Updating…') : st.from ? t('Updating {percent}%', { percent: Math.round(st.progress * 100) }) : `${Math.round(st.progress * 100)}%`}
         </button>
       )
     case 'not-installed': {
@@ -68,10 +69,10 @@ export function PrimaryAction({ game, size = 'lg' }: { game: LibraryGame; size?:
 }
 
 export function UpdateButton({ game }: { game: LibraryGame }) {
-  const { install } = useStore()
+  const { updateGame } = useStore()
   if (game.state.install.kind !== 'update-available') return null
   return (
-    <button className="btn glass" onClick={() => install(game.manifest.id)}>
+    <button className="btn glass" onClick={() => updateGame(game.manifest.id)} title={t('Installed: {version}', { version: game.state.install.version })}>
       <RefreshCw size={16} /> {t('Update to {version}', { version: game.state.install.latest })}
     </button>
   )

@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, Eye, File, Folder, HardDriveDownload, LayoutGrid, Link2, List } from 'lucide-react'
+import { ArrowDownWideNarrow, CircleArrowUp, Eye, File, Folder, HardDriveDownload, LayoutGrid, Link2, List, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PosterCard } from '../components/Cards'
 import { FavoriteButton, PrimaryAction } from '../components/GameActions'
@@ -12,7 +12,7 @@ import { genreIds, genreLabel, genreList } from '../genres'
 type Sort = 'recent' | 'title' | 'playtime' | 'added'
 
 export function Library({ filter: initialFilter, query }: { filter?: LibraryFilter; query?: string }) {
-  const { games, navigate, pickAndImport, openLink, toast } = useStore()
+  const { games, navigate, pickAndImport, openLink, toast, checkUpdates, checkingUpdates, updateGame } = useStore()
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter ?? 'all')
   const [genre, setGenre] = useState<string | null>(null)
   const [sort, setSort] = useState<Sort>('recent')
@@ -21,6 +21,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
   // Hidden games are left out everywhere except the "Hidden" filter, which is the only way back to them.
   const hiddenCount = games.length - visible(games).length
   const showingHidden = filter === 'hidden'
+  const outdated = visible(games).filter((g) => g.state.install.kind === 'update-available')
   const lib = showingHidden ? games.filter((g) => g.state.hidden) : visible(games)
   // Standard and custom genres in one list, sorted by the name shown.
   const genres = useMemo(() => [...new Set(lib.flatMap((g) => genreIds(g.manifest.genres)))].sort((a, b) => genreLabel(a).localeCompare(genreLabel(b))), [lib])
@@ -28,7 +29,11 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
   const q = (query ?? '').trim().toLowerCase()
   const list = lib
     .filter((g) =>
-      filter === 'installed' ? isInstalled(g) : filter === 'favorites' ? g.state.favorite : filter === 'not-installed' ? !isInstalled(g) : true
+      filter === 'installed'
+        ? isInstalled(g)
+        : filter === 'updates'
+          ? g.state.install.kind === 'update-available'
+          : filter === 'favorites' ? g.state.favorite : filter === 'not-installed' ? !isInstalled(g) : true
     )
     .filter((g) => !genre || genreIds(g.manifest.genres).includes(genre))
     .filter((g) => !q || [g.manifest.title, g.manifest.developer, ...g.manifest.genres, genreList(g.manifest.genres)].some((s) => s.toLowerCase().includes(q)))
@@ -47,6 +52,16 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
       <div className="page-head">
         <h1>{q ? t('Search: «{query}»', { query: query ?? '' }) : t('Library')}</h1>
         <span className="count">{list.length}</span>
+        <div className="page-head-actions">
+          {outdated.length > 0 && (
+            <button className="btn primary sm" onClick={() => outdated.forEach((g) => void updateGame(g.manifest.id))}>
+              <CircleArrowUp size={14} /> {t('Update all')}
+            </button>
+          )}
+          <button className="btn sm" disabled={checkingUpdates} onClick={() => checkUpdates()} title={t('Look for new versions of installed games')}>
+            <RefreshCw size={14} className={checkingUpdates ? 'spin' : ''} /> {checkingUpdates ? t('Checking…') : t('Check for updates')}
+          </button>
+        </div>
       </div>
       <div className="toolbar">
         <Segmented
@@ -55,6 +70,7 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
           options={[
             { value: 'all', label: t('All') },
             { value: 'installed', label: t('Installed#filter') },
+            ...(outdated.length || filter === 'updates' ? [{ value: 'updates' as const, label: `${t('Updates#filter')} · ${outdated.length}` }] : []),
             { value: 'favorites', label: t('Favorites') },
             { value: 'not-installed', label: t('Not installed#filter') },
             ...(hiddenCount > 0 || showingHidden ? [{ value: 'hidden' as const, label: `${t('Hidden#filter')} · ${hiddenCount}` }] : [])

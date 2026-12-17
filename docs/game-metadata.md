@@ -140,6 +140,7 @@ One entry per downloadable build. The launcher picks the build for the player's 
 | `runner` | Preferred plugin id when several could run the build. |
 | `launch` | How to start the build on each kind of host (scripts, Wine, environment variables): [plugins.md → Launch scenarios](plugins.md#launch-scenarios). |
 | `setup` | What to run once after downloading (an installer, a script): [plugins.md → Setup after install](plugins.md#setup-after-install). |
+| `update` | How to update an installed copy to this `version` (the game's updater, a patch script) instead of downloading the build again: [plugins.md → Updates](plugins.md#updates). |
 | `security` | Claims about this build's file. |
 
 Builds without `platform`, `url` or `executable` are skipped, not fatal.

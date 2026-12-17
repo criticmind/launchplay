@@ -268,6 +268,13 @@ export interface GameBuild {
    * before the first start. Same fields as a launch scenario; the setup must exit with code 0.
    */
   setup?: Record<string, LaunchScenario>
+  /**
+   * How an installed copy is brought to this build's version, by host like `launch`: the game's
+   * own updater or a patch script, run in the current install folder instead of downloading the
+   * whole build again. Without an entry for this host, an update downloads the build and replaces
+   * the old files (saves under {installDir} are carried over). See docs/plugins.md, "Updates".
+   */
+  update?: Record<string, LaunchScenario>
   arch?: 'x64' | 'arm64' | 'universal'
   version: string
   /** Archive or installer. Can be a GitHub release asset, HTTP URL, or later a magnet/P2P link. */
@@ -315,9 +322,20 @@ export interface SaveLocation {
 
 export type InstallState =
   | { kind: 'not-installed' }
-  | { kind: 'installing'; progress: number; bytesPerSec?: number; /** "setup" while the build's setup runs. */ step?: 'download' | 'setup' }
+  | { kind: 'installing'; progress: number; bytesPerSec?: number; /** "setup" while the build's setup runs. */ step?: 'download' | 'setup' | 'update'; /** Set while an installed game is being updated. */ from?: string }
   | ({ kind: 'installed'; version: string; path: string; sizeBytes: number; installedAt: ISODate } & InstalledWith)
   | ({ kind: 'update-available'; version: string; latest: string; path: string; sizeBytes: number; installedAt: ISODate } & InstalledWith)
+
+/** Result of looking for new versions of library games (checkGameUpdates). */
+export interface GameUpdateCheck {
+  checkedAt: ISODate
+  /** How many games were looked at. */
+  checked: number
+  /** Games that have a new version now. */
+  updates: GameId[]
+  /** Games whose metadata could not be read, with the reason. */
+  failed: { id: GameId; error: string }[]
+}
 
 /** Which plugin installed the game and for which platform, so it launches the same way. Absent: native. */
 export interface InstalledWith {
@@ -436,7 +454,7 @@ export interface SaveBackup {
   id: string
   gameId: GameId
   createdAt: ISODate
-  reason: 'manual' | 'before-uninstall' | 'auto' | 'before-restore'
+  reason: 'manual' | 'before-uninstall' | 'auto' | 'before-restore' | 'before-update'
   gameVersion?: string
   sizeBytes: number
   fileCount: number
@@ -471,6 +489,11 @@ export interface AppSettings {
   downloads: {
     maxConcurrent: number
     limitKbps: number | null
+  }
+  /** New versions of installed games (docs/plugins.md, "Updates"). */
+  gameUpdates: {
+    /** Install a new version as soon as it is found (after the game is closed, when it runs). */
+    autoInstall: boolean
   }
   /** Updates of LaunchPlay itself from GitHub Releases (docs/updates.md). */
   updates: {
