@@ -1,14 +1,16 @@
-import { chmod, mkdir, rename, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { userInfo } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { ApiEvent, BackendApi } from '../../shared/api'
 import { pickBuild, toPlatform } from '../../shared/builds'
 import { applyMetadata as mergeMetadata, METADATA_FIELDS, type MetadataCandidate, type MetadataField, type MetadataLink, type MetadataResult } from '../../shared/metadata'
 import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
-import { FRIENDS } from '../../shared/mock/fixtures'
 import { detectKind, parseName, slugify } from '../../shared/naming'
-import type { AppSettings, CatalogEntry, CatalogGamePreview, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../../shared/types'
+import type { AppSettings, CatalogEntry, CatalogGamePreview, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
+import { decodeShareText, encodeShareLink, isShareText, peerColor, publicLink, publicUrl, SHARE_SCHEMA } from '../../shared/share'
+import { Peers, verifyShare, type SecretBox } from './peers'
 import { Catalogs, type ResolvedManifest } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
 import { detectLink, linkEntry } from './links'
@@ -55,6 +57,8 @@ export interface DiskBackendOptions {
   syncAfterMs?: number
   /** How often due catalog refreshes are checked, in ms; 0 turns background refresh off. Default: 1 minute. */
   refreshTickMs?: number
+  /** Keeps this launcher's private key encrypted with the OS keychain (Electron safeStorage). */
+  secretBox?: SecretBox
 }
 
 export type DiskBackend = BackendApi & {
@@ -88,6 +92,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const activeInstalls = new Set<string>()
   const listeners = new Set<(e: ApiEvent) => void>()
   let settings: StoredSettings
+  const peers = new Peers(storage, opts.secretBox)
 
   const plugins = new PluginRegistry({
     storage,
@@ -304,6 +309,93 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     const manifest = await cacheManifestMedia(storage, opts.fetch, parsed, dir)
     const run = plugins.resolve(manifest)
     return { ...from, manifest, run, setup: run.ok && !!plugins.resolveSetup(run.build) }
+  }
+
+  /* ───────────── Friends: library shares (docs/friends.md) ───────────── */
+
+  async function identity(): Promise<PeerIdentity> {
+    const { peerId } = await peers.identity()
+    let name = settings.social.displayName.trim()
+    if (!name)
+      try {
+        name = userInfo().username
+      } catch {
+        name = 'LaunchPlay'
+      }
+    return { peerId, displayName: name.slice(0, 64), avatarColor: peerColor(peerId) }
+  }
+
+  /** Web link of a game's cover as its metadata gives it (the library keeps only a local copy). */
+  async function remotePoster(g: LibraryGame): Promise<string | undefined> {
+    const rec = await storage.readJson<Record<string, unknown>>(join(storage.gameDir(g.state.id), 'manifest.source.json')).catch(() => null)
+    if (!rec) return undefined
+    const doc = (rec.document && typeof rec.url === 'string' ? rec.document : rec) as { media?: { poster?: unknown }; poster?: unknown }
+    const base = typeof rec.url === 'string' && rec.document ? rec.url : g.state.manifestUrl
+    const poster = doc?.media?.poster ?? doc?.poster
+    if (typeof poster !== 'string') return undefined
+    try {
+      return publicUrl(new URL(poster, base).toString()) ?? undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Where a friend can add the game from: its link, or its catalog and id. Null for games from disk or a local file. */
+  function shareLink(g: LibraryGame): GameLink | null {
+    if (g.state.link) return publicLink(g.state.link)
+    const src = g.state.catalogId ? catalogs.list().find((c) => c.id === g.state.catalogId) : undefined
+    return src?.kind === 'remote' ? publicLink({ url: src.url, gameId: g.state.id }) : null
+  }
+
+  async function createShare(): Promise<ShareExport> {
+    const from = await identity()
+    let skipped = 0
+    const shared: SharedGame[] = []
+    for (const g of games.values()) {
+      if (g.state.hidden) continue
+      const link = shareLink(g)
+      if (!link) {
+        skipped++
+        continue
+      }
+      const entry = g.state.catalogId ? catalogs.entry(g.state.catalogId, g.state.id) : undefined
+      const poster = await remotePoster(g)
+      const titles = Object.fromEntries(Object.entries(g.manifest.locales ?? {}).flatMap(([l, x]) => (x.title ? [[l, x.title]] : [])))
+      shared.push({
+        link,
+        title: g.manifest.title,
+        ...(Object.keys(titles).length ? { titles } : entry?.titles ? { titles: entry.titles } : {}),
+        ...(poster ? { poster } : {}),
+        ...(g.manifest.genres.length ? { genres: g.manifest.genres } : {})
+      })
+    }
+    const sources = catalogs.list().filter((c) => c.enabled && c.kind === 'remote')
+    const share: LibraryShare = {
+      schema: SHARE_SCHEMA,
+      from: { peerId: from.peerId, displayName: from.displayName },
+      createdAt: new Date().toISOString(),
+      catalogs: sources.flatMap((c) => {
+        const url = publicUrl(c.url)
+        return url ? [{ url, name: c.name }] : []
+      }),
+      games: shared
+    }
+    const signed = await peers.sign(share)
+    return { share: signed, link: await encodeShareLink(signed), skipped }
+  }
+
+  /** A share from its link, its JSON, or a .lpshare file. */
+  async function openShare(input: string) {
+    let text = input.trim()
+    if (!isShareText(text)) {
+      const path = text.startsWith('file:') ? fileURLToPath(text) : text
+      const info = await stat(path).catch(() => null)
+      if (!info?.isFile()) throw new Error('Paste a share link, or pick a .lpshare file')
+      if (info.size > 4 * 1024 * 1024) throw new Error('This file is too big to be a library share')
+      text = await readFile(path, 'utf8')
+    }
+    const share = await decodeShareText(text)
+    return { share, verified: verifyShare(share) }
   }
 
   /* ───────────── Install queue ───────────── */
@@ -1065,9 +1157,14 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return saveState(g)
     },
 
+    getIdentity: identity,
+    createShare,
+    async saveShareFile() {
+      return null // handled by the Electron main process
+    },
+    openShare,
     async listFriends() {
-      // P2P is not built yet: the Friends page shows a labelled preview.
-      return structuredClone(FRIENDS)
+      return []
     },
     async platform() {
       return opts.platform

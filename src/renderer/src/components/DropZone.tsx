@@ -1,5 +1,6 @@
 import { HardDriveDownload, Link2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { isShareFile } from '../../../shared/share'
 import { useStore } from '../store'
 import { t } from '../i18n'
 
@@ -58,6 +59,11 @@ export function DropZone() {
       const isDirectory = item?.webkitGetAsEntry?.()?.isDirectory ?? false
       // Electron gives the real path; in the browser mock we only know the name.
       const path = window.launchplayHost?.pathForFile(file) || file.name
+      // A friend's library share opens like a link.
+      if (!isDirectory && isShareFile(file.name)) {
+        openLink(path)
+        return
+      }
       startImport(path, { name: file.name, sizeBytes: isDirectory ? undefined : file.size, isDirectory })
     }
     window.addEventListener('dragenter', enter)

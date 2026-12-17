@@ -44,7 +44,8 @@ LaunchPlay/
 ├── plugin-data/
 │   └── <pluginId>/                # a plugin's own files, e.g. launchplay.wine/prefixes/<gameId>
 ├── downloads/                     # temporary archives, removed after extraction
-└── peers/                         # reserved for P2P (keys, friends), empty for now
+└── peers/
+    └── identity.json              # this launcher's ed25519 key (friends.md); the private key is encrypted with the OS keychain
 ```
 
 ## Library folder (`settings.libraryPath`)
@@ -147,6 +148,6 @@ Duplicates in any spelling are merged. The library genre filter shows standard a
 
 The list lives in [`src/shared/genres.ts`](../src/shared/genres.ts); a new standard genre needs a translation in every UI language.
 
-## Later: P2P between friends
+## Friends
 
-The `PeerIdentity`, `Friend` and `LibraryShare` types already exist. The idea: friends connect directly (no server of ours) and exchange only **links**: catalogs and `CatalogEntry` records. The receiver handles a `LibraryShare` the same way as a catalog. Games and saves are never sent over this channel. Keys and the friend list will live in `peers/`.
+Friends exchange only **links** (catalogs and games), never game files or saves: see [friends.md](friends.md). The launcher's key lives in `peers/`; the friend list will join it.

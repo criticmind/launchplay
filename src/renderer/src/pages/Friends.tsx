@@ -1,28 +1,46 @@
-import { Link2, Radio, Share2, ShieldCheck, UserPlus } from 'lucide-react'
+import { Copy, FolderOpen, Link2, Radio, Share2, ShieldCheck, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Friend } from '../../../shared/types'
-import { api } from '../api'
-import { relativeTime } from '../format'
-import { useStore } from '../store'
+import { shortPeerId } from '../../../shared/share'
+import type { PeerIdentity } from '../../../shared/types'
+import { api, errorText } from '../api'
+import { OpenShareDialog, PeerAvatar, ShareDialog, useCopy } from '../components/SharedLibrary'
 import { t } from '../i18n'
+import { useStore } from '../store'
 
-/** Preview of the future serverless (P2P) friends feature. Mock data, actions disabled. */
+/**
+ * Friends (docs/friends.md): this launcher's identity, sharing the library as a signed link
+ * or file, and opening a friend's. Only links travel, never game files.
+ */
 export function Friends() {
-  const { game } = useStore()
-  const [friends, setFriends] = useState<Friend[]>([])
+  const { settings, toast } = useStore()
+  const [me, setMe] = useState<PeerIdentity | null>(null)
+  const [dialog, setDialog] = useState<'share' | 'open' | null>(null)
+  const copy = useCopy()
+  const displayName = settings?.social.displayName
+
   useEffect(() => {
-    api.listFriends().then(setFriends)
-  }, [])
+    api.getIdentity().then(setMe, (e) => toast(errorText(e)))
+  }, [displayName, toast])
 
   return (
     <div className="page-pad">
       <div className="page-head">
         <h1>{t('Friends')}</h1>
-        <span className="pill soon">{t('soon')}</span>
       </div>
 
       <div className="feature-banner">
         <div className="feature-text">
+          {me && (
+            <div className="me">
+              <PeerAvatar peer={me} size={56} />
+              <div>
+                <div className="me-name">{me.displayName}</div>
+                <button className="me-id" title={me.peerId} onClick={() => copy(me.peerId, t('Your id is copied'))}>
+                  {t('Your id')}: <code>{shortPeerId(me.peerId)}</code> <Copy size={12} />
+                </button>
+              </div>
+            </div>
+          )}
           <h2>{t('Share libraries directly')}</h2>
           <p className="muted">
             {t('Connect to friends without servers: exchange catalogs and game links, see who plays what. Only links to manifests are sent; games download from their own sources.')}
@@ -40,39 +58,23 @@ export function Friends() {
           </div>
         </div>
         <div className="feature-actions">
-          <button className="btn primary" disabled>
-            <UserPlus size={16} /> {t('Add friend')}
-          </button>
-          <button className="btn" disabled>
+          <button className="btn primary" onClick={() => setDialog('share')}>
             <Share2 size={16} /> {t('Share library')}
+          </button>
+          <button className="btn" onClick={() => setDialog('open')}>
+            <FolderOpen size={16} /> {t('Open a friend’s library')}
           </button>
         </div>
       </div>
 
-      <h2 className="section-title">{t('Preview')}</h2>
-      <div className="friends">
-        {friends.map((f) => {
-          const playing = f.nowPlaying ? game(f.nowPlaying) : undefined
-          return (
-            <div key={f.peerId} className="friend">
-              <div className="avatar" style={{ background: f.avatarColor }}>
-                {f.displayName[0]}
-                <span className={`presence ${f.online ? 'on' : ''}`} />
-              </div>
-              <div className="friend-main">
-                <div className="friend-name">{f.displayName}</div>
-                <div className="friend-sub">
-                  {playing ? t('Playing {title}', { title: playing.manifest.title }) : f.online ? t('Online') : t('Seen {when}', { when: relativeTime(f.lastSeenAt) })}
-                </div>
-              </div>
-              <code className="peer">{f.peerId}</code>
-              <button className="btn sm" disabled>
-                {t('Library')}
-              </button>
-            </div>
-          )
-        })}
+      <h2 className="section-title">{t('Friends')}</h2>
+      <div className="empty friends-empty">
+        <Users size={28} />
+        <div>{t('No friends yet. Send your library to a friend as a link or a file, or open the one they sent you.')}</div>
       </div>
+
+      {dialog === 'share' && <ShareDialog onClose={() => setDialog(null)} />}
+      {dialog === 'open' && <OpenShareDialog onClose={() => setDialog(null)} />}
     </div>
   )
 }

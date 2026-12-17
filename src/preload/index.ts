@@ -12,7 +12,7 @@ const methods = [
   'listPlugins', 'setPluginEnabled', 'updatePluginConfig', 'installPlugin', 'removePlugin', 'refreshPlugins',
   'searchMetadata', 'applyMetadata', 'refreshMetadata', 'unlinkMetadata',
   'getUpdateStatus', 'checkForUpdates', 'installUpdate',
-  'listFriends', 'platform', 'takeOpenLink'
+  'getIdentity', 'createShare', 'saveShareFile', 'openShare', 'listFriends', 'platform', 'takeOpenLink'
 ] as const satisfies readonly Exclude<keyof LaunchPlayApi, 'onEvent'>[]
 
 const api = Object.fromEntries(

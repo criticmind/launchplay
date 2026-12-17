@@ -87,6 +87,10 @@ https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/metadata/{{
 
 The source format is in [docs/metadata.md](docs/metadata.md).
 
+### Friends
+
+**Friends → Share library** makes a link (or a `.lpshare` file) with your catalogs and games to send to a friend: only links, never game files or saves, signed with a key that stays on your computer. Your friend opens it with **Open a friend's library** (or pastes it into **Add by link**, or drops the file onto the window) and adds what they like; the games download from their own sources. Direct connections between friends are coming next. Details: [docs/friends.md](docs/friends.md).
+
 ### Settings and where data lives
 
 **Settings** has the theme, language, library folder (where games are installed, can be another drive), downloads (speed limit, parallel downloads), saves, plugins and updates.
@@ -166,17 +170,18 @@ src/
     plugins/   plugin registry, built-in native, Wine and RetroArch plugins, plugin.json (external) plugins
   preload/     window.launchplay bridge (contextBridge)
   shared/
-    types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, P2P types
+    types.ts   data model: Catalog, GameManifest, GameState, SaveBackup, AppSettings, friends' shares
     api.ts     LaunchPlayApi interface between the UI and main
     plugins.ts plugin descriptors and choosing the build + plugin for a game
     settings-schema.ts  unified options format (fields, groups, tabs, nested pages) and config storage
     mock/      fixtures, procedural poster art, in-memory backend
-  renderer/    React UI: home, library, game page, catalogs, friends (preview), settings
+  renderer/    React UI: home, library, game page, catalogs, friends, settings
 docs/
   storage.md   on-disk storage layout
   plugins.md   plugins: manifest fields, plugin interface, plugin.json, options format
   metadata.md  game details lookup: source links, the launchplay.metadata/v1 response format
   updates.md   app updates from GitHub Releases: checks, install per OS, release rules
+  friends.md   friends: identity keys, the library share format (launchplay.share/v1)
   badges.md    README badges and launchplay:// links that open a game or catalog in the app
   badges/      the badge images (npm run badges)
 site/          GitHub Pages: badge builder and the page that hands badge links to the app

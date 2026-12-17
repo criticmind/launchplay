@@ -1,5 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, safeStorage, shell, systemPreferences } from 'electron'
+import { writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { SHARE_FILE_EXT } from '../shared/share'
 import { API_CHANNEL, API_EVENT_CHANNEL, UPDATER_METHODS, type ApiEvent, type ApiMethod, type BackendApi, type LaunchPlayApi } from '../shared/api'
 import { resolveLanguage, type UiLanguage } from '../shared/languages'
 import { createMockBackend } from '../shared/mock/backend'
@@ -28,17 +30,17 @@ if (!isPrimary) app.quit()
 registerMediaScheme()
 
 /** Native dialogs are shown by main, so their few strings are translated here. */
-const DIALOG_TEXT: Record<UiLanguage, { addGame: string; gamesAndArchives: string; allFiles: string }> = {
-  en: { addGame: 'Add game', gamesAndArchives: 'Games and archives', allFiles: 'All files' },
-  ru: { addGame: 'Добавить игру', gamesAndArchives: 'Игры и архивы', allFiles: 'Все файлы' },
-  es: { addGame: 'Añadir juego', gamesAndArchives: 'Juegos y archivos comprimidos', allFiles: 'Todos los archivos' },
-  de: { addGame: 'Spiel hinzufügen', gamesAndArchives: 'Spiele und Archive', allFiles: 'Alle Dateien' },
-  it: { addGame: 'Aggiungi gioco', gamesAndArchives: 'Giochi e archivi', allFiles: 'Tutti i file' },
-  fr: { addGame: 'Ajouter un jeu', gamesAndArchives: 'Jeux et archives', allFiles: 'Tous les fichiers' },
-  ja: { addGame: 'ゲームを追加', gamesAndArchives: 'ゲームとアーカイブ', allFiles: 'すべてのファイル' },
-  ko: { addGame: '게임 추가', gamesAndArchives: '게임 및 압축 파일', allFiles: '모든 파일' },
-  zh: { addGame: '添加游戏', gamesAndArchives: '游戏和压缩包', allFiles: '所有文件' },
-  vi: { addGame: 'Thêm trò chơi', gamesAndArchives: 'Trò chơi và tệp nén', allFiles: 'Tất cả tệp' }
+const DIALOG_TEXT: Record<UiLanguage, { addGame: string; gamesAndArchives: string; allFiles: string; saveShare: string; libraryShare: string }> = {
+  en: { addGame: 'Add game', gamesAndArchives: 'Games and archives', allFiles: 'All files', saveShare: 'Save library share', libraryShare: 'LaunchPlay library share' },
+  ru: { addGame: 'Добавить игру', gamesAndArchives: 'Игры и архивы', allFiles: 'Все файлы', saveShare: 'Сохранить библиотеку для друга', libraryShare: 'Библиотека LaunchPlay' },
+  es: { addGame: 'Añadir juego', gamesAndArchives: 'Juegos y archivos comprimidos', allFiles: 'Todos los archivos', saveShare: 'Guardar biblioteca compartida', libraryShare: 'Biblioteca compartida de LaunchPlay' },
+  de: { addGame: 'Spiel hinzufügen', gamesAndArchives: 'Spiele und Archive', allFiles: 'Alle Dateien', saveShare: 'Geteilte Bibliothek speichern', libraryShare: 'Geteilte LaunchPlay-Bibliothek' },
+  it: { addGame: 'Aggiungi gioco', gamesAndArchives: 'Giochi e archivi', allFiles: 'Tutti i file', saveShare: 'Salva libreria condivisa', libraryShare: 'Libreria condivisa di LaunchPlay' },
+  fr: { addGame: 'Ajouter un jeu', gamesAndArchives: 'Jeux et archives', allFiles: 'Tous les fichiers', saveShare: 'Enregistrer la bibliothèque partagée', libraryShare: 'Bibliothèque partagée LaunchPlay' },
+  ja: { addGame: 'ゲームを追加', gamesAndArchives: 'ゲームとアーカイブ', allFiles: 'すべてのファイル', saveShare: '共有ライブラリを保存', libraryShare: 'LaunchPlay 共有ライブラリ' },
+  ko: { addGame: '게임 추가', gamesAndArchives: '게임 및 압축 파일', allFiles: '모든 파일', saveShare: '공유 라이브러리 저장', libraryShare: 'LaunchPlay 공유 라이브러리' },
+  zh: { addGame: '添加游戏', gamesAndArchives: '游戏和压缩包', allFiles: '所有文件', saveShare: '保存共享游戏库', libraryShare: 'LaunchPlay 共享游戏库' },
+  vi: { addGame: 'Thêm trò chơi', gamesAndArchives: 'Trò chơi và tệp nén', allFiles: 'Tất cả tệp', saveShare: 'Lưu thư viện chia sẻ', libraryShare: 'Thư viện chia sẻ LaunchPlay' }
 }
 
 const backend: BackendApi & Partial<LaunchPlayApi> & { ready?: Promise<void> } = useMock || !isPrimary
@@ -71,6 +73,13 @@ const backend: BackendApi & Partial<LaunchPlayApi> & { ready?: Promise<void> } =
         // net.fetch uses Chromium's network stack (system proxy, file: URLs); it needs the app to be ready.
         await app.whenReady()
         return net.fetch(url, init)
+      },
+      // The launcher's private key is kept encrypted with the OS keychain where there is one.
+      secretBox: {
+        // On Linux without a keyring safeStorage falls back to a fixed key: no better than plain text.
+        available: () => app.isReady() && safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+        encrypt: (plain) => safeStorage.encryptString(plain),
+        decrypt: (data) => safeStorage.decryptString(data)
       }
     })
 
@@ -222,6 +231,22 @@ ipcMain.handle(API_CHANNEL, async (e, method: ApiMethod, args: unknown[]) => {
     const opts: Electron.OpenDialogOptions = { title: String(args[0] ?? ''), properties: ['openFile'], filters: exts?.length ? [{ name: exts.join(', '), extensions: exts }] : undefined }
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return r.canceled ? null : r.filePaths[0]
+  }
+  if (method === 'saveShareFile' && !useMock) {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const tr = DIALOG_TEXT[resolveLanguage((await backend.getSettings()).language, app.getPreferredSystemLanguages())]
+    await backend.ready
+    const { share } = await backend.createShare()
+    const name = share.from.displayName.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'LaunchPlay'
+    const opts: Electron.SaveDialogOptions = {
+      title: tr.saveShare,
+      defaultPath: join(app.getPath('documents'), `${name}.${SHARE_FILE_EXT}`),
+      filters: [{ name: tr.libraryShare, extensions: [SHARE_FILE_EXT] }]
+    }
+    const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+    if (r.canceled || !r.filePath) return null
+    await writeFile(r.filePath, JSON.stringify(share, null, 2) + '\n', 'utf8')
+    return r.filePath
   }
   if (method === 'takeOpenLink') {
     uiReady = true
