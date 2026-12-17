@@ -221,6 +221,12 @@ export function SettingsPage() {
         <Row label={t('Find friends on the local network')} hint={t('Announces your id on this network (mDNS), so friends nearby connect without the internet')}>
           <Toggle checked={settings.social.localNetwork} disabled={!settings.social.directConnections} onChange={(v) => set('social', { localNetwork: v })} />
         </Row>
+        <Row label={t('Show my library to friends')} hint={t('Connected friends get links to your catalogs and games, and their updates')}>
+          <Toggle checked={settings.social.showLibrary} onChange={(v) => set('social', { showLibrary: v })} />
+        </Row>
+        <Row label={t('Show friends what I am playing')}>
+          <Toggle checked={settings.social.showNowPlaying} onChange={(v) => set('social', { showNowPlaying: v })} />
+        </Row>
       </Group>
 
       <p className="about">

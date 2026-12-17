@@ -161,7 +161,7 @@ export function Friends() {
                 </div>
                 <div className="friend-sub">
                   <span className={f.online ? 'friend-online' : ''}>
-                    {f.online ? t('Online') : f.awaiting ? t('Has not added you yet: send them your invite link') : f.lastSeenAt ? t('Seen {when}', { when: relativeTime(f.lastSeenAt) }) : t('Not connected yet')}
+                    {f.online && f.nowPlaying ? t('Playing {title}', { title: f.nowPlaying.title }) : f.online ? t('Online') : f.awaiting ? t('Has not added you yet: send them your invite link') : f.lastSeenAt ? t('Seen {when}', { when: relativeTime(f.lastSeenAt) }) : t('Not connected yet')}
                   </span>
                   {' · '}
                   {f.libraryAt

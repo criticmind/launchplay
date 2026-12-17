@@ -61,9 +61,9 @@ describe('friend network', () => {
     expect(a.log.online).toEqual([b.net.peerId])
     expect(b.log.online).toEqual([a.net.peerId])
 
-    a.net.send(b.net.peerId, { t: 'presence', playing: 'dev.example.game' })
+    a.net.send(b.net.peerId, { t: 'presence', playing: { id: 'dev.example.game', title: 'Game' } })
     await until(() => b.log.messages.length > 0)
-    expect(b.log.messages[0]).toEqual([a.net.peerId, { t: 'presence', playing: 'dev.example.game' }])
+    expect(b.log.messages[0]).toEqual([a.net.peerId, { t: 'presence', playing: { id: 'dev.example.game', title: 'Game' } }])
 
     await a.net.stop()
     await until(() => b.log.offline.includes(a.net.peerId))

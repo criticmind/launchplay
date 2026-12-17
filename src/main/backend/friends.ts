@@ -137,6 +137,13 @@ export class FriendList {
     return true
   }
 
+  /** Drops a friend's kept library. True when there was one. */
+  async forgetLibrary(peerId: string): Promise<boolean> {
+    if (!(await this.storage.exists(this.libraryFile(peerId)))) return false
+    await this.storage.remove(this.libraryFile(peerId))
+    return true
+  }
+
   async library(peerId: string): Promise<LibraryShare | null> {
     const data = await this.storage.readJson<unknown>(this.libraryFile(peerId)).catch(() => null)
     if (!data) return null

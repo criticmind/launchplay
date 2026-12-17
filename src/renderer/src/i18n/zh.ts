@@ -600,4 +600,8 @@ export const zh: Dict = {
   "Not connected yet": "尚未连接",
   "Only links to catalogs and games are shared with friends, never game files or saves.": "与好友只分享目录和游戏的链接，不分享游戏文件或存档。",
   "Over the internet through HyperDHT, without servers of ours. Friends you connect to see your IP address.": "通过 HyperDHT 经互联网连接，不经过我们的服务器。与你连接的好友能看到你的 IP 地址。",
+  "Playing {title}": "正在玩 {title}",
+  "Show my library to friends": "向好友展示我的游戏库",
+  "Show friends what I am playing": "向好友显示我正在玩的游戏",
+  "Connected friends get links to your catalogs and games, and their updates": "已连接的好友会收到你的目录和游戏链接及其更新",
 }

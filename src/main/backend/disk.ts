@@ -9,7 +9,7 @@ import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { detectKind, parseName, slugify } from '../../shared/naming'
 import type { AppSettings, CatalogEntry, CatalogGamePreview, Friend, FriendRequest, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame, ShareExport } from '../../shared/types'
-import { decodeShareText, encodeShareLink, isShareText, peerColor, publicLink, publicUrl, SHARE_SCHEMA } from '../../shared/share'
+import { decodeShareText, encodeShareLink, isShareText, parseShare, peerColor, publicLink, publicUrl, SHARE_SCHEMA } from '../../shared/share'
 import { Peers, verifyShare, type SecretBox } from './peers'
 import { FriendList, inviteLink, parseInvite } from './friends'
 import { FriendNetwork, type NetworkOptions } from '../p2p/network'
@@ -112,6 +112,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const awaiting = new Set<string>()
   /** Launchers that added this one but are not in the friend list; lost on restart, they ask again. */
   const requests = new Map<string, FriendRequest>()
+  /** What connected friends play now (only those who show it). */
+  const playing = new Map<string, { id: string; title: string }>()
+  let pushTimer: NodeJS.Timeout | undefined
   const declined = new Set<string>()
   const MAX_REQUESTS = 20
 
@@ -128,7 +131,12 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     appSettings: () => fullSettings()
   })
 
-  const emit = (e: ApiEvent) => listeners.forEach((l) => l(e))
+  /** Reacts to the backend's own events (e.g. tells connected friends); set once the friend network code is defined. */
+  let onOwnEvent: (e: ApiEvent) => void = () => {}
+  const emit = (e: ApiEvent) => {
+    listeners.forEach((l) => l(e))
+    onOwnEvent(e)
+  }
   const clone = (g: LibraryGame): LibraryGame => ({ ...structuredClone(g), run: plugins.resolve(g.manifest) })
   const fullSettings = (): AppSettings => structuredClone({ ...settings, catalogs: catalogs.list(), plugins: plugins.settingsObject() })
   const must = (id: string) => {
@@ -433,7 +441,12 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /* ───────────── Friends: direct connections (docs/friends.md, "Connections") ───────────── */
 
-  const withLive = (f: Friend): Friend => ({ ...f, online: online.has(f.peerId), ...(awaiting.has(f.peerId) ? { awaiting: true } : {}) })
+  const withLive = (f: Friend): Friend => ({
+    ...f,
+    online: online.has(f.peerId),
+    ...(awaiting.has(f.peerId) ? { awaiting: true } : {}),
+    ...(playing.has(f.peerId) && online.has(f.peerId) ? { nowPlaying: playing.get(f.peerId) } : {})
+  })
   const friendsChanged = () => emit({ type: 'friends-changed' })
 
   /** Starts, restarts or stops the network to match the settings. Calls run one after another. */
@@ -461,9 +474,13 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
             online.add(id)
             awaiting.delete(id)
             void friends.seen(id, name).then(friendsChanged)
+            // Each side asks for the other's library and tells what it plays.
+            net.send(id, { t: 'library-request' })
+            net.send(id, { t: 'presence', playing: nowPlaying() })
           },
           onOffline(id) {
             online.delete(id)
+            playing.delete(id)
             void friends.seen(id).then(friendsChanged)
           },
           onRequest(id, name) {
@@ -478,7 +495,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
             else awaiting.delete(id)
             friendsChanged()
           },
-          onMessage: (id, msg) => onFriendMessage(id, msg)
+          onMessage: (id, msg) => void onFriendMessage(id, msg).catch(() => {})
         }
       })
       // Starting waits for the DHT, which takes long without internet: it goes on in the background.
@@ -492,8 +509,79 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     return networkChange
   }
 
-  /** Messages from connected friends; the library exchange and presence come in the next stage. */
-  function onFriendMessage(_id: string, _msg: WireMessage) {}
+  /** Messages from connected friends (docs/friends.md, "Protocol"). */
+  async function onFriendMessage(id: string, msg: WireMessage) {
+    switch (msg.t) {
+      case 'library-request':
+        network?.send(id, { t: 'library', share: settings.social.showLibrary ? (await createShare()).share : null })
+        break
+      case 'library': {
+        if (msg.share === null) {
+          // They stopped sharing: their kept library goes too.
+          if (await friends.forgetLibrary(id)) friendsChanged()
+          break
+        }
+        let share: LibraryShare
+        try {
+          share = parseShare(msg.share)
+        } catch {
+          break
+        }
+        if (share.from.peerId !== id || !verifyShare(share)) break
+        if (await friends.saveLibrary(share)) friendsChanged()
+        break
+      }
+      case 'presence': {
+        const p = msg.playing
+        if (p && typeof p.id === 'string') playing.set(id, { id: p.id.slice(0, 200), title: String(p.title ?? p.id).slice(0, 200) })
+        else playing.delete(id)
+        friendsChanged()
+        break
+      }
+      case 'name':
+        if (typeof msg.name === 'string') await friends.seen(id, msg.name.slice(0, 64))
+        friendsChanged()
+        break
+    }
+  }
+
+  /** The game running now, when the user lets friends see it. */
+  function nowPlaying(): { id: string; title: string } | null {
+    if (!settings.social.showNowPlaying) return null
+    const id = [...running.keys()][0]
+    const g = id ? games.get(id) : undefined
+    return g ? { id: g.state.id, title: g.manifest.title } : null
+  }
+
+  /** Sends the library to connected friends a few seconds after it changed (or stopped being shared). */
+  function pushLibrary(delayMs = 3000) {
+    clearTimeout(pushTimer)
+    pushTimer = setTimeout(async () => {
+      const net = network
+      if (!net || !net.online().length) return
+      const share = settings.social.showLibrary ? (await createShare()).share : null
+      net.broadcast({ t: 'library', share })
+    }, delayMs)
+    pushTimer.unref?.()
+  }
+
+  onOwnEvent = (e) => {
+    if (e.type === 'library-changed' || e.type === 'catalogs-changed') pushLibrary()
+    else if (e.type === 'running-changed') network?.broadcast({ t: 'presence', playing: nowPlaying() })
+  }
+
+  let lastSocial = ''
+  /** After a settings change: tell friends the new name, library or game, as the settings now allow. */
+  function socialChanged() {
+    const s = settings.social
+    const key = JSON.stringify([s.displayName, s.showLibrary, s.showNowPlaying])
+    if (key === lastSocial) return
+    const [name, lib, play] = lastSocial ? (JSON.parse(lastSocial) as [string, boolean, boolean]) : [s.displayName, s.showLibrary, s.showNowPlaying]
+    lastSocial = key
+    if (name !== s.displayName) network?.broadcast({ t: 'name', name: myName() })
+    if (lib !== s.showLibrary) pushLibrary(0)
+    if (play !== s.showNowPlaying) network?.broadcast({ t: 'presence', playing: nowPlaying() })
+  }
 
   function myName() {
     const name = settings.social.displayName.trim()
@@ -961,6 +1049,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   // Background refresh of catalogs; the UI works from the indexed copies meanwhile.
   let timer: ReturnType<typeof setInterval> | undefined
   const ready = load().then(() => {
+    lastSocial = JSON.stringify([settings.social.displayName, settings.social.showLibrary, settings.social.showNowPlaying])
     void syncNetwork()
     const tick = opts.refreshTickMs ?? 60_000
     if (tick <= 0) return
@@ -973,6 +1062,7 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     ready,
     close() {
       if (timer) clearInterval(timer)
+      clearTimeout(pushTimer)
       catalogs.close()
       const net = network
       network = null
@@ -1206,7 +1296,10 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       const s = fullSettings()
       host.applySettings?.(s)
       emit({ type: 'settings-changed', settings: s })
-      if (patch.social) void syncNetwork()
+      if (patch.social) {
+        void syncNetwork()
+        socialChanged()
+      }
       return s
     },
     async setTheme(theme) {

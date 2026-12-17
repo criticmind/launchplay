@@ -66,7 +66,7 @@ describe('friends: identity and shares', () => {
 
   it('shares links to catalogs and games, signed, and opens them on another launcher', async () => {
     const b = await backend()
-    await b.updateSettings({ social: { displayName: 'Anna', shareLibraryWithFriends: false, directConnections: true, localNetwork: false } })
+    await b.updateSettings({ social: { displayName: 'Anna', showLibrary: true, showNowPlaying: false, directConnections: true, localNetwork: false } })
     const src = await b.addCatalog(CATALOG)
     const cat = await b.getCatalog(src.id)
     const gameId = cat!.games[0].id
@@ -118,7 +118,7 @@ describe('friends: identity and shares', () => {
 
   it('adds, renames and removes friends, and keeps the library they share', async () => {
     const anna = await backend('anna')
-    await anna.updateSettings({ social: { displayName: 'Anna', shareLibraryWithFriends: false, directConnections: true, localNetwork: false } })
+    await anna.updateSettings({ social: { displayName: 'Anna', showLibrary: true, showNowPlaying: false, directConnections: true, localNetwork: false } })
     const src = await anna.addCatalog(CATALOG)
     await anna.addFromCatalog(src.id, (await anna.getCatalog(src.id))!.games[0].id)
     const annaId = (await anna.getIdentity()).peerId
