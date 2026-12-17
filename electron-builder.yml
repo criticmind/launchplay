@@ -10,6 +10,11 @@ files:
   - package.json
   - LICENSE
 asarUnpack: []
+# launchplay://open?url=… links from web pages and README badges (docs/badges.md).
+# macOS reads the scheme from Info.plist; Windows and Linux are registered by the app at start.
+protocols:
+  - name: LaunchPlay link
+    schemes: [launchplay]
 mac:
   icon: build/icon.icns
   category: public.app-category.games
