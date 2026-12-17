@@ -20,7 +20,7 @@ Installers are published on the [Releases](https://github.com/criticmind/launchp
 
 Builds are not signed yet, so the first launch needs one extra step:
 
-- **macOS:** right click the app in Applications → **Open** → **Open**. Run it from Applications, not straight from Downloads, or it cannot update itself.
+- **macOS:** right click the app in Applications → **Open** → **Open**. Run it from Applications, not straight from Downloads, or it cannot update itself. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/LaunchPlay.app`.
 - **Windows:** SmartScreen shows "Windows protected your PC": press **More info** → **Run anyway**.
 
 `SHA256SUMS.txt` in every release lists the checksums of the files (`shasum -a 256 -c SHA256SUMS.txt` on macOS, `sha256sum -c` on Linux).
@@ -160,7 +160,7 @@ To add a language: add its code and name to `src/shared/languages.ts`, add `xx.t
 - Lint uses [oxlint](https://oxc.rs) (`.oxlintrc.json`): typescript-eslint does not support TypeScript 7 yet.
 - Packaging uses [electron-builder](https://www.electron.build) (`electron-builder.yml`). App icons for every OS (`build/icon.icns`, `build/icon.ico`, `build/icons/*.png`, plus the runtime window icon in `src/main/assets/`) are generated from one vector design in `scripts/icons.mjs`: edit it and run `make icons`. macOS builds are unsigned until a Developer ID is configured (`CSC_LINK`, `CSC_KEY_PASSWORD`); unsigned apps need right-click → Open the first time.
 - CI (`.github/workflows/ci.yml`) runs `make check` on every push to `main` and on every pull request.
-- Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway". Installed copies find new releases and update themselves in one click ([docs/updates.md](docs/updates.md)).
+- Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. The release notes come from `docs/releases/vX.Y.Z.md` when that file exists (commit it before tagging); otherwise GitHub lists the merged pull requests. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway". Installed copies find new releases and update themselves in one click ([docs/updates.md](docs/updates.md)).
 
 ### Layout
 
@@ -183,6 +183,7 @@ docs/
   plugins.md   plugins: manifest fields, plugin interface, plugin.json, options format
   metadata.md  game details lookup: source links, the launchplay.metadata/v1 response format
   updates.md   app updates from GitHub Releases: checks, install per OS, release rules
+  releases/    release notes, one vX.Y.Z.md per version (used by the release workflow)
   friends.md   friends: identity keys, the library share format (launchplay.share/v1)
   badges.md    README badges and launchplay:// links that open a game or catalog in the app
   badges/      the badge images (npm run badges)

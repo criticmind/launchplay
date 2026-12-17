@@ -31,6 +31,8 @@ running from source (`npm run dev`), the Linux tar.gz build, or an app folder th
 - Tag `vX.Y.Z` (semver). Tags with a suffix (`v0.3.0-beta.1`) are pre-releases and are offered
   only with "Offer beta versions" on, or to users already running a pre-release.
 - Drafts are ignored. Keep the asset names from `electron-builder.yml`.
+- The update page shows the release notes. Write them in `docs/releases/vX.Y.Z.md` before
+  tagging; the release workflow publishes that file as the notes.
 
 ## Environment variables
 
