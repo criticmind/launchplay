@@ -61,7 +61,8 @@ To add a language: add its code and name to `src/shared/languages.ts`, add `xx.t
 - Tests use [Vitest](https://vitest.dev) and live next to the code in `__tests__` folders (`src/**/*.test.ts`). The disk backend is tested end to end against temp folders, with a fetcher that serves `file:` URLs.
 - Lint uses [oxlint](https://oxc.rs) (`.oxlintrc.json`): typescript-eslint does not support TypeScript 7 yet.
 - Packaging uses [electron-builder](https://www.electron.build) (`electron-builder.yml`, icon in `build/icon.png`). macOS builds are unsigned until a Developer ID is configured (`CSC_LINK`, `CSC_KEY_PASSWORD`); unsigned apps need right-click → Open the first time.
-- CI (`.github/workflows/ci.yml`) runs `make check` on every push and pull request; the same workflow builds packages for macOS, Windows and Linux on `v*` tags or when started by hand, and attaches them to the run.
+- CI (`.github/workflows/ci.yml`) runs `make check` on every push to `main` and on every pull request.
+- Releases (`.github/workflows/release.yml`): push a version tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`. The workflow runs `make check`, builds installers on macOS (universal `.dmg` + `.zip`), Windows (x64 + arm64 NSIS `.exe`) and Linux (`.AppImage` + `.tar.gz`), and publishes them with `SHA256SUMS.txt` as a GitHub Release named after the tag. The app version is taken from the tag, so `package.json` need not be bumped first. Tags with a suffix (`v0.2.0-beta.1`) become pre-releases. Starting the workflow by hand from the Actions tab builds the installers as run artifacts without publishing anything. Builds are unsigned for now: macOS asks to confirm the first launch (right click > Open), Windows SmartScreen shows "More info > Run anyway".
 
 ## Layout
 
