@@ -86,5 +86,5 @@ export async function fetchFirst(fetcher: Fetcher, base: string, names: string[]
       throw e
     }
   }
-  throw new Error(`No ${missing.join(', ')} in ${base}`)
+  throw new NotFoundError(`No ${missing.join(', ')} in ${base}`)
 }

@@ -56,6 +56,11 @@ interface Store {
   pickAndImport(kind: 'file' | 'folder'): Promise<void>
   closeImport(): void
 
+  /** Add-by-link dialog: open with the link it starts with (empty, pasted or dropped). */
+  linkState: { url: string } | null
+  openLink(url?: string): void
+  closeLink(): void
+
   toasts: Toast[]
   toast(text: string, action?: Toast['action']): void
   /** Game being started right now (button shows a spinner). */
@@ -86,6 +91,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [running, setRunning] = useState<string | null>(null)
   const [playing, setPlaying] = useState<string[]>([])
   const [importState, setImportState] = useState<Store['importState']>(null)
+  const [linkState, setLinkState] = useState<Store['linkState']>(null)
   const [update, setUpdate] = useState<UpdateStatus | null>(null)
 
   const refresh = useCallback(async () => {
@@ -202,13 +208,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       closeImport: () => setImportState(null),
 
+      linkState,
+      openLink: (url = '') => setLinkState({ url }),
+      closeLink: () => setLinkState(null),
+
       toasts,
       toast,
       running,
       playing,
       update
     }
-  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport, update])
+  }, [history, games, loading, refresh, settings, plugins, toasts, toast, running, playing, importState, startImport, linkState, update])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

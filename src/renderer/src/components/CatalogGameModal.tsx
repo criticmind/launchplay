@@ -2,7 +2,7 @@ import { Download, ExternalLink, Library, Loader2, Plus, Puzzle, Users, Wrench, 
 import { useEffect, useState } from 'react'
 import { installMethodOf, platformName } from '../../../shared/plugins'
 import { gameSecurity } from '../../../shared/security'
-import type { CatalogEntry, CatalogGamePreview } from '../../../shared/types'
+import type { CatalogEntry, CatalogGamePreview, GameLink } from '../../../shared/types'
 import { api, errorText } from '../api'
 import { bytes, date } from '../format'
 import { t } from '../i18n'
@@ -14,26 +14,46 @@ import { genreList } from '../genres'
 /**
  * A catalog game before it is added: the same details as the game page (art, description,
  * screenshots, builds) and buttons to add it, or to add and install (or download) it at once.
+ * The game comes from a connected catalog (`catalogId`) or from a link (`link`): a manifest,
+ * a game folder, a repository, or a game of a catalog that is not connected.
  */
-export function CatalogGameModal({ catalogId, entry, onClose }: { catalogId: string; entry: CatalogEntry; onClose(): void }) {
+export function CatalogGameModal({
+  catalogId,
+  link,
+  entry,
+  initial,
+  onClose
+}: {
+  catalogId?: string
+  link?: GameLink
+  entry: Pick<CatalogEntry, 'id' | 'title' | 'poster' | 'genres'>
+  /** The preview when it was already read (a game opened by a link). */
+  initial?: CatalogGamePreview
+  onClose(): void
+}) {
   const { games, navigate, install, toast } = useStore()
-  const [data, setData] = useState<CatalogGamePreview | null>(null)
+  const [data, setData] = useState<CatalogGamePreview | null>(initial ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'add' | 'install' | null>(null)
+  const linkUrl = link?.url
+  const linkGame = link?.gameId
 
   useEffect(() => {
     let live = true
-    api.previewCatalogGame(catalogId, entry.id).then(
-      (p) => live && setData(p),
-      (e) => live && setError(errorText(e))
-    )
+    if (!initial) {
+      const load = catalogId ? api.previewCatalogGame(catalogId, entry.id) : api.previewLinkGame({ url: linkUrl ?? '', ...(linkGame ? { gameId: linkGame } : {}) })
+      load.then(
+        (p) => live && setData(p),
+        (e) => live && setError(errorText(e))
+      )
+    }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => {
       live = false
       window.removeEventListener('keydown', onKey)
     }
-  }, [catalogId, entry.id, onClose])
+  }, [catalogId, linkUrl, linkGame, entry.id, initial, onClose])
 
   const m = data?.manifest
   const title = m?.title ?? entry.title ?? entry.id
@@ -46,7 +66,7 @@ export function CatalogGameModal({ catalogId, entry, onClose }: { catalogId: str
   const add = async (thenInstall: boolean) => {
     setBusy(thenInstall ? 'install' : 'add')
     try {
-      if (!inLibrary) await api.addFromCatalog(catalogId, entry.id)
+      if (!inLibrary) await (catalogId ? api.addFromCatalog(catalogId, entry.id) : api.addFromLink(link!))
       if (thenInstall) await install(entry.id)
       else toast(t('«{title}» added to the library', { title }))
       onClose()

@@ -510,37 +510,48 @@ function hostOf(url: string): string {
   }
 }
 
-/** A look at a catalog before connecting it: banner, cover, what it says about itself, its first games. */
-function CatalogPreviewModal({
+/**
+ * A look at a catalog before connecting it: banner, cover, what it says about itself, its first games.
+ * With `onOpenGame` (a catalog opened by a link), its games can be opened and added one by one
+ * without connecting the catalog.
+ */
+export function CatalogPreviewModal({
   catalogRef,
   sources,
+  initial,
   onClose,
   onConnect,
-  onOpenConnected
+  onOpenConnected,
+  onOpenGame
 }: {
   catalogRef: CatalogRef
   sources: CatalogSource[]
+  /** The preview when it was already read. */
+  initial?: CatalogPreview
   onClose(): void
   onConnect(url: string): Promise<void>
   onOpenConnected(id: string): void
+  onOpenGame?(entry: CatalogEntry, catalogUrl: string): void
 }) {
-  const [data, setData] = useState<CatalogPreview | null>(null)
+  const [data, setData] = useState<CatalogPreview | null>(initial ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const { games: library } = useStore()
 
   useEffect(() => {
     let live = true
-    api.previewCatalog(catalogRef.url).then(
-      (p) => live && setData(p),
-      (e) => live && setError(errorText(e))
-    )
+    if (!initial)
+      api.previewCatalog(catalogRef.url).then(
+        (p) => live && setData(p),
+        (e) => live && setError(errorText(e))
+      )
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => {
       live = false
       window.removeEventListener('keydown', onKey)
     }
-  }, [catalogRef.url, onClose])
+  }, [catalogRef.url, initial, onClose])
 
   const info = data?.catalog.info
   const poster = info?.poster ?? catalogRef.poster
@@ -601,22 +612,41 @@ function CatalogPreviewModal({
             <div className="empty small">{t('No games in this catalog yet.')}</div>
           ) : (
             <div className="catalog-preview-games">
-              {data.catalog.games.map((g) => (
-                <div key={g.id} className="mini-game">
-                  <div className="mini-poster">
-                    <Cover src={g.poster} title={g.title ?? g.id} />
-                    <div className="poster-security">
-                      <SecurityBadge summary={summarizeSecurity(g.security, g.buildHashes)} />
+              {data.catalog.games.map((g) => {
+                const body = (
+                  <>
+                    <div className="mini-poster">
+                      <Cover src={g.poster} title={g.title ?? g.id} />
+                      <div className="poster-security">
+                        <SecurityBadge summary={summarizeSecurity(g.security, g.buildHashes)} />
+                      </div>
+                      {onOpenGame && library.some((x) => x.manifest.id === g.id) && (
+                        <span className="mini-badge">
+                          <Check size={12} /> {t('In library')}
+                        </span>
+                      )}
                     </div>
+                    <div className="mini-title">{g.title}</div>
+                    <div className="card-sub">{genreList(g.genres)}</div>
+                  </>
+                )
+                return onOpenGame ? (
+                  <button key={g.id} className="mini-game clickable" onClick={() => onOpenGame(g, data.url)} title={t('Open the game to add it without the catalog')}>
+                    {body}
+                  </button>
+                ) : (
+                  <div key={g.id} className="mini-game">
+                    {body}
                   </div>
-                  <div className="mini-title">{g.title}</div>
-                  <div className="card-sub">{genreList(g.genres)}</div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
           {data && data.gameCount > data.catalog.games.length && (
             <div className="muted small">{t('and {count} more after connecting', { count: data.gameCount - data.catalog.games.length })}</div>
+          )}
+          {onOpenGame && data && data.catalog.games.length > 0 && (
+            <div className="muted small">{t('Connect the catalog to get all its games and their updates, or click a game to add just that one.')}</div>
           )}
         </div>
       </div>
@@ -681,7 +711,7 @@ function LinkIcon({ kind }: { kind?: string }) {
   }
 }
 
-function GitHubMark({ size = 18 }: { size?: number }) {
+export function GitHubMark({ size = 18 }: { size?: number }) {
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} fill="currentColor" aria-hidden>
       <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />

@@ -3013,6 +3013,91 @@ select.native.wide,
   height: 100%;
   object-fit: cover;
 }
+button.mini-game {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  min-width: 0;
+}
+.mini-game.clickable {
+  cursor: pointer;
+}
+.mini-game.clickable .mini-poster {
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.mini-game.clickable:hover .mini-poster,
+.mini-game.clickable:focus-visible .mini-poster {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px var(--accent), 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+.mini-badge {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+}
+
+/* ───────── Add by link ───────── */
+
+.link-form {
+  display: grid;
+  gap: 14px;
+}
+.link-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--text-2);
+}
+.link-input:focus-within {
+  outline: 2px solid var(--accent);
+}
+.link-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+.link-kinds {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.link-kinds > div {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.link-kinds svg {
+  margin-top: 1px;
+}
+.link-kinds b {
+  color: var(--text);
+}
 .mini-title {
   font-size: 13px;
   font-weight: 600;

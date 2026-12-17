@@ -6,9 +6,11 @@ import type {
   CatalogSource,
   Friend,
   GameId,
+  GameLink,
   ImportCandidate,
   ImportRequest,
   LibraryGame,
+  LinkTarget,
   SaveBackup,
   ThemePreference
 } from './types'
@@ -69,6 +71,14 @@ export interface LaunchPlayApi {
   /** Reads a catalog game's metadata without adding it to the library, for the game preview. */
   previewCatalogGame(catalogId: string, gameId: GameId): Promise<CatalogGamePreview>
   addFromCatalog(catalogId: string, gameId: GameId): Promise<LibraryGame>
+
+  // Links: a manifest, a game folder, a GitHub repository, or a catalog file (docs/catalogs.md#adding-by-link)
+  /** Tells what a link points to (a game or a catalog) and reads it for a preview. Nothing is saved. */
+  inspectLink(url: string): Promise<LinkTarget>
+  /** Reads a game from a link (e.g. one game of a catalog that is not connected) for the game preview. */
+  previewLinkGame(link: GameLink): Promise<CatalogGamePreview>
+  /** Adds a game by its link without connecting a catalog. Its metadata is re-read from the link later. */
+  addFromLink(link: GameLink): Promise<LibraryGame>
 
   // Settings
   getSettings(): Promise<AppSettings>
