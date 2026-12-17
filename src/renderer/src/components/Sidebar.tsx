@@ -37,13 +37,7 @@ export function Sidebar() {
         <Item icon={<House size={18} />} label={t('Home')} active={is('home')} onClick={() => navigate({ page: 'home' })} />
         <Item icon={<LibraryBig size={18} />} label={t('Library')} active={is('library')} onClick={() => navigate({ page: 'library' })} />
         <Item icon={<Compass size={18} />} label={t('Catalogs')} active={is('catalogs')} onClick={() => navigate({ page: 'catalogs' })} />
-        <Item
-          icon={<Users size={18} />}
-          label={t('Friends')}
-          active={is('friends')}
-          onClick={() => navigate({ page: 'friends' })}
-          badge={<span className="pill soon">{t('soon')}</span>}
-        />
+        <Item icon={<Users size={18} />} label={t('Friends')} active={is('friends')} onClick={() => navigate({ page: 'friends' })} />
       </nav>
 
       {favorites.length > 0 && (

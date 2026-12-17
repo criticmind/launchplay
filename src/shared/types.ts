@@ -6,8 +6,8 @@
  *     hosted on GitHub or any file server.
  *  2. Local storage: everything we know about a game (manifest copy, media, user state,
  *     save backups) lives on disk under the app data folder — see docs/storage.md.
- *  3. Future P2P: friends exchange LibraryShare documents (lists of catalog/manifest links),
- *     never game binaries through a server.
+ *  3. Friends: LibraryShare documents (signed lists of catalog and game links) go from one
+ *     launcher to another, never game binaries (docs/friends.md).
  */
 
 import type { LanguagePreference } from './languages'
@@ -479,9 +479,11 @@ export interface AppSettings {
     /** Offer pre-releases (betas) too. */
     prerelease: boolean
   }
-  /** Reserved for the P2P feature. */
+  /** Friends (docs/friends.md). */
   social: {
+    /** Name friends see; the OS user name when empty. */
     displayName: string
+    /** Friends can look at the library (its links) over a direct connection. */
     shareLibraryWithFriends: boolean
   }
   /**
@@ -492,13 +494,14 @@ export interface AppSettings {
   plugins: Record<string, PluginSettings>
 }
 
-/* ───────────────────────── Future: P2P sharing (types only) ───────────────────────── */
+/* ───────────────────────── Friends: library shares (docs/friends.md) ───────────────────────── */
 
 /** Public identity of a launcher instance. Keys are generated locally; no account server. */
 export interface PeerIdentity {
-  /** Public key fingerprint, e.g. base32 ed25519. */
+  /** The ed25519 public key in z-base-32 (52 characters). */
   peerId: string
   displayName: string
+  /** Picked from the peer id when absent (peerColor). */
   avatarColor?: string
 }
 
@@ -510,15 +513,43 @@ export interface Friend extends PeerIdentity {
 }
 
 /**
- * What a friend sends over a direct connection: only links, never game files or saves.
- * The receiver resolves them exactly like a catalog.
+ * A library as it is shared with friends: links to catalogs and games, never game files or
+ * saves. Signed by the sender's key. The receiver reads each link exactly like a catalog
+ * or a game added by link.
  */
 export interface LibraryShare {
   schema: 'launchplay.share/v1'
   from: PeerIdentity
   createdAt: ISODate
-  catalogs?: { url: Url; name: string }[]
-  games?: CatalogEntry[]
-  /** Signature of the payload by the sender's key. */
+  /** Connected catalogs (web links only). */
+  catalogs: CatalogRef[]
+  games: SharedGame[]
+  /** ed25519 signature of the canonical JSON of everything else (base64url). */
   signature?: string
+}
+
+/** One game of a share. `link` is where it can be added from: a catalog game or a game link. */
+export interface SharedGame {
+  link: GameLink
+  title: string
+  titles?: Record<string, string>
+  /** Web link of the cover; absent when the sender has only a local copy. */
+  poster?: Url
+  genres?: string[]
+}
+
+/** A share that was made here, ready to send. */
+export interface ShareExport {
+  share: LibraryShare
+  /** launchplay://share/… */
+  link: string
+  /** Library games that cannot be shared: added from disk or from a file on this computer. */
+  skipped: number
+}
+
+/** A share that was opened (from a link, a file or a friend), with the check of its signature. */
+export interface SharedLibrary {
+  share: LibraryShare
+  /** The signature matches the sender's key: nobody changed the list on the way. */
+  verified: boolean
 }

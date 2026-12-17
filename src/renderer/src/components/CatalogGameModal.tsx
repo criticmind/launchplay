@@ -59,7 +59,9 @@ export function CatalogGameModal({
 
   const m = data && localizeManifest(data.manifest, language())
   const title = m?.title ?? localizedTitle(entry, language())
-  const inLibrary = games.find((g) => g.manifest.id === entry.id)
+  // A game opened by a link may not know its id until its metadata is read.
+  const gameId = data?.manifest.id ?? entry.id
+  const inLibrary = games.find((g) => g.manifest.id === gameId)
   const plan = data?.run
   const build = plan?.ok ? plan.build : undefined
   // A single file that needs no setup is just downloaded; anything else is installed.
@@ -68,8 +70,8 @@ export function CatalogGameModal({
   const add = async (thenInstall: boolean) => {
     setBusy(thenInstall ? 'install' : 'add')
     try {
-      if (!inLibrary) await (catalogId ? api.addFromCatalog(catalogId, entry.id) : api.addFromLink(link!))
-      if (thenInstall) await install(entry.id)
+      const added = inLibrary ?? (await (catalogId ? api.addFromCatalog(catalogId, entry.id) : api.addFromLink(link!)))
+      if (thenInstall) await install(added.manifest.id)
       else toast(t('«{title}» added to the library', { title }))
       onClose()
     } catch (e) {
@@ -114,7 +116,7 @@ export function CatalogGameModal({
                     <button
                       className="btn primary"
                       onClick={() => {
-                        navigate({ page: 'game', id: entry.id })
+                        navigate({ page: 'game', id: gameId })
                         onClose()
                       }}
                     >

@@ -212,8 +212,8 @@ export function SettingsPage() {
       </Group>
 
       <Group title={t('Friends')} note={t('Direct, serverless connections to friends are coming in a later version.')}>
-        <Row label={t('Name shown to friends')}>
-          <input className="native" value={settings.social.displayName} onChange={(e) => set('social', { displayName: e.target.value })} />
+        <Row label={t('Name shown to friends')} hint={t('Your user name on this computer when empty')}>
+          <input className="native" value={settings.social.displayName} maxLength={64} onChange={(e) => set('social', { displayName: e.target.value })} />
         </Row>
         <Row label={t('Show my library to friends')}>
           <Toggle checked={settings.social.shareLibraryWithFriends} onChange={() => {}} disabled />

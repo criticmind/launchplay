@@ -11,7 +11,10 @@ import type {
   ImportRequest,
   LibraryGame,
   LinkTarget,
+  PeerIdentity,
   SaveBackup,
+  ShareExport,
+  SharedLibrary,
   ThemePreference
 } from './types'
 import type { MetadataCandidate, MetadataField, MetadataQuery, MetadataSearchResult } from './metadata'
@@ -113,7 +116,15 @@ export interface LaunchPlayApi {
   /** Downloads the newest release, checks it, installs it and restarts LaunchPlay. Progress comes as update-changed events. */
   installUpdate(): Promise<void>
 
-  // Friends (future P2P; mock only)
+  // Friends (docs/friends.md)
+  /** This launcher's identity. Its key is made on first use and stays in peers/ on this computer. */
+  getIdentity(): Promise<PeerIdentity>
+  /** The library as a signed share: links to connected catalogs and games, never files. */
+  createShare(): Promise<ShareExport>
+  /** Saves the share as a .lpshare file through the native save dialog (Electron only). Null when cancelled. */
+  saveShareFile(): Promise<string | null>
+  /** Opens a share from its link, its JSON text or a .lpshare file path, and checks its signature. */
+  openShare(input: string): Promise<SharedLibrary>
   listFriends(): Promise<Friend[]>
 
   // Environment

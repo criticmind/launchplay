@@ -1,11 +1,13 @@
 import { Compass, Gamepad2, Link2, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CatalogEntry, CatalogSource, GameLink, LinkTarget } from '../../../shared/types'
+import { isShareFile, isShareText } from '../../../shared/share'
+import type { CatalogEntry, CatalogSource, GameLink, LinkTarget, SharedLibrary } from '../../../shared/types'
 import { api, errorText } from '../api'
 import { t } from '../i18n'
 import { CatalogPreviewModal, GitHubMark } from '../pages/Catalogs'
 import { useStore } from '../store'
 import { CatalogGameModal } from './CatalogGameModal'
+import { SharedLibraryModal } from './SharedLibrary'
 import { Modal } from './ui'
 
 /** A game of a catalog opened by a link, being looked at before adding it on its own. */
@@ -30,6 +32,7 @@ function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void
   const [target, setTarget] = useState<LinkTarget | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [sources, setSources] = useState<CatalogSource[]>([])
+  const [shared, setShared] = useState<SharedLibrary | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
   const open = useCallback(async (link: string) => {
@@ -37,6 +40,11 @@ function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void
     setBusy(true)
     setError(null)
     try {
+      // A friend's library share (its link or .lpshare file) opens the friend's library.
+      if (isShareText(link) || isShareFile(link)) {
+        setShared(await api.openShare(link))
+        return
+      }
       const [found, connected] = await Promise.all([api.inspectLink(link), api.listCatalogs()])
       setSources(connected)
       setTarget(found)
@@ -55,6 +63,8 @@ function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void
 
   const back = useCallback(() => setTarget(null), [])
   const closePicked = useCallback(() => setPicked(null), [])
+
+  if (shared) return <SharedLibraryModal library={shared} onClose={onClose} />
 
   if (target?.kind === 'game')
     return (

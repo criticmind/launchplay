@@ -1,5 +1,5 @@
 import type { ApiEvent, LaunchPlayApi } from '../api'
-import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../types'
+import type { AppSettings, CatalogSource, GameManifest, GameState, ImportCandidate, LibraryGame, LibraryShare, PeerIdentity, SaveBackup, SharedGame } from '../types'
 import { detectKind, parseName, slugify } from '../naming'
 import { resolveRun, type PluginInfo } from '../plugins'
 import { applyPatch, resolveConfig } from '../settings-schema'
@@ -10,6 +10,7 @@ import { applyMetadata, metadataSlug, rankCandidates, type MetadataCandidate } f
 import { METADATA_PLUGIN_ID } from '../builtin-plugins'
 import { importRecord } from '../library'
 import { romPlatformByName } from '../roms'
+import { decodeShareText, encodeShareLink, peerColor, SHARE_SCHEMA, z32encode } from '../share'
 import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIENDS, MANIFESTS, SAVE_BACKUPS, STATES, catalogFor, catalogManifestUrl, retroCatalog } from './fixtures'
 
 /**
@@ -494,6 +495,41 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
 
     ...createMockUpdater((update) => emit({ type: 'update-changed', update })),
 
+    async getIdentity() {
+      return mockIdentity(settings.social.displayName)
+    },
+    async createShare() {
+      const from = mockIdentity(settings.social.displayName)
+      let skipped = 0
+      const games: SharedGame[] = []
+      for (const s of states.values()) {
+        const src = catalogs.find((c) => c.id === s.catalogId)
+        const link = s.link ?? (src ? { url: src.url, gameId: s.id } : null)
+        const m = manifests.get(s.id)
+        if (!link || !m || s.hidden) {
+          if (!s.hidden) skipped++
+          continue
+        }
+        games.push({ link, title: m.title, poster: m.media.poster, genres: m.genres })
+      }
+      const share: LibraryShare = {
+        schema: SHARE_SCHEMA,
+        from: { peerId: from.peerId, displayName: from.displayName },
+        createdAt: new Date().toISOString(),
+        catalogs: catalogs.filter((c) => c.kind === 'remote').map((c) => ({ url: c.url, name: c.name })),
+        games,
+        signature: 'mock'
+      }
+      return { share, link: await encodeShareLink(share), skipped }
+    },
+    async saveShareFile() {
+      return null
+    },
+    async openShare(input) {
+      await delay(200)
+      const share = await decodeShareText(input)
+      return { share, verified: !!share.signature }
+    },
     async listFriends() {
       return structuredClone(FRIENDS)
     },
@@ -574,4 +610,10 @@ function mockMetadata(query: string) {
       })
     : []
   return { results: rankCandidates([results], query), sources: [{ template: MOCK_METADATA_SOURCE, name: source.name, count: results.length }] }
+}
+
+/** The mock launcher's identity: a fixed, well-formed peer id. */
+function mockIdentity(name: string): PeerIdentity {
+  const peerId = z32encode(Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + 11) & 255))
+  return { peerId, displayName: name.trim() || 'Player', avatarColor: peerColor(peerId) }
 }

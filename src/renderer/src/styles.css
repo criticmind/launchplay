@@ -315,10 +315,6 @@ h3 {
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
-.pill.soon {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
-}
 
 /* ───────── Top bar ───────── */
 
@@ -2015,7 +2011,6 @@ input.native[type='number'] {
   background: var(--bg-elev);
   border: 1px solid var(--sep);
   overflow: hidden;
-  opacity: 0.75;
 }
 .friend {
   display: flex;
@@ -2059,6 +2054,131 @@ input.native[type='number'] {
 .friend-sub {
   font-size: 12px;
   color: var(--text-2);
+}
+
+/* This launcher's identity on the Friends banner. */
+.me {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.me-name {
+  font-size: 17px;
+  font-weight: 700;
+}
+.me-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+}
+.me-id:hover {
+  color: #fff;
+}
+.friends-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.share-export {
+  display: grid;
+  gap: 12px;
+}
+.share-export p {
+  margin: 0;
+  line-height: 1.5;
+}
+textarea.share-link {
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--sep);
+  background: var(--fill);
+  color: var(--text);
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}
+.share-signed,
+.share-unsigned {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.share-signed {
+  color: var(--ok);
+}
+.share-unsigned {
+  color: var(--warn);
+}
+.catalog-preview-hero.shared-hero {
+  min-height: 190px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--peer) 0%, transparent 60%),
+    linear-gradient(135deg, #2a2050, #14141a);
+}
+.shared-hero .catalog-preview-shade {
+  background: linear-gradient(180deg, transparent 30%, rgba(0, 0, 0, 0.45) 100%);
+}
+.shared-hero .avatar {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  flex: none;
+}
+.shared-meta {
+  font-size: 13px;
+  opacity: 0.9;
+  flex-wrap: wrap;
+}
+.shared-hero .share-signed {
+  color: #7ff0b5;
+}
+.shared-section {
+  font-size: 15px;
+  margin: 4px 0 0;
+}
+.shared-catalogs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.shared-catalog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sep);
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.shared-catalog:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.shared-catalog-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.shared-catalog-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ───────── Overlays ───────── */
