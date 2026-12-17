@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="126" height="20" role="img" aria-label="Play on LaunchPlay">
+  <title>Play on LaunchPlay</title>
+  <defs>
+  <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ff6a3d"/>
+    <stop offset=".5" stop-color="#ff2d7a"/>
+    <stop offset="1" stop-color="#7a5cff"/>
+  </linearGradient>
+  <linearGradient id="shine" x2="0" y2="100%">
+    <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
+    <stop offset="1" stop-opacity=".1"/>
+  </linearGradient>
+  <clipPath id="round"><rect width="126" height="20" rx="3" fill="#fff"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="91" height="20" fill="#2f2f36"/>
+    <rect x="91" width="35" height="20" fill="url(#brand)"/>
+    <rect width="126" height="20" fill="url(#shine)"/>
+  </g>
+  <rect x="5" y="3" width="14" height="14" rx="3.5" fill="url(#brand)"/>
+  <g fill="#fff" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="10.88,6.36 10.88,13.64 17.04,10.00" stroke-width="1.68"/>
+    <line x1="6.12" y1="10.00" x2="8.36" y2="10.00" stroke-width="1.26"/>
+    <line x1="7.24" y1="7.48" x2="8.78" y2="7.48" stroke-width="1.26" opacity=".75"/>
+    <line x1="7.24" y1="12.52" x2="8.78" y2="12.52" stroke-width="1.26" opacity=".75"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-rendering="geometricPrecision" font-size="110">
+    <text x="550" y="150" fill="#010101" fill-opacity=".3" transform="scale(.1)" textLength="620">LaunchPlay</text>
+    <text x="550" y="140" transform="scale(.1)" textLength="620">LaunchPlay</text>
+    <text x="1085" y="150" fill="#010101" fill-opacity=".3" transform="scale(.1)" textLength="230">Play</text>
+    <text x="1085" y="140" transform="scale(.1)" textLength="230">Play</text>
+  </g>
+</svg>

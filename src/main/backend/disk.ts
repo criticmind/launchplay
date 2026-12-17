@@ -1017,6 +1017,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     async pickFolder() {
       return null // handled by the Electron main process
     },
+    async takeOpenLink() {
+      return null // handled by the Electron main process
+    },
     async revealPath(path) {
       host.reveal(path)
     },

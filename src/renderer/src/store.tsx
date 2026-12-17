@@ -58,7 +58,8 @@ interface Store {
   closeImport(): void
 
   /** Add-by-link dialog: open with the link it starts with (empty, pasted or dropped). */
-  linkState: { url: string } | null
+  /** `opened` tells a link opened from outside (launchplay://) apart, so the dialog starts over for each one. */
+  linkState: { url: string; opened?: number } | null
   openLink(url?: string): void
   closeLink(): void
 
@@ -109,7 +110,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     api.getSettings().then(setSettings)
     api.listPlugins().then(setPlugins)
     api.getUpdateStatus().then(setUpdate)
+    // A game or catalog link from a web page or badge (docs/badges.md): the app was started by
+    // it, or it arrives while the app runs. It only opens the preview; adding is up to the user.
+    const openExternal = (url: string | null) => url && setLinkState({ url, opened: Date.now() })
+    api.takeOpenLink().then(openExternal)
     return api.onEvent((e) => {
+      if (e.type === 'open-link') openExternal(e.url)
       if (e.type === 'update-changed') setUpdate(e.update)
       if (e.type === 'plugins-changed') setPlugins(e.plugins)
       if (e.type === 'game-updated') setGames((gs) => gs.map((g) => (g.manifest.id === e.game.manifest.id ? e.game : g)))

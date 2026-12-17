@@ -52,6 +52,15 @@ Catalogs refresh in the background (hourly, or as the catalog asks; local files 
 
 The demo catalog ([`catalog/demo`](catalog/demo)) has fictional games with generated art; each is a tiny script that writes a save file and shows a message. To publish your own catalog, see [docs/catalogs.md](docs/catalogs.md) for the format and [`catalog/test/catalog.json`](catalog/test/catalog.json) for an example of every feature. To describe your own game (titles and Markdown descriptions in several languages, art, builds, saves), see [docs/game-metadata.md](docs/game-metadata.md); it ends with a prompt you can give an LLM to write the manifest for you.
 
+### Open a game from a badge
+
+A game or catalog can have a **Play on LaunchPlay** button in its README; it opens the game (or catalog) right in the app, in the same preview as **Add by link**, and nothing is installed until you press **Install**. Badges, a ready-to-paste code and the link format are in [docs/badges.md](docs/badges.md):
+
+```markdown
+[![Play on LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/play.svg)](https://criticmind.github.io/launchplay/open/?url=owner/repo)
+[![Install LaunchPlay](https://raw.githubusercontent.com/criticmind/launchplay/main/docs/badges/install.svg)](https://github.com/criticmind/launchplay/releases/latest)
+```
+
 ### Add games from disk
 
 Drop a file or folder onto the window, or press **Add game** in the sidebar. It accepts an archive (`.zip`, `.7z`, `.tar.gz`, …), a single executable (`.exe`, `.AppImage`, …), a macOS `.app`, a folder with an unpacked game, or a console ROM (Super Nintendo, Sega Genesis / Mega Drive, Master System, Game Gear).
@@ -173,6 +182,9 @@ docs/
   metadata.md  game details lookup: source links, the launchplay.metadata/v1 response format
   updates.md   app updates from GitHub Releases: checks, install per OS, release rules
   friends.md   friends: identity keys, the library share format (launchplay.share/v1)
+  badges.md    README badges and launchplay:// links that open a game or catalog in the app
+  badges/      the badge images (npm run badges)
+site/          GitHub Pages: badge builder and the page that hands badge links to the app
   examples/    sample catalog and game manifest
 plugins/       example external plugins (RetroArch for Sega Genesis, DuckStation for PlayStation)
 catalog/

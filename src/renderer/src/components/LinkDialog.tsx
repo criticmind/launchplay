@@ -21,7 +21,7 @@ type Picked = { entry: CatalogEntry; link: GameLink }
 export function LinkDialog() {
   const { linkState, closeLink } = useStore()
   if (!linkState) return null
-  return <LinkFlow initialUrl={linkState.url} onClose={closeLink} />
+  return <LinkFlow key={linkState.opened ?? 0} initialUrl={linkState.url} onClose={closeLink} />
 }
 
 function LinkFlow({ initialUrl, onClose }: { initialUrl: string; onClose(): void }) {
