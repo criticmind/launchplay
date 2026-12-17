@@ -26,6 +26,10 @@ mac:
       arch: [universal]
     - target: zip
       arch: [universal]
+  # The friend network's native modules ship prebuilds for every arch (prebuilds/darwin-x64,
+  # prebuilds/darwin-arm64); both builds carry the same files, so they are kept as they are
+  # instead of being merged with lipo.
+  x64ArchFiles: Contents/Resources/app.asar.unpacked/node_modules/**/prebuilds/**
   # Unsigned until a Developer ID is configured (CSC_LINK / CSC_KEY_PASSWORD).
   identity: null
 dmg:
