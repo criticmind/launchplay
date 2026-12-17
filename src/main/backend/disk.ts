@@ -8,9 +8,10 @@ import { orderBuilds, platformName, type RunPlan } from '../../shared/plugins'
 import { makeArt, styleForTitle } from '../../shared/mock/art'
 import { FRIENDS } from '../../shared/mock/fixtures'
 import { detectKind, parseName, slugify } from '../../shared/naming'
-import type { AppSettings, GameBuild, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../../shared/types'
+import type { AppSettings, CatalogEntry, CatalogGamePreview, GameBuild, GameLink, GameManifest, GameState, ImportCandidate, LibraryGame, SaveBackup } from '../../shared/types'
 import { Catalogs, type ResolvedManifest } from './catalogs'
 import { copyInto, findExecutables, pathSize } from './fsutil'
+import { detectLink, linkEntry } from './links'
 import { buildFormat, formatFor, installBuild } from './installer'
 import { canStayInPlace, importRecord, migrateImportedFrom } from '../../shared/library'
 import type { RunningGame } from './launcher'
@@ -72,6 +73,9 @@ type LibraryIndex = { id: string; addedAt: string }[]
  */
 export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   const storage = new Storage(opts.dataDir)
+  /** How often games added by a link are read again; how many games a catalog opened by a link shows. */
+  const LINK_REFRESH_MS = opts.syncAfterMs ?? 60 * 60 * 1000
+  const LINK_PREVIEW_GAMES = 60
   const catalogs = new Catalogs(storage, opts.fetch, { refreshMs: opts.syncAfterMs })
   const dirs = opts.dirs ?? defaultDirs(opts.platform)
   const platform = toPlatform(opts.platform)
@@ -180,8 +184,9 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   /** What is compared to tell whether a game's metadata changed upstream. */
   const sourceRecord = (r: ResolvedManifest) => (r.manifest.security ? { document: r.raw, url: r.url, security: r.manifest.security } : r.raw)
 
-  /** Re-reads the metadata of a library game: through its catalog entry, or the URL it came from. */
+  /** Re-reads the metadata of a library game: through its link, its catalog entry, or the URL it came from. */
   async function resolveGame(g: LibraryGame): Promise<ResolvedManifest | null> {
+    if (g.state.link) return catalogs.resolve(await linkEntry(opts.fetch, g.state.link))
     const entry = g.state.catalogId ? catalogs.entry(g.state.catalogId, g.state.id) : undefined
     if (entry) return catalogs.resolve(entry)
     // Gone from the catalog: a plain manifest link may still work; inline games cannot be refreshed.
@@ -190,8 +195,11 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
   }
 
   /** Refreshes library games that came from a catalog whose metadata changed upstream. */
-  async function refreshGamesFrom(catalogId: string) {
-    for (const g of [...games.values()].filter((x) => x.state.catalogId === catalogId)) {
+  const refreshGamesFrom = (catalogId: string) => refreshGames([...games.values()].filter((x) => x.state.catalogId === catalogId))
+
+  /** Re-reads the metadata of the given games and stores it when it changed upstream. */
+  async function refreshGames(list: LibraryGame[]) {
+    for (const g of list) {
       try {
         const resolved = await resolveGame(g)
         if (!resolved) continue
@@ -217,11 +225,17 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
 
   /** Background refresh: catalogs whose time has come, and local catalog files that changed. */
   let refreshing = false
+  let linksCheckedAt = Date.now()
   async function refreshDue() {
     if (refreshing) return
     refreshing = true
     try {
       for (const id of await catalogs.due()) await sync(id, false)
+      // Games added by a link have no catalog that tells when they changed: they are read again every hour.
+      if (Date.now() - linksCheckedAt >= LINK_REFRESH_MS) {
+        linksCheckedAt = Date.now()
+        await refreshGames([...games.values()].filter((g) => g.state.link))
+      }
     } catch (e) {
       console.warn(`[catalogs] background refresh: ${(e as Error).message}`)
     } finally {
@@ -236,14 +250,29 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     if (pending) return pending
     const entry = catalogs.entry(catalogId, gameId)
     if (!entry) throw new Error(`Game ${gameId} is not in catalog ${catalogId}`)
+    return addEntry(entry, { catalogId })
+  }
+
+  /** Adds a game by its link (a manifest, folder, repository, or a game of a catalog that is not connected). */
+  async function addFromLink(link: GameLink): Promise<LibraryGame> {
+    const entry = await linkEntry(opts.fetch, link)
+    const existing = games.get(entry.id)
+    if (existing) return clone(existing)
+    return pendingAdds.get(entry.id) ?? addEntry(entry, { catalogId: null, link })
+  }
+
+  /** Reads an entry's metadata, stores it with its media, and puts the game into the library. */
+  function addEntry(entry: CatalogEntry, from: { catalogId: string | null; link?: GameLink }): Promise<LibraryGame> {
+    const gameId = entry.id
     const p = (async () => {
       try {
         const resolved = await catalogs.resolve(entry)
         const manifest = await storeManifest(resolved)
         const state: GameState = {
           id: gameId,
-          catalogId,
+          catalogId: from.catalogId,
           manifestUrl: resolved.url,
+          ...(from.link ? { link: from.link } : {}),
           addedAt: new Date().toISOString(),
           favorite: false,
           playtimeMinutes: 0,
@@ -264,6 +293,16 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     })()
     pendingAdds.set(gameId, p)
     return p
+  }
+
+  /** A game's metadata for a look before adding it. Pictures go to a scratch folder: nothing is added to the library. */
+  async function previewEntry(entry: CatalogEntry, from: { catalogId?: string; link?: GameLink }): Promise<CatalogGamePreview> {
+    const { manifest: parsed } = await catalogs.resolve(entry)
+    const dir = storage.path('cache', 'previews', 'games', safeSegment(entry.id))
+    await storage.remove(dir)
+    const manifest = await cacheManifestMedia(storage, opts.fetch, parsed, dir)
+    const run = plugins.resolve(manifest)
+    return { ...from, manifest, run, setup: run.ok && !!plugins.resolveSetup(run.build) }
   }
 
   /* ───────────── Install queue ───────────── */
@@ -911,7 +950,16 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
       return catalogs.list()
     },
     async addCatalog(url) {
-      const src = await catalogs.add(url)
+      let src
+      try {
+        src = await catalogs.add(url)
+      } catch (e) {
+        // A folder or a repository: look for its catalog.json; a game link is told so.
+        const found = await detectLink(opts.fetch, url).catch(() => null)
+        if (found?.kind === 'game') throw new Error(`This link is a game, not a catalog: add it with Add game → Link to a game or catalog`, { cause: e })
+        if (found?.kind !== 'catalog' || found.url === url) throw e
+        src = await catalogs.add(found.url)
+      }
       emit({ type: 'catalogs-changed' })
       return src
     },
@@ -927,15 +975,19 @@ export function createDiskBackend(opts: DiskBackendOptions): DiskBackend {
     async previewCatalogGame(catalogId, gameId) {
       const entry = catalogs.entry(catalogId, gameId)
       if (!entry) throw new Error(`Game ${gameId} is not in catalog ${catalogId}`)
-      const { manifest: parsed } = await catalogs.resolve(entry)
-      // Pictures go to a scratch folder: nothing is added to the library until the user asks.
-      const dir = storage.path('cache', 'previews', 'games', safeSegment(gameId))
-      await storage.remove(dir)
-      const manifest = await cacheManifestMedia(storage, opts.fetch, parsed, dir)
-      const run = plugins.resolve(manifest)
-      return { catalogId, manifest, run, setup: run.ok && !!plugins.resolveSetup(run.build) }
+      return previewEntry(entry, { catalogId })
     },
     addFromCatalog,
+
+    async inspectLink(input) {
+      const found = await detectLink(opts.fetch, input)
+      if (found.kind === 'catalog') return { kind: 'catalog', preview: await catalogs.preview(found.url, LINK_PREVIEW_GAMES) }
+      return { kind: 'game', link: found.link, preview: await previewEntry(found.entry, { link: found.link }) }
+    },
+    async previewLinkGame(link) {
+      return previewEntry(await linkEntry(opts.fetch, link), { link })
+    },
+    addFromLink,
 
     async getSettings() {
       return fullSettings()

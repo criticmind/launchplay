@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, Eye, File, Folder, HardDriveDownload, LayoutGrid, List } from 'lucide-react'
+import { ArrowDownWideNarrow, Eye, File, Folder, HardDriveDownload, LayoutGrid, Link2, List } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PosterCard } from '../components/Cards'
 import { FavoriteButton, PrimaryAction } from '../components/GameActions'
@@ -12,7 +12,7 @@ import { genreIds, genreLabel, genreList } from '../genres'
 type Sort = 'recent' | 'title' | 'playtime' | 'added'
 
 export function Library({ filter: initialFilter, query }: { filter?: LibraryFilter; query?: string }) {
-  const { games, navigate, pickAndImport, toast } = useStore()
+  const { games, navigate, pickAndImport, openLink, toast } = useStore()
   const [filter, setFilter] = useState<LibraryFilter>(initialFilter ?? 'all')
   const [genre, setGenre] = useState<string | null>(null)
   const [sort, setSort] = useState<Sort>('recent')
@@ -141,14 +141,17 @@ export function Library({ filter: initialFilter, query }: { filter?: LibraryFilt
       <div className="import-hint">
         <HardDriveDownload size={22} />
         <div className="grow">
-          <b>{t('Have a game on disk?')}</b>
-          <div className="small">{t('Drop an archive, installer or game folder onto the window. It is installed and kept just like catalog games.')}</div>
+          <b>{t('Have a game on disk or a link to it?')}</b>
+          <div className="small">{t('Drop an archive, installer, game folder or a link onto the window. It is installed and kept just like catalog games.')}</div>
         </div>
         <button className="btn sm" onClick={() => pickAndImport('file')}>
           <File size={14} /> {t('File…')}
         </button>
         <button className="btn sm" onClick={() => pickAndImport('folder')}>
           <Folder size={14} /> {t('Folder…')}
+        </button>
+        <button className="btn sm" onClick={() => openLink()} title={t('Link to a game or catalog…')}>
+          <Link2 size={14} /> {t('Link…')}
         </button>
       </div>
     </div>

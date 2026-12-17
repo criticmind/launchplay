@@ -288,7 +288,10 @@ export function GameDetail({ id, tab: initialTab }: { id: string; tab?: GameTab 
               <Info label={t('Genres')} value={genreList(m.genres, ', ')} />
               <Info label={t('Version')} value={installed ? (st.install as { version: string }).version : (build?.version ?? '—')} />
               <Info label={t('Size')} value={build?.sizeBytes ? bytes(build.sizeBytes) : '—'} />
-              <Info label={t('Source')} value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.importedFrom ? t('From disk') : t('Manual'))} />
+              <Info
+                label={t('Source')}
+                value={settings?.catalogs.find((c) => c.id === st.catalogId)?.name ?? (st.link ? t('By link: {place}', { place: linkPlace(st.link.url) }) : st.importedFrom ? t('From disk') : t('Manual'))}
+              />
               {st.metadata && (
                 <div className="info-row">
                   <span>{t('Details from')}</span>
@@ -605,4 +608,17 @@ function UninstallModal({ game, onClose, onDone }: { game: LibraryGame; onClose(
       </label>
     </Modal>
   )
+}
+
+/** Where a game added by link lives, short: the host, the GitHub repository, or "local file". */
+function linkPlace(link: string): string {
+  try {
+    const u = new URL(link)
+    if (u.protocol === 'file:') return t('local file')
+    if (u.protocol === 'github:') return u.pathname.split('@')[0]
+    return u.host === 'raw.githubusercontent.com' ? u.pathname.split('/').slice(1, 3).join('/') : u.host
+  } catch {
+    // owner/repo[/path][@ref]
+    return link.split('@')[0].split('/').slice(0, 2).join('/')
+  }
 }

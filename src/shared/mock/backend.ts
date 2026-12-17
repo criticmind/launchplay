@@ -23,6 +23,8 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
   const states = new Map<string, GameState>(STATES.map((s) => [s.id, structuredClone(s)]))
   // Manifests known locally: catalog ones plus manifests built for imported games.
   const manifests = new Map<string, GameManifest>(MANIFESTS.map((m) => [m.id, m]))
+  /** The game a mock link points to: the one named, or the first fixture game not in the library yet. */
+  const linkedGameId = (id?: string) => id ?? MANIFESTS.find((m) => !states.has(m.id))?.id ?? MANIFESTS[0].id
   let backups: SaveBackup[] = structuredClone(SAVE_BACKUPS)
   let settings: AppSettings = structuredClone(DEFAULT_SETTINGS)
   // The mock answers metadata searches itself (mockMetadata); give the plugin a source to show.
@@ -375,6 +377,33 @@ export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlay
       const src = catalogs.find((c) => c.url === url)
       const catalog = src ? catalogFor(src) : retroCatalog()
       return { url, catalog, gameCount: catalog.games.length, ...(src ? { connectedId: src.id } : {}) }
+    },
+    async inspectLink(url) {
+      await delay(600)
+      if (!url.trim()) throw new Error('Paste a link to a game or a catalog')
+      // The mock tells catalogs by name: anything with "catalog" in it is one, the rest is a game.
+      if (/catalog/i.test(url)) {
+        const catalog = retroCatalog()
+        return { kind: 'catalog', preview: { url: url.trim(), catalog, gameCount: catalog.games.length } }
+      }
+      const link = { url: url.trim() }
+      return { kind: 'game', link, preview: await api.previewLinkGame(link) }
+    },
+    async previewLinkGame(link) {
+      await delay(300)
+      const manifest = manifests.get(linkedGameId(link.gameId))
+      if (!manifest) throw new Error(`Nothing found at ${link.url}`)
+      return { link, manifest: structuredClone(manifest), run: resolveRun(manifest, plugins, currentPlatform()), setup: false }
+    },
+    async addFromLink(link) {
+      await delay(400)
+      const id = linkedGameId(link.gameId)
+      const existing = states.get(id)
+      if (existing) return toGame(existing)
+      const s: GameState = { id, catalogId: null, manifestUrl: link.url, link, addedAt: new Date().toISOString(), favorite: false, playtimeMinutes: 0, install: { kind: 'not-installed' } }
+      states.set(id, s)
+      emit({ type: 'library-changed' })
+      return toGame(s)
     },
     async getCatalog(id) {
       const src = catalogs.find((c) => c.id === id)

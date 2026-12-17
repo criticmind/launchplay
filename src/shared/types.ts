@@ -50,13 +50,33 @@ export interface CatalogPreview {
 
 /** A catalog game looked at before adding it (previewCatalogGame): its metadata and how it would run here. */
 export interface CatalogGamePreview {
-  catalogId: string
+  /** Connected catalog the game is listed in; absent for a game opened by a link (`link`). */
+  catalogId?: string
+  /** The link the game was opened by, when it is not in a connected catalog. */
+  link?: GameLink
   manifest: GameManifest
   /** Build and plugin that would install and run it on this machine. */
   run: RunPlan
   /** Whether that build runs a setup step (installer, script) after downloading. */
   setup: boolean
 }
+
+/**
+ * A game added by a link rather than through a connected catalog: a manifest file, a game folder
+ * (meta.json…), a GitHub repository folder, or one game of a catalog that is not connected.
+ * Kept in the game's state, so its metadata is read again from the same place later.
+ */
+export interface GameLink {
+  /** The link as given (normalized): a URL, a local path as file: URL, or a GitHub reference. */
+  url: Url
+  /** Set when `url` is a catalog: the game in it. */
+  gameId?: GameId
+}
+
+/** What a pasted link points to (inspectLink): one game, or a catalog that can be connected or picked from. */
+export type LinkTarget =
+  | { kind: 'game'; link: GameLink; preview: CatalogGamePreview }
+  | { kind: 'catalog'; preview: CatalogPreview }
 
 /** A catalog listed by another catalog (the `catalogs` array of the document). */
 export interface CatalogRef {
@@ -292,6 +312,8 @@ export interface GameState {
   manifestUrl: Url
   /** Set for games imported from a local file or folder. */
   importedFrom?: ImportedFrom
+  /** Set for games added by a link (a manifest, game folder, repository or catalog game), to refresh them. */
+  link?: GameLink
   addedAt: ISODate
   favorite: boolean
   lastPlayedAt?: ISODate

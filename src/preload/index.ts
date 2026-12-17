@@ -7,6 +7,7 @@ const methods = [
   'inspectImport', 'importGame', 'pickImportPath', 'pickFolder', 'pickFile', 'revealPath',
   'saveLocations', 'listSaveBackups', 'backupSaves', 'restoreSaves', 'deleteSaveBackup',
   'listCatalogs', 'addCatalog', 'syncCatalog', 'removeCatalog', 'getCatalog', 'previewCatalog', 'previewCatalogGame', 'addFromCatalog',
+  'inspectLink', 'previewLinkGame', 'addFromLink',
   'getSettings', 'updateSettings', 'setTheme',
   'listPlugins', 'setPluginEnabled', 'updatePluginConfig', 'installPlugin', 'removePlugin', 'refreshPlugins',
   'searchMetadata', 'applyMetadata', 'refreshMetadata', 'unlinkMetadata',

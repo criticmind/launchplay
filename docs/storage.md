@@ -105,6 +105,7 @@ A local manifest can later be linked to a catalog entry if one appears.
 ## Catalog and manifest
 
 - Catalog format, game entries (manifest link, inline game, game folder, GitHub folder), security claims and the local index: [catalogs.md](catalogs.md). Example: [`examples/catalog.example.json`](examples/catalog.example.json).
+- A game added by a link (a manifest, game folder, repository, or one game of a catalog that is not connected) has `catalogId: null` and `link: { url, gameId? }` in `state.json`; its metadata is read again from that link ([catalogs.md](catalogs.md#adding-by-link)).
 - Links in a catalog are resolved against the catalog URL, and links in a manifest against the manifest (or the game folder), so relative paths work (`"manifest": "games/foo/manifest.json"`, `"poster": "poster.jpg"`). Supported links: `https://`, `http://` and `file://`; a catalog can also be added by a local path.
 - Documents are validated on fetch. A manifest needs `id` (inside a game folder the catalog entry supplies it), `title` and `media.poster` (`hero` falls back to the poster). The manifest `id` must match the catalog entry. Builds without a `platform` id, `url` or `executable` are dropped. `install` (`archive` | `file`) and `runner` (a plugin id) are optional; see [plugins.md](plugins.md).
 - Working examples in this repository: the demo catalog [`catalog/demo`](../catalog/demo) (`https://raw.githubusercontent.com/criticmind/launchplay/main/catalog/demo/catalog.json`) and the local test catalog [`catalog/test`](../catalog/test).

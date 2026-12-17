@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, isElectron } from './api'
 import { DropZone } from './components/DropZone'
 import { ImportDialog } from './components/ImportDialog'
+import { LinkDialog } from './components/LinkDialog'
 import { Sidebar } from './components/Sidebar'
 import { Toasts } from './components/Toasts'
 import { TopBar } from './components/TopBar'
@@ -64,6 +65,7 @@ export function App() {
       </main>
       <DropZone />
       <ImportDialog />
+      <LinkDialog />
       <Toasts />
     </div>
   )

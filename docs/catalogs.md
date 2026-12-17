@@ -75,6 +75,23 @@ Each entry has an `id` and exactly one of `manifest`, `game`, `folder` or `githu
 - Per-OS steps that must run after downloading (an installer, a script) are the build's `setup`: see [plugins.md](plugins.md#setup-after-install).
 - **Private repositories.** Links are fetched without credentials. A `raw.githubusercontent.com/…?token=…` link only works for that one file and expires soon, so the files a catalog points to from a private repository (folders, manifests, pictures) cannot be read. Host catalogs publicly or use a local file for now.
 
+## Adding by link
+
+A game or a catalog can also be added from a single link, without connecting anything first: **Add game → Link to a game or catalog…** in the sidebar, **Link…** on the Library page, or a link dragged from a browser onto the window. The link can be:
+
+| Link | Read as |
+|---|---|
+| a manifest file (`…/starfall.json`, `.yaml`, `.yml`, `.toml`) | a game, or a catalog when the document has a `games` list or a `launchplay.catalog/…` schema |
+| a folder (`https://mydomain.com/gamefolder`, a local path) | a game when it holds `meta.json` (`meta.yaml`, `meta.yml`, `meta.toml`); otherwise a catalog when it holds `catalog.json` (`catalog.yaml`, `catalog.yml`, `catalog.toml`) |
+| a GitHub repository or folder (`owner/repo`, `owner/repo/path@ref`, `github:…`, `https://github.com/owner/repo/tree/<ref>/path`) | the same as a folder, read from `raw.githubusercontent.com` |
+| a GitHub file (`https://github.com/owner/repo/blob/<ref>/path/file.json`) | the same as a file, read from `raw.githubusercontent.com` |
+
+- **A game** opens its preview with **Install** and **Add to library**. A manifest that has no `id` gets one from where it lives (`github.owner.repo.path`, `host.path`).
+- **A catalog** opens the catalog preview: **Add catalog** connects it as usual, and clicking one of its games (up to the first 60) opens that game's preview to add only it, without connecting the catalog.
+- A game added by link keeps the link in its state (`link: { url, gameId? }`, `gameId` when it is a game of a catalog) and is read again from it every hour, like games of connected catalogs; a changed build version shows an **Update**.
+- **Add catalog** on the Sources tab also takes a folder or repository link and looks for `catalog.json` in it. A link to a game is refused there with a hint to add it as a game.
+- Implementation: [`src/main/backend/links.ts`](../src/main/backend/links.ts) (`detectLink`, `linkEntry`); API `inspectLink`, `previewLinkGame`, `addFromLink`.
+
 ## Links to other catalogs
 
 A catalog can recommend other catalogs. They are shown below its games as catalog cards (cover, name, description and an **Add** button); clicking a card opens a preview with the catalog's banner and cover, what it says about itself and its first games, and **Add catalog**. Nothing is connected until the user presses one of the buttons.
