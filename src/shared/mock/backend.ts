@@ -19,8 +19,6 @@ import { CATALOG_SOURCES, DEFAULT_SETTINGS, FRIEND_REQUESTS, FRIENDS, MANIFESTS,
  * main-process backend will (disk storage, downloads, child processes).
  * Used by main in Electron and directly by the renderer in a plain browser.
  */
-export { detectKind, parseName, slugify }
-
 export function createMockBackend(platform: NodeJS.Platform | 'web'): LaunchPlayApi {
   const states = new Map<string, GameState>(STATES.map((s) => [s.id, structuredClone(s)]))
   // Manifests known locally: catalog ones plus manifests built for imported games.

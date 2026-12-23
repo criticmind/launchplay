@@ -176,10 +176,3 @@ export function Menu({
   )
 }
 
-export function Progress({ value }: { value: number }) {
-  return (
-    <div className="progress">
-      <div style={{ width: `${Math.round(value * 100)}%` }} />
-    </div>
-  )
-}

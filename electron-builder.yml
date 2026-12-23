@@ -9,15 +9,27 @@ files:
   - out/**
   - package.json
   - LICENSE
-  # Native prebuilds of the friend network for systems LaunchPlay does not run on.
+  # Native prebuilds of the friend network for systems LaunchPlay does not run on. Electron needs
+  # glibc, so musl is out too. mac/win/linux below also drop the prebuilds of the other two; their
+  # lists repeat package.json because a list of exclusions alone would pack the whole repository.
   - '!node_modules/*/prebuilds/{android,ios}*/**'
+  - '!node_modules/*/prebuilds/*-musl/**'
+  # Addons for the Bare runtime; Node and Electron load the .node files next to them.
+  - '!node_modules/**/*.bare'
+  # Copy of the YAML parser for browsers.
+  - '!node_modules/yaml/browser/**'
 asarUnpack: []
+# Chromium's own strings: only the languages LaunchPlay speaks (src/shared/languages.ts).
+electronLanguages: [en, ru, es, de, it, fr, ja, ko, zh, vi]
 # launchplay://open?url=… links from web pages and README badges (docs/badges.md).
 # macOS reads the scheme from Info.plist; Windows and Linux are registered by the app at start.
 protocols:
   - name: LaunchPlay link
     schemes: [launchplay]
 mac:
+  files:
+    - package.json
+    - '!node_modules/*/prebuilds/{linux,win32}*/**'
   icon: build/icon.icns
   category: public.app-category.games
   artifactName: ${productName}-${version}-macos-${arch}.${ext}
@@ -35,6 +47,9 @@ mac:
 dmg:
   writeUpdateInfo: false
 win:
+  files:
+    - package.json
+    - '!node_modules/*/prebuilds/{linux,darwin}*/**'
   icon: build/icon.ico
   target:
     - target: nsis
@@ -45,6 +60,9 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 linux:
+  files:
+    - package.json
+    - '!node_modules/*/prebuilds/{darwin,win32}*/**'
   # Hicolor PNG set (16-1024); electron-builder picks sizes by file name.
   icon: build/icons
   category: Game

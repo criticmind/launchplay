@@ -1944,15 +1944,6 @@ input.native[type='number'] {
 .dot.syncing {
   background: orange;
 }
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 18px;
-}
-.section-head h2 {
-  font-size: 22px;
-}
 .row-gap {
   display: flex;
   gap: 8px;
@@ -2586,13 +2577,6 @@ input.native.genre-input {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-}
-.add-game {
-  display: flex;
-  gap: 6px;
-}
-.add-game .btn {
-  flex: 1;
 }
 .import-hint {
   display: flex;
