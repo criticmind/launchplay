@@ -1,5 +1,5 @@
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve, sep } from 'node:path'
+import { dirname, resolve, sep } from 'node:path'
 
 /**
  * Plain-file storage under the data folder (layout: docs/storage.md).
@@ -76,5 +76,3 @@ export function safeSegment(id: string): string {
   if (!s) throw new Error(`Invalid id: ${JSON.stringify(id)}`)
   return s
 }
-
-export { join }
